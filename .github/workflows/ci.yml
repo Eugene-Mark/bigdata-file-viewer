@@ -5,9 +5,12 @@ on:
     branches: [master]
   pull_request:
     branches: [master]
+  issue_comment:
+    types: [created]
 
 jobs:
   build:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -40,3 +43,116 @@ jobs:
 
       - name: Package
         run: mvn package ${{ matrix.maven-args }}
+
+  retest:
+    name: Rerun failed CI
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.issue.pull_request &&
+      (
+        github.event.comment.user.login == github.event.issue.user.login ||
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Rerun failed jobs on retest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          ASSOCIATION: ${{ github.event.comment.author_association }}
+          COMMENTER: ${{ github.event.comment.user.login }}
+          PR_AUTHOR: ${{ github.event.issue.user.login }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+
+          # No-op unless the trimmed comment is exactly "retest".
+          normalized="$(printf '%s' "${COMMENT_BODY-}" | LC_ALL=C tr '[:upper:]' '[:lower:]')"
+          trimmed="${normalized#"${normalized%%[![:space:]]*}"}"
+          trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
+          if [[ "$trimmed" != "retest" ]]; then
+            echo "Comment is not a retest command; no-op."
+            exit 0
+          fi
+
+          allowed=0
+          if [[ "$COMMENTER" == "$PR_AUTHOR" ]]; then
+            allowed=1
+          fi
+          case "$ASSOCIATION" in
+            OWNER|MEMBER|COLLABORATOR) allowed=1 ;;
+          esac
+          if [[ "$allowed" -ne 1 ]]; then
+            echo "Commenter is not allowed to retest; no-op."
+            exit 0
+          fi
+
+          if [[ ! "$PR_NUMBER" =~ ^[0-9]+$ ]]; then
+            echo "Pull request number is invalid." >&2
+            exit 1
+          fi
+
+          head_sha="$(gh pr view "$PR_NUMBER" --json headRefOid --jq .headRefOid)"
+          if [[ ! "$head_sha" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "Could not read the pull request head SHA." >&2
+            exit 1
+          fi
+
+          run_line="$(
+            gh run list \
+              --workflow ".github/workflows/ci.yml" \
+              --commit "$head_sha" \
+              --limit 1 \
+              --json databaseId,url \
+              --jq '.[0] | "\(.databaseId // "")\t\(.url // "")"'
+          )"
+          run_id="${run_line%%$'\t'*}"
+          run_url="${run_line#*$'\t'}"
+
+          reply() {
+            gh pr comment "$PR_NUMBER" --body "$1"
+          }
+
+          if [[ -z "$run_id" || "$run_id" == "null" ]]; then
+            reply "No CI run was found for this pull request's latest commit, so nothing was rerun."
+            exit 0
+          fi
+          if [[ ! "$run_id" =~ ^[0-9]+$ ]]; then
+            echo "CI run id is invalid." >&2
+            exit 1
+          fi
+
+          # Do not rerun this comment-triggered run if it is the one just selected.
+          if [[ -n "${GITHUB_RUN_ID:-}" && "$run_id" == "$GITHUB_RUN_ID" ]]; then
+            reply "No CI run was found for this pull request's latest commit, so nothing was rerun."
+            exit 0
+          fi
+
+          conclusions="$(
+            gh api --paginate \
+              "repos/${GH_REPO}/actions/runs/${run_id}/jobs?per_page=100" \
+              --jq '.jobs[].conclusion'
+          )"
+          failed_count=0
+          while IFS= read -r conclusion; do
+            if [[ "$conclusion" == "failure" ]]; then
+              failed_count=$((failed_count + 1))
+            fi
+          done <<< "$conclusions"
+
+          if [[ "$failed_count" -eq 0 ]]; then
+            reply "The latest CI run has no failed jobs, so nothing was rerun."
+            exit 0
+          fi
+
+          gh run rerun "$run_id" --failed
+          if [[ -z "$run_url" || "$run_url" == "null" ]]; then
+            run_url="https://github.com/${GH_REPO}/actions/runs/${run_id}"
+          fi
+          reply "Reran the failed CI jobs: ${run_url}"
