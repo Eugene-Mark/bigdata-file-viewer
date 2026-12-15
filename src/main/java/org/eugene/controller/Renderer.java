@@ -7,8 +7,6 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.SystemUtils;
@@ -90,7 +88,10 @@ public class Renderer {
         String location = PhysicalDB.getInstance().getLocation();
         if (!location.equals("")) {
             System.out.println("The location returned: " + location);
-            filechooser.setInitialDirectory(new File(getDirectory(location)));
+            File initialDirectory = new File(location).getParentFile();
+            if (initialDirectory != null && initialDirectory.isDirectory()) {
+                filechooser.setInitialDirectory(initialDirectory);
+            }
         } else {
             System.out.println("The location is empty");
         }
@@ -129,17 +130,6 @@ public class Renderer {
             }
         }
         return input;
-    }
-
-    private String getDirectory(String fullPath) {
-        String regex = "(.*)[\\\\][.]*";
-        Pattern pattern = Pattern.compile(regex);
-        Matcher matcher = pattern.matcher(fullPath);
-        String directory = "";
-        if (matcher.find()) {
-            directory = matcher.group(1);
-        }
-        return directory;
     }
 
     public List<List<String>> getData() {
