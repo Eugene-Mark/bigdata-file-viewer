@@ -29,8 +29,6 @@ public class ORCReader extends org.eugene.core.common.Reader {
             Reader reader = OrcFile.createReader(path, OrcFile.readerOptions(super.getConfiguration()));
             StructObjectInspector inspector = (StructObjectInspector)reader.getObjectInspector();
             String schema = reader.getSchema().toJson();
-            //The JSON schema provided is illegal, so need to make it valid firstly
-            schema = schema.replaceAll("(\"[\\w]+\"):([\\s]+[{]+)", "$1,$2");
             RecordReader records = reader.rows();
             List fields = inspector.getAllStructFieldRefs();
             Map<String, String> columnToType = new LinkedHashMap<String, String>();
