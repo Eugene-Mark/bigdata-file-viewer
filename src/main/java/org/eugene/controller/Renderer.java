@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.SystemUtils;
 import org.apache.hadoop.fs.Path;
+import org.eugene.config.Config;
 import org.eugene.core.common.AWSS3Reader;
 import org.eugene.model.CommonData;
 import org.eugene.model.TableMeta;
@@ -157,6 +158,9 @@ public class Renderer {
     }
 
     public void refreshAggregationPane(String columnName) {
+        if (!Config.getInstance().enableAnalytics()) {
+            return;
+        }
         CommonData commonData = VirtualDB.getInstance().getCommonData();
         List<String> typeList = new ArrayList<String>();
         typeList.add("INTEGER");
@@ -174,6 +178,9 @@ public class Renderer {
     }
 
     public void refreshProportionPane(String columnName) {
+        if (!Config.getInstance().enableAnalytics()) {
+            return;
+        }
         CommonData commonData = VirtualDB.getInstance().getCommonData();
         List<String> typeList = new ArrayList<String>();
         typeList.add("INTEGER");

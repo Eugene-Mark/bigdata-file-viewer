@@ -2,6 +2,7 @@ package org.eugene.persistent;
 
 import org.eugene.model.CommonData;
 
+import java.util.Collections;
 import java.util.Map;
 
 public class PhysicalDB{
@@ -37,10 +38,16 @@ public class PhysicalDB{
     }
 
     public Map<String,String> getAggregation(String columnName){
+        if (commonData == null) {
+            return Collections.emptyMap();
+        }
         return sqlliteWrapper.getAggregations(commonData, columnName);
     }
 
     public Map<String, Integer> getProportion(String columnName){
+        if (commonData == null) {
+            return Collections.emptyMap();
+        }
         return sqlliteWrapper.getProportion(commonData, columnName);
     }
 }
