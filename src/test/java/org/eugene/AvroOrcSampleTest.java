@@ -28,7 +28,7 @@ public class AvroOrcSampleTest {
 
     @Test
     public void testAvroSampleOpens() throws Exception {
-        Path path = resourcePath("000000_0.avro");
+        Path path = resourcePath("sample.avro");
 
         List<GenericRecord> records = new AVROReader().read(path);
         assertNotNull("AVROReader returned null", records);
@@ -36,20 +36,20 @@ public class AvroOrcSampleTest {
 
         AVRODataParser parser = new AVRODataParser();
         assertTrue(parser.parseData(path));
-        assertLoaded("000000_0", "AAAAAAAABAAAAAAA");
+        assertLoaded("sample", "AAAAAAAABAAAAAAA");
     }
 
     @Test
     public void testOrcSampleOpens() throws Exception {
-        Path path = resourcePath("000000_0.orc");
+        Path path = resourcePath("sample.orc");
 
         ORCReader reader = new ORCReader();
         assertTrue("ORCReader failed to open the sample", reader.read(path));
-        assertLoaded("000000_0", "AAAAAAAABAAAAAAA");
+        assertLoaded("sample", "AAAAAAAABAAAAAAA");
 
         ORCDataParser parser = new ORCDataParser();
         assertTrue(parser.parseData(path));
-        assertLoaded("000000_0", "AAAAAAAABAAAAAAA");
+        assertLoaded("sample", "AAAAAAAABAAAAAAA");
     }
 
     private static Path resourcePath(String name) throws Exception {
