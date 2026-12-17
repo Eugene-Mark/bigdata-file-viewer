@@ -15,7 +15,7 @@ public class ParquetTest {
     public void testParquetRead() throws Exception {
         ParquetReader reader = new ParquetReader();
         URL url;
-        url = getClass().getClassLoader().getResource("000000_0.parquet");
+        url = getClass().getClassLoader().getResource("sample.parquet");
         assertNotNull(url);
         Path path = new Path(url.toURI());
         List<GenericData.Record> list = reader.read(path);
