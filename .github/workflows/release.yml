@@ -1,0 +1,162 @@
+name: Release
+
+# Unsigned installers for a published GitHub Release. The tag must look like
+# v1.4 and the release target must be master. ci.yml is unchanged: this
+# workflow does not run tests. The release already exists; assets are uploaded
+# onto it with gh release upload.
+#
+# Three packages, no Linux installer:
+#   macos-intel          macos-15-intel   BigdataFileViewer-<version>-macos-x86_64.dmg
+#   macos-apple-silicon  macos-latest     BigdataFileViewer-<version>-macos-aarch64.dmg
+#   windows              windows-latest   BigdataFileViewer-<version>-windows-x64.msi
+# windows-latest is x64. One MSI covers Intel and AMD Windows.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: ${{ matrix.name }}
+    if: >-
+      startsWith(github.event.release.tag_name, 'v') &&
+      github.event.release.target_commitish == 'master'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Standard GitHub-hosted Intel Mac runner (x86_64).
+          - name: macos-intel
+            os: macos-15-intel
+            type: dmg
+            asset: macos-x86_64
+          # macos-latest is Apple Silicon (aarch64).
+          - name: macos-apple-silicon
+            os: macos-latest
+            type: dmg
+            asset: macos-aarch64
+          - name: windows
+            os: windows-latest
+            type: msi
+            asset: windows-x64
+    steps:
+      - uses: actions/checkout@v4
+
+      # Liberica Full JDK 17 includes JavaFX modules. jpackage links the
+      # default runtime from that JDK, so the installer bundles a JRE and
+      # users do not install a JavaFX JDK. Temurin 17 has no JavaFX modules.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: liberica
+          java-version: "17"
+          java-package: jdk+fx
+          cache: maven
+
+      # JDK 17 jpackage calls WiX 3 candle.exe and light.exe. WiX 4 is a different CLI.
+      - name: Install WiX 3
+        if: matrix.type == 'msi'
+        shell: pwsh
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP 'wix'
+          $zip = Join-Path $env:RUNNER_TEMP 'wix.zip'
+          Invoke-WebRequest -Uri 'https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip' -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $dest
+          Add-Content -Path $env:GITHUB_PATH -Value $dest
+
+      - name: Stage jars for jpackage
+        shell: bash
+        run: |
+          set -euo pipefail
+          mvn -B -Pjava17 -DskipTests package
+
+          # The java17 profile turns on spring-boot-maven-plugin repackage
+          # (inherited from spring-boot-starter-parent 2.1.6). That replaces
+          # the main jar with a nested BOOT-INF jar and saves the thin jar as
+          # *.jar.original. jpackage must run org.eugene.App, which calls
+          # Application.launch(FXApplication.class). FXApplication has no main.
+          # A Boot fat jar would load JavaFX from BOOT-INF as an unnamed module,
+          # and JavaFX then refuses to start.
+          shopt -s nullglob
+          originals=(target/*.jar.original)
+          if (( ${#originals[@]} == 0 )); then
+            echo "Expected target/*.jar.original from Spring Boot repackage." >&2
+            exit 1
+          fi
+          mkdir -p target/jpackage-input
+          cp "${originals[0]}" target/jpackage-input/BigdataFileViewer.jar
+          if jar tf target/jpackage-input/BigdataFileViewer.jar | grep -q -E '^(BOOT-INF/|javafx/)'; then
+            echo "Main jar must not contain BOOT-INF or JavaFX classes." >&2
+            exit 1
+          fi
+
+          # Keep org.openjfx jars off the classpath so javafx.* is loaded only
+          # from named modules in the bundled runtime. spring-boot-devtools
+          # starts its restart class loader on a flat classpath and breaks JavaFX.
+          # Spring Boot logs through logback-classic. log4j-slf4j-impl and
+          # slf4j-reload4j are extra SLF4J bindings and crash startup when
+          # copied beside it. log4j-to-slf4j stays and routes Log4j into that binding.
+          mvn -B -Pjava17 -DskipTests dependency:copy-dependencies \
+            -DincludeScope=runtime \
+            -DexcludeGroupIds=org.openjfx \
+            -DexcludeArtifactIds=spring-boot-devtools,log4j-slf4j-impl,slf4j-reload4j \
+            -DoutputDirectory=target/jpackage-input
+          if compgen -G 'target/jpackage-input/javafx-*.jar' > /dev/null; then
+            echo "OpenJFX jars must not be in the jpackage input." >&2
+            exit 1
+          fi
+
+      - name: Build unsigned installer
+        shell: bash
+        run: |
+          set -euo pipefail
+          # For a non-modular app, JDK 17 jpackage's default jlink set is
+          # ALL-DEFAULT: every system module that exports an API, plus service
+          # providers. On Liberica Full that set includes javafx.base,
+          # javafx.graphics, and javafx.controls. Do not pass --add-modules
+          # here; a short JavaFX list would replace ALL-DEFAULT and drop the
+          # JDK modules Hadoop, the AWS SDK, and SQLite need.
+          java --list-modules | grep -q '^javafx.base@'
+          java --list-modules | grep -q '^javafx.graphics@'
+          java --list-modules | grep -q '^javafx.controls@'
+
+          version="${GITHUB_REF_NAME#v}"
+          if [[ ! "${version}" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
+            echo "Tag ${GITHUB_REF_NAME} must be a numeric version such as v1.4." >&2
+            exit 1
+          fi
+
+          mkdir -p dist
+          # Unsigned on purpose: no --mac-sign and no Windows certificate.
+          # --name stays BigdataFileViewer so the installed app name matches.
+          # The package filename gets an arch suffix below, because both Mac
+          # jobs would otherwise emit BigdataFileViewer-<version>.dmg and the
+          # second upload would replace the first.
+          jpackage \
+            --type "${{ matrix.type }}" \
+            --dest dist \
+            --name BigdataFileViewer \
+            --app-version "${version}" \
+            --description "Bigdata File Viewer" \
+            --input target/jpackage-input \
+            --main-jar BigdataFileViewer.jar \
+            --main-class org.eugene.App
+          mv "dist/BigdataFileViewer-${version}.${{ matrix.type }}" \
+             "dist/BigdataFileViewer-${version}-${{ matrix.asset }}.${{ matrix.type }}"
+
+      - name: Upload installer to the GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          artifacts=(dist/*.dmg dist/*.msi)
+          if (( ${#artifacts[@]} == 0 )); then
+            echo "jpackage did not write an installer under dist/." >&2
+            exit 1
+          fi
+          gh release upload "${GITHUB_REF_NAME}" "${artifacts[@]}" --clobber
