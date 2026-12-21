@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bigdata File Viewer — Parquet, ORC &amp; Avro</title>
-<meta name="description" content="Open Parquet, ORC and Avro on your desktop. Inspect nested schemas, analyze values and export CSV on macOS, Windows and Linux.">
+<title>Free Parquet Viewer with ORC &amp; Avro Support | Bigdata File Viewer</title>
+<meta name="description" content="Open Parquet, ORC and Avro files locally on macOS, Windows and Linux. Inspect schemas, explore nested records and export rows to CSV for free.">
 <link rel="icon" href="stack.svg">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -18,17 +18,22 @@
 <section class="wrap hero">
 <div>
 <div class="tag"><span>⌘</span> Open-source desktop app</div>
-<h1>Bigdata<br>File Viewer<span>.</span></h1>
-<p>Open Parquet, ORC and Avro files on your desktop. Inspect schemas, analyze values and export rows to CSV.</p>
+<h1>Bigdata <br>File Viewer<span>.</span></h1>
+<p>A free <strong>Parquet viewer</strong> that also opens ORC and Avro files locally on macOS, Windows and Linux. Inspect schemas and export rows to CSV.</p>
 <div class="actions"><a class="button" href="#download"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M2 13v5h16v-5"/></svg>Get the app</a><a class="button secondary" href="#explore">Try sample data ↓</a></div>
 </div>
 <img src="stack.svg" alt="Three illustrated storage drives labeled .parquet, .orc and .avro">
 </section>
 <section class="tint" id="explore"><div class="wrap">
-<div class="heading"><h2>Explore sample data</h2><div class="switch" aria-label="Sample format" role="group"><button aria-pressed="true">Parquet</button><button aria-pressed="false">ORC</button><button aria-pressed="false">Avro</button></div></div>
-<p class="note">Switch files to compare rows and field types. This interactive example uses built-in data.</p>
+<h2>Explore supported file formats</h2>
+<p class="note">Choose a built-in sample to see its schema and rows. Open your own files in the desktop app.</p>
+<div class="switch" aria-label="Sample format" role="group">
+  <h3><button aria-pressed="true">Parquet Viewer<span>Check order totals and shipping status.</span></button></h3>
+  <h3><button aria-pressed="false">ORC Viewer<span>Compare sensor readings across sites.</span></button></h3>
+  <h3><button aria-pressed="false">Avro Viewer<span>Inspect arrays and nullable fields in user records.</span></button></h3>
+</div>
 <div class="viewer">
-<div class="bar"><strong id="file"></strong><a id="csv" download>Export CSV ↓</a></div>
+<div class="bar"><strong id="file" aria-live="polite"></strong><a id="csv" download>Export CSV ↓</a></div>
 <div class="grid"><aside><b>Schema</b><div id="schema"></div></aside><div class="scroll" tabindex="0" role="region" aria-label="Sample rows"><table></table></div></div>
 </div>
 <noscript>Enable JavaScript to explore the samples, or see the desktop screenshots below.</noscript>
@@ -44,7 +49,7 @@
 </div>
 </section>
 <section class="tint" id="download"><div class="wrap">
-<h2>Get Bigdata File Viewer</h2>
+<h2>Download Bigdata File Viewer</h2>
 <p class="note">The v1.4 installers are unsigned. Choose the package for your processor on GitHub Releases.</p>
 <div class="platforms">
 <div><h3>macOS</h3><p>Apple Silicon (aarch64) or Intel (x86_64) · DMG</p></div>
