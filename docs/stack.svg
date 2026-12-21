@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 460" fill="none" stroke="#142d26" stroke-width="2.5" stroke-linejoin="round">
+<defs>
+ <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 5L5 0" stroke-width="1"/></pattern>
+ <g id="disk">
+ <path d="M111 108L310 10Q317 7 325 11L490 92Q497 95 497 102V157Q497 164 489 168L290 265Q282 269 274 265L111 185Q103 181 103 173V120Q103 112 111 108" fill="#164d3f"/>
+ <path d="M103 120L282 207V267Q278 267 274 265L111 185Q103 181 103 173Z" fill="currentColor"/>
+ <path d="M111 108L310 10Q317 7 325 11L490 92Q504 99 490 106L290 204Q282 208 274 204L111 124Q96 116 111 108Z" fill="currentColor"/>
+ <path d="M294 209L489 113V156L294 252Z" fill="url(#hatch)" stroke="none"/>
+ <path d="M318 217L408 173M318 227L408 183M318 237L408 193" stroke="#0a241e" stroke-width="4"/>
+ <g transform="matrix(1 -.49 0 1 443 168)" fill="#c5ff80"><circle r="6"/><circle cx="22" r="6"/></g>
+ <path d="M119 141L119 171M126 144V174" stroke-width="3"/>
+ </g>
+ <path id="star" d="M0 -19Q1 -1 16 0Q1 1 0 19Q-1 1 -16 0Q-1 -1 0 -19Z" fill="#142d26"/>
+</defs>
+<g stroke-width="1.6" stroke-dasharray="5 5"><path d="M124 176L34 220V314L163 378H223M404 57L544 126V204L487 233M472 315L546 351L458 395H372"/></g>
+<g fill="#9bf1bd"><circle cx="34" cy="220" r="5"/><circle cx="544" cy="126" r="5"/><circle cx="546" cy="351" r="5"/></g>
+<use href="#star" x="112" y="70"/><use href="#star" transform="translate(146 51) scale(.5)"/><use href="#star" x="548" y="273"/><use href="#star" transform="translate(69 280) scale(.55)"/>
+<path d="M94 339L314 231L516 330L296 439Z" fill="url(#hatch)" stroke="none"/>
+<g font-family="Courier New,monospace" font-weight="bold" font-size="23">
+<use href="#disk" y="155" color="#54dba2"/>
+<text transform="matrix(1 .49 0 1 148 341)" stroke="none" fill="#142d26">.avro</text>
+<use href="#disk" y="85" color="#a0f1c2"/>
+<text transform="matrix(1 .49 0 1 148 271)" stroke="none" fill="#142d26">.orc</text>
+<use href="#disk" y="15" color="#daf9d4"/>
+<text transform="matrix(1 .49 0 1 148 201)" stroke="none" fill="#142d26">.parquet</text>
+</g>
+<g transform="matrix(1 .49 -1 .49 316 57)" stroke-width="2.4">
+<rect width="120" height="132" rx="5" fill="#fbfff5"/>
+<path d="M0 0H120V32H0Z" fill="#21cb89"/>
+<path d="M32 0V132M76 0V132M0 57H120M0 82H120M0 107H120"/>
+</g>
+</svg>
