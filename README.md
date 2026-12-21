@@ -1,52 +1,82 @@
-# bigdata-file-viewer
-A cross-platform (Windows, MAC, Linux) desktop application to view Parquet and other common bigdata binary format like ORC, Avro, etc.
-Support local file system, HDFS, AWS S3, etc. Add basic data analysis functions like aggregate operations and checking data proportions.
-
-Note, to view **local** bigdata binary files, use a published installer or build from source (see `Usage`). Quite honestly, you can download data files from web portal of AWS, Azure ,etc. before viewing it with this tool. The reason why I integrated the cloud storage system's SDK into this tool is more like a demo of **how to use Java to read files from specific storage system**.
+# Bigdata File Viewer
 
 [![GitHub stars](https://img.shields.io/github/stars/Eugene-Mark/bigdata-file-viewer.svg)](https://github.com/Eugene-Mark/bigdata-file-viewer)
 [![GitHub release](https://img.shields.io/github/v/release/Eugene-Mark/bigdata-file-viewer.svg)](https://github.com/Eugene-Mark/bigdata-file-viewer/releases)
 [![GitHub license](https://img.shields.io/github/license/Eugene-Mark/bigdata-file-viewer.svg)](https://github.com/Eugene-Mark/bigdata-file-viewer/blob/master/LICENSE)
 
-## Feature List
- - Open and view Parquet, and also ORC and Avro, at local directory, HDFS, AWS S3, etc.
- - Convert binary format data to text format data like CSV
- - Support complex data type like array, map, struct, etc
- - Suport multiple platforms like Windows, MAC and Linux
- - Data analysis funcions like aggregate operations and checking data proportions
- - Code is extensible to involve other data format
- 
-## Usage
- - Use a published installer, or follow `Build` to build from source.
- - Installers are on [https://github.com/Eugene-Mark/bigdata-file-viewer/releases][1]. The latest release is v1.4. It has three unsigned packages: `BigdataFileViewer-1.4-macos-x86_64.dmg` for macOS Intel, `BigdataFileViewer-1.4-macos-aarch64.dmg` for macOS Apple Silicon, and `BigdataFileViewer-1.4-windows-x64.msi` for Windows x64. There is no Linux installer; Linux users build from source.
- - After building from source, invoke it by `java -jar BigdataFileViewer-1.3-SNAPSHOT-jar-with-dependencies.jar`
- - Open binary format file by "File" -> "Open". Currently, it can open Parquet (parquet suffix), ORC (orc suffix) and Avro (avro suffix). If no suffix specified, the tool will try to extract it as Parquet file
- - Set the maximum rows of each page by "View" -> `Input maximum row number` -> "Go"
- - Set visible properties by "View" -> "Add/Remove Properties"
- - Convert to CSV file by "File" -> "Save as" -> "CSV"
- - Check schema information by unfolding "Schema Information" panel
- 
- [Click here for live demo][2]
- 
- ## Build 
- - Use `mvn package` to build an all-in-one runnable jar. If you're using JDK11 or higher, using `mvn package -Pjava11` to include openJFX as Maven dependency directly. If you're using Mac with M1 chip, please make sure your JDK version is 17+ and please build with `mvn package -Pjava17`
- - Java 1.8 or higher is required
- - If you're using Java 1.8 or lower, make sure the Java has javafx bound. For example, I installed openjdk 1.8 on Ubuntu 18.04 and it has no javafx bound, then I installed it following guide [here][3]. 
- 
- ## Screenshots
- 
- ![Main page](docs/main-page.png)
- ![Data Proportions](docs/proportion-page.png)
- 
- ## Limitation
- The INT96 data type is deprecated per [parqeut-mr][9], so please expect `java.lang.IllegalArgumentException: INT96 is deprecated.` if you're trying to open a parquet file contains INT96 data type. 
- 
- ## Thanks
- Speicial thanks to [Meindert Deen][5], [sedzisz][6], [barabulkit][7], [marcomalva][8] who have contributed to the project.
+Open **Parquet, ORC and Avro** files on Windows, macOS and Linux. Inspect nested fields, compare value distributions and export rows to CSV.
 
+**[Website](https://eugene-mark.github.io/bigdata-file-viewer/) · [Download][1] · [Interactive Demo](https://eugene-mark.github.io/bigdata-file-viewer/#explore) · [Screenshots](https://eugene-mark.github.io/bigdata-file-viewer/#screens) · [Report an Issue](https://github.com/Eugene-Mark/bigdata-file-viewer/issues)**
+
+Try the demo with built-in samples, or install the desktop app to open your own files.
+
+[![Desktop viewer showing an Avro schema alongside two records](docs/main-page.png)](https://eugene-mark.github.io/bigdata-file-viewer/#screens)
+
+## Features
+
+- Browse records page by page and choose which columns to display.
+- Inspect schemas and complex types, including arrays, maps and structs.
+- Run aggregations and [view the distribution of values in a column](docs/proportion-page.png).
+- Export data to CSV.
+
+## Installation
+
+[Download v1.4 from GitHub Releases][1]. All three installers are unsigned.
+
+| Platform | Package |
+| --- | --- |
+| macOS (Apple Silicon) | `BigdataFileViewer-1.4-macos-aarch64.dmg` |
+| macOS (Intel) | `BigdataFileViewer-1.4-macos-x86_64.dmg` |
+| Windows (x64) | `BigdataFileViewer-1.4-windows-x64.msi` |
+| Linux | [Build from source](#build) |
+
+## Usage
+
+1. Choose **File → Open** and select a Parquet, ORC or Avro file. For files without an extension, the viewer tries Parquet.
+2. Expand **Schema Information** to inspect field names and types.
+3. Under **View**, choose **Add/Remove Properties** to select columns. To change the page size, enter the maximum row count and select **Go**.
+4. Choose **File → Save as → CSV** to export the data.
+
+[Watch the desktop walkthrough (GIF)][2]
+
+### Storage
+
+Open files from your local file system, HDFS or Amazon S3. You can also download a file through your cloud provider’s console and open it locally. The storage integrations demonstrate how to read remote files with Java SDKs.
+
+## Build
+
+Run the Maven command for your JDK from the repository root. On Apple Silicon, use JDK 17 or later with the java17 profile.
+
+| Environment | Command |
+| --- | --- |
+| JDK 8 with [JavaFX installed][3] | `mvn package` |
+| JDK 11+ with OpenJFX from Maven | `mvn package -Pjava11` |
+| JDK 17+ on Apple Silicon | `mvn package -Pjava17` |
+
+Launch the packaged application from the repository root.
+
+```sh
+java -jar target/BigdataFileViewer-1.3-SNAPSHOT-jar-with-dependencies.jar
+```
+
+## Known limitations
+
+Parquet files containing the deprecated [INT96 type][9] may fail to open with `java.lang.IllegalArgumentException: INT96 is deprecated.`
+
+## Contributing
+
+[Report a bug or suggest a feature](https://github.com/Eugene-Mark/bigdata-file-viewer/issues). For file-reading issues, include your operating system, viewer version, file format and a minimal example without sensitive data.
+
+## License
+
+[GNU General Public License v2](LICENSE)
+
+## Acknowledgements
+
+Thanks to [Meindert Deen][5], [sedzisz][6], [barabulkit][7] and [marcomalva][8] for their contributions.
 
 [1]: https://github.com/Eugene-Mark/bigdata-file-viewer/releases
-[2]: https://github.com/Eugene-Mark/bigdata-file-viewer/tree/master/resources/demo.gif
+[2]: https://github.com/Eugene-Mark/bigdata-file-viewer/blob/master/resources/demo.gif
 [3]: https://stackoverflow.com/a/56166582/3378204
 [5]: https://github.com/mdeenah
 [6]: https://github.com/sedzisz
