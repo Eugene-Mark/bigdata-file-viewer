@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bigdata File Viewer — Parquet, ORC &amp; Avro</title>
+<meta name="description" content="Open Parquet, ORC and Avro on your desktop. Inspect nested schemas, analyze values and export CSV on macOS, Windows and Linux.">
+<link rel="icon" href="stack.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><nav class="wrap">
+<a class="brand" href="./"><svg width="35" height="36" viewBox="0 0 36 36" fill="#64e7ac" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 18l16 8 16-8v8l-16 8-16-8z"/><path d="M2 10l16-8 16 8v8l-16 8-16-8z"/><path d="M2 10l16 8 16-8M18 18v16" fill="none"/></svg>Bigdata File Viewer</a>
+<a class="wide" href="#explore">Explore</a><a class="wide" href="#screens">Screenshots</a><a class="wide" href="#download">Download</a>
+<a class="repo" href="https://github.com/Eugene-Mark/bigdata-file-viewer">GitHub ↗</a>
+</nav></header>
+<main>
+<section class="wrap hero">
+<div>
+<div class="tag"><span>⌘</span> Open-source desktop app</div>
+<h1>Bigdata<br>File Viewer<span>.</span></h1>
+<p>Open Parquet, ORC and Avro files on your desktop. Inspect schemas, analyze values and export rows to CSV.</p>
+<div class="actions"><a class="button" href="#download"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M2 13v5h16v-5"/></svg>Get the app</a><a class="button secondary" href="#explore">Try sample data ↓</a></div>
+</div>
+<img src="stack.svg" alt="Three illustrated storage drives labeled .parquet, .orc and .avro">
+</section>
+<section class="tint" id="explore"><div class="wrap">
+<div class="heading"><h2>Explore sample data</h2><div class="switch" aria-label="Sample format" role="group"><button aria-pressed="true">Parquet</button><button aria-pressed="false">ORC</button><button aria-pressed="false">Avro</button></div></div>
+<p class="note">Switch files to compare rows and field types. This interactive example uses built-in data.</p>
+<div class="viewer">
+<div class="bar"><strong id="file"></strong><a id="csv" download>Export CSV ↓</a></div>
+<div class="grid"><aside><b>Schema</b><div id="schema"></div></aside><div class="scroll" tabindex="0" role="region" aria-label="Sample rows"><table></table></div></div>
+</div>
+<noscript>Enable JavaScript to explore the samples, or see the desktop screenshots below.</noscript>
+</div></section>
+<section class="wrap" id="screens">
+<h2>Inside the desktop app</h2>
+<p class="note">Open files from local storage, HDFS or Amazon S3. Select a screenshot for a closer look.</p>
+<div class="pair">
+<article><a href="main-page.png"><img loading="lazy" src="main-page.png" alt="Desktop viewer showing the Avro User schema alongside two records"></a>
+<h3>Inspect nested fields</h3><p>Expand Schema Information to see how arrays, maps and structs fit together. Choose which columns to display from the View menu.</p></article>
+<article><a href="proportion-page.png"><img loading="lazy" src="proportion-page.png" alt="Desktop viewer with a pie chart of country proportions"></a>
+<h3>Check value distributions</h3><p>Compare the share of each value in a column, run aggregations or use File → Save as → CSV to continue in a spreadsheet.</p></article>
+</div>
+</section>
+<section class="tint" id="download"><div class="wrap">
+<h2>Get Bigdata File Viewer</h2>
+<p class="note">The v1.4 installers are unsigned. Choose the package for your processor on GitHub Releases.</p>
+<div class="platforms">
+<div><h3>macOS</h3><p>Apple Silicon (aarch64) or Intel (x86_64) · DMG</p></div>
+<div><h3>Windows</h3><p>64-bit (x64) · MSI</p></div>
+<div><h3>Linux</h3><p>Build from source with Java and Maven.</p></div>
+</div>
+<div class="actions"><a class="button" href="https://github.com/Eugene-Mark/bigdata-file-viewer/releases">GitHub Releases ↗</a><a class="button secondary" href="https://github.com/Eugene-Mark/bigdata-file-viewer#build">Build instructions ↗</a></div>
+</div></section>
+</main>
+<footer class="wrap"><a href="https://github.com/Eugene-Mark">Eugene-Mark</a><a href="https://github.com/Eugene-Mark/bigdata-file-viewer/blob/master/LICENSE">GPL v2</a><a href="https://github.com/Eugene-Mark/bigdata-file-viewer/issues">Report an issue ↗</a></footer>
+<script src="sample.js"></script>
+</body></html>
