@@ -35,8 +35,8 @@ Note, to view **local** bigdata binary files, use a published installer or build
  
  ## Screenshots
  
- ![Main page](resources/main-page.png)
- ![Data Proportions](resources/proportion-page.png)
+ ![Main page](docs/main-page.png)
+ ![Data Proportions](docs/proportion-page.png)
  
  ## Limitation
  The INT96 data type is deprecated per [parqeut-mr][9], so please expect `java.lang.IllegalArgumentException: INT96 is deprecated.` if you're trying to open a parquet file contains INT96 data type. 
