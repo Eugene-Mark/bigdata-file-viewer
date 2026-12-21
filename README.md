@@ -1,15 +1,15 @@
 # bigdata-file-viewer
-A cross-platform (Windows, MAC, Linux) desktop application to view common bigdata binary format like Parquet, ORC, Avro, etc.
+A cross-platform (Windows, MAC, Linux) desktop application to view Parquet and other common bigdata binary format like ORC, Avro, etc.
 Support local file system, HDFS, AWS S3, etc. Add basic data analysis functions like aggregate operations and checking data proportions.
 
-Note, you're recommended to download release [v1.1.1][4] to if you just want to view **local** bigdata binary files, it's lightweight without dependency to AWS SDK, Azure SDK, etc. Quite honestly, you can download data files from web portal of AWS, Azure ,etc. before viewing it with this tool. The reason why I integrated the cloud storage system's SDK into this tool is more like a demo of **how to use Java to read files from specific storage system**.
+Note, to view **local** bigdata binary files, use a published installer or build from source (see `Usage`). Quite honestly, you can download data files from web portal of AWS, Azure ,etc. before viewing it with this tool. The reason why I integrated the cloud storage system's SDK into this tool is more like a demo of **how to use Java to read files from specific storage system**.
 
 [![GitHub stars](https://img.shields.io/github/stars/Eugene-Mark/bigdata-file-viewer.svg)](https://github.com/Eugene-Mark/bigdata-file-viewer)
 [![GitHub release](https://img.shields.io/github/v/release/Eugene-Mark/bigdata-file-viewer.svg)](https://github.com/Eugene-Mark/bigdata-file-viewer/releases)
 [![GitHub license](https://img.shields.io/github/license/Eugene-Mark/bigdata-file-viewer.svg)](https://github.com/Eugene-Mark/bigdata-file-viewer/blob/master/LICENSE)
 
 ## Feature List
- - Open and view Parquet, ORC and Avro at local directory, HDFS, AWS S3, etc.
+ - Open and view Parquet, and also ORC and Avro, at local directory, HDFS, AWS S3, etc.
  - Convert binary format data to text format data like CSV
  - Support complex data type like array, map, struct, etc
  - Suport multiple platforms like Windows, MAC and Linux
@@ -17,9 +17,10 @@ Note, you're recommended to download release [v1.1.1][4] to if you just want to 
  - Code is extensible to involve other data format
  
 ## Usage
- - Download runnable jar from [release page][1] or follow `Build` section to build from source code.
- - Invoke it by `java -jar BigdataFileViewer-1.3-SNAPSHOT-jar-with-dependencies.jar` or invoke with parameter '-a' which means enable experimental analytics feature
- - Open binary format file by "File" -> "Open". Currently, it can open file with parquet suffix, orc suffix and avro suffix. If no suffix specified, the tool will try to extract it as Parquet file
+ - Use a published installer, or follow `Build` to build from source.
+ - Installers are on [https://github.com/Eugene-Mark/bigdata-file-viewer/releases][1]. The latest release is v1.4. It has three unsigned packages: `BigdataFileViewer-1.4-macos-x86_64.dmg` for macOS Intel, `BigdataFileViewer-1.4-macos-aarch64.dmg` for macOS Apple Silicon, and `BigdataFileViewer-1.4-windows-x64.msi` for Windows x64. There is no Linux installer; Linux users build from source.
+ - After building from source, invoke it by `java -jar BigdataFileViewer-1.3-SNAPSHOT-jar-with-dependencies.jar`
+ - Open binary format file by "File" -> "Open". Currently, it can open Parquet (parquet suffix), ORC (orc suffix) and Avro (avro suffix). If no suffix specified, the tool will try to extract it as Parquet file
  - Set the maximum rows of each page by "View" -> `Input maximum row number` -> "Go"
  - Set visible properties by "View" -> "Add/Remove Properties"
  - Convert to CSV file by "File" -> "Save as" -> "CSV"
@@ -47,7 +48,6 @@ Note, you're recommended to download release [v1.1.1][4] to if you just want to 
 [1]: https://github.com/Eugene-Mark/bigdata-file-viewer/releases
 [2]: https://github.com/Eugene-Mark/bigdata-file-viewer/tree/master/resources/demo.gif
 [3]: https://stackoverflow.com/a/56166582/3378204
-[4]: https://github.com/Eugene-Mark/bigdata-file-viewer/releases/tag/v1.1.1
 [5]: https://github.com/mdeenah
 [6]: https://github.com/sedzisz
 [7]: https://github.com/barabulkit
