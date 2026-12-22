@@ -1,2 +1,4 @@
 /target/
 *.parquet
+*.avro
+*.orc
