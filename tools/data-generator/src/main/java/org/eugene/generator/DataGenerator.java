@@ -136,25 +136,29 @@ public final class DataGenerator {
 
     private static void writeOrders(Path file, String format, long rows) throws IOException {
         switch (format) {
-            case "parquet" -> {
-                try (var writer = AvroParquetWriter.<GenericRecord>builder(new LocalOutputFile(file))
-                        .withSchema(ORDER)
-                        .withWriteMode(ParquetFileWriter.Mode.OVERWRITE)
-                        .withCompressionCodec(CompressionCodecName.SNAPPY)
-                        .withRowGroupSize(8L * 1024 * 1024)
-                        .build()) {
-                    streamOrders(rows, writer::write);
-                }
-            }
-            case "avro" -> {
-                try (var writer = new DataFileWriter<>(new GenericDatumWriter<GenericRecord>(ORDER))) {
-                    writer.setCodec(CodecFactory.snappyCodec());
-                    writer.create(ORDER, file.toFile());
-                    streamOrders(rows, writer::append);
-                }
-            }
+            case "parquet" -> writeParquet(file, rows);
+            case "avro" -> writeAvro(file, rows);
             case "orc" -> writeOrc(file, rows);
             default -> throw new IllegalArgumentException(USAGE);
+        }
+    }
+
+    private static void writeParquet(Path file, long rows) throws IOException {
+        try (var writer = AvroParquetWriter.<GenericRecord>builder(new LocalOutputFile(file))
+                .withSchema(ORDER)
+                .withWriteMode(ParquetFileWriter.Mode.OVERWRITE)
+                .withCompressionCodec(CompressionCodecName.SNAPPY)
+                .withRowGroupSize(8L * 1024 * 1024)
+                .build()) {
+            streamOrders(rows, writer::write);
+        }
+    }
+
+    private static void writeAvro(Path file, long rows) throws IOException {
+        try (var writer = new DataFileWriter<>(new GenericDatumWriter<GenericRecord>(ORDER))) {
+            writer.setCodec(CodecFactory.snappyCodec());
+            writer.create(ORDER, file.toFile());
+            streamOrders(rows, writer::append);
         }
     }
 
