@@ -22,7 +22,7 @@ Try the demo with built-in samples, or install the desktop app to open your own 
 
 ## Installation
 
-[Download v1.4 from GitHub Releases][1]. All three installers are unsigned.
+[Download v1.4 from GitHub Releases][1]. The macOS and Windows installers include Java 17 and JavaFX. No separate Java installation is required. All three installers are unsigned.
 
 | Platform | Package |
 | --- | --- |
@@ -46,19 +46,15 @@ Open files from your local file system, HDFS or Amazon S3. You can also download
 
 ## Build
 
-Run the Maven command for your JDK from the repository root. On Apple Silicon, use JDK 17 or later with the java17 profile.
-
-| Environment | Command |
-| --- | --- |
-| JDK 8 with [JavaFX installed][3] | `mvn package` |
-| JDK 11+ with OpenJFX from Maven | `mvn package -Pjava11` |
-| JDK 17+ on Apple Silicon | `mvn package -Pjava17` |
-
-Launch the packaged application from the repository root.
+Install **JDK 17** and Maven. Maven resolves the JavaFX dependencies for your platform. Run these commands from the repository root to check the JDK, run the tests, build the application and launch it.
 
 ```sh
+mvn -v
+mvn clean verify
 java -jar target/BigdataFileViewer-1.3-SNAPSHOT-jar-with-dependencies.jar
 ```
+
+**Upgrading from Java 8 or 11?** New builds and standalone JARs require Java 17 or later. Set `JAVA_HOME` to your JDK 17 directory and update `PATH` so `java -version` and `mvn -v` both report Java 17. Remove `-Pjava11` and `-Pjava17` from existing build commands.
 
 ## Known limitations
 
@@ -78,7 +74,6 @@ Thanks to [Meindert Deen][5], [sedzisz][6], [barabulkit][7] and [marcomalva][8] 
 
 [1]: https://github.com/Eugene-Mark/bigdata-file-viewer/releases
 [2]: https://github.com/Eugene-Mark/bigdata-file-viewer/blob/master/resources/demo.gif
-[3]: https://stackoverflow.com/a/56166582/3378204
 [5]: https://github.com/mdeenah
 [6]: https://github.com/sedzisz
 [7]: https://github.com/barabulkit

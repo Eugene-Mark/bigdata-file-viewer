@@ -71,9 +71,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mvn -B -Pjava17 -DskipTests package
+          mvn -B -DskipTests package
 
-          # The java17 profile turns on spring-boot-maven-plugin repackage
+          # The default build runs spring-boot-maven-plugin repackage
           # (inherited from spring-boot-starter-parent 2.1.6). That replaces
           # the main jar with a nested BOOT-INF jar and saves the thin jar as
           # *.jar.original. jpackage must run org.eugene.App, which calls
@@ -99,7 +99,7 @@ jobs:
           # Spring Boot logs through logback-classic. log4j-slf4j-impl and
           # slf4j-reload4j are extra SLF4J bindings and crash startup when
           # copied beside it. log4j-to-slf4j stays and routes Log4j into that binding.
-          mvn -B -Pjava17 -DskipTests dependency:copy-dependencies \
+          mvn -B -DskipTests dependency:copy-dependencies \
             -DincludeScope=runtime \
             -DexcludeGroupIds=org.openjfx \
             -DexcludeArtifactIds=spring-boot-devtools,log4j-slf4j-impl,slf4j-reload4j \
