@@ -15,7 +15,6 @@ public class PhysicalDB{
 
     public void init(){
         sqlliteWrapper = new SqlliteWrapper();
-        String databaseName = "bdf.db";
         sqlliteWrapper.createNewDatabase("bdf.db");
     }
 
@@ -27,14 +26,6 @@ public class PhysicalDB{
         this.commonData = commonData;
         sqlliteWrapper.persistData(commonData);
         return true;
-    }
-
-    public void updateLocation(String path){
-        sqlliteWrapper.updateLocation(path);
-    }
-
-    public String getLocation(){
-        return sqlliteWrapper.getLocation();
     }
 
     public Map<String,String> getAggregation(String columnName){
