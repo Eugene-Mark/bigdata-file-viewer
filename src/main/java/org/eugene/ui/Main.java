@@ -1,41 +1,104 @@
 package org.eugene.ui;
 
+import javafx.geometry.Orientation;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
-import org.springframework.beans.factory.annotation.Value;
+import org.eugene.config.Config;
 
 public class Main {
-    private Stage stage;
-    private Table table;
-    private Dashboard dashboard;
+    private final Stage stage;
+    private final Table table;
+    private final Dashboard dashboard;
 
-    @Value("${split-pane-ratio}")
-    private int splitPaneRatio;
-
-    public Main(Stage stage, Table table, Dashboard dashboard){
+    public Main(Stage stage, Table table, Dashboard dashboard) {
         this.stage = stage;
         this.table = table;
         this.dashboard = dashboard;
     }
 
-    public void initUI(){
-        VBox mainVBox = (VBox)stage.getScene().getRoot();
-        SplitPane splitPane = new SplitPane();
-        VBox leftVBox = new VBox();
-        VBox rightVBox = new VBox();
-        table.setVBox(rightVBox);
-        dashboard.setVBox(leftVBox);
-        splitPane.getItems().addAll(leftVBox, rightVBox);
-        splitPane.setDividerPosition(0, splitPaneRatio);
-        mainVBox.getChildren().add(splitPane);
+    public void initUI() {
+        VBox root = (VBox) stage.getScene().getRoot();
+        VBox grid = new VBox();
+        grid.setMinSize(300, 140);
+        grid.setAlignment(javafx.geometry.Pos.CENTER);
+        table.setVBox(grid);
+
+        VBox data = new VBox(dashboard.fileHeader(), grid);
+        VBox.setVgrow(grid, Priority.ALWAYS);
+        Node center = data;
+        if (Config.getInstance().enableAnalytics()) {
+            center = new Dock(data, dashboard.analysis(), "Analytics", Orientation.VERTICAL, .68);
+        }
+        Dock workspace = new Dock(center, dashboard.schema(), "Schema", Orientation.HORIZONTAL, .23);
+        VBox.setVgrow(workspace, Priority.ALWAYS);
+        root.getChildren().addAll(workspace, dashboard.statusBar());
     }
 
-    public Table getTable(){
-        return table;
-    }
+    /** Keep the same controls and divider position across collapse/expand cycles. */
+    private static final class Dock extends BorderPane {
+        private final SplitPane split = new SplitPane();
+        private final BorderPane panel = new BorderPane();
+        private final Button toggle = new Button();
+        private final boolean left;
+        private double position;
 
-    public Dashboard getDashboard(){
-        return dashboard;
+        Dock(Node content, Node tool, String name, Orientation orientation, double position) {
+            left = orientation == Orientation.HORIZONTAL;
+            this.position = position;
+            split.setOrientation(orientation);
+            split.getItems().add(content);
+            setCenter(split);
+            panel.setCenter(tool);
+            panel.setMinSize(left ? 150 : 0, left ? 0 : 110);
+            BorderPane heading = new BorderPane();
+            heading.setLeft(new Label(name));
+            heading.setRight(toggle);
+            heading.getStyleClass().add("heading");
+            panel.setTop(heading);
+            toggle.setOnAction(event -> {
+                if (split.getItems().size() == 1) {
+                    expand(name, heading);
+                } else {
+                    this.position = split.getDividerPositions()[0];
+                    split.getItems().remove(panel);
+                    if (left) {
+                        heading.setRight(null);
+                        setLeft(toggle);
+                    } else {
+                        panel.setTop(null);
+                        setBottom(heading);
+                    }
+                    updateArrow(name, false);
+                }
+            });
+            expand(name, heading);
+        }
+
+        private void expand(String name, BorderPane heading) {
+            if (left) {
+                setLeft(null);
+                heading.setRight(toggle);
+            } else {
+                setBottom(null);
+                panel.setTop(heading);
+            }
+            split.getItems().add(left ? 0 : 1, panel);
+            split.setDividerPosition(0, position);
+            updateArrow(name, true);
+        }
+
+        private void updateArrow(String name, boolean expanded) {
+            toggle.setText(left ? (expanded ? "‹" : "›") : (expanded ? "⌄" : "⌃"));
+            String action = (expanded ? "Collapse " : "Expand ") + name;
+            toggle.setAccessibleText(action);
+            toggle.setTooltip(new Tooltip(action));
+        }
     }
 }

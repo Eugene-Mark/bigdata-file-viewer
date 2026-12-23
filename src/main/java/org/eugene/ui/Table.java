@@ -1,125 +1,146 @@
 package org.eugene.ui;
 
-import javafx.beans.property.SimpleStringProperty;
-import javafx.beans.property.StringProperty;
-import javafx.collections.FXCollections;
-import javafx.collections.ListChangeListener;
-import javafx.collections.ObservableList;
-import javafx.scene.control.Pagination;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
-import javafx.scene.control.TablePosition;
 import javafx.scene.control.TableView;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import org.eugene.controller.Renderer;
+import org.eugene.persistent.VirtualDB;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class Table {
-    private Stage stage;
-    private VBox vBox;
-    private TableView<List<StringProperty>> tableView;
-    private Pagination pagination;
-    private Renderer renderer;
+    private final TableView<List<String>> grid = new TableView<>();
+    private final Label range = new Label();
+    private final Label current = new Label();
+    private final Button first = new Button("«");
+    private final Button previous = new Button("‹");
+    private final Button next = new Button("›");
+    private final Button last = new Button("»");
+    private List<List<String>> rows;
+    private int page;
+    private int pageSize;
+    private int start;
 
-    public Table(Stage stage, Renderer renderer){
-        this.stage = stage;
-        this.renderer = renderer;
-    }
-
-    public void setVBox(VBox vBox){
-        this.vBox = vBox;
-    }
-
-    public void initTable(){
-        if (tableView != null)
-            vBox.getChildren().remove(tableView);
-        if (pagination != null)
-            vBox.getChildren().remove(pagination);
-        tableView = new TableView();
-        final ObservableList<TablePosition> selectedCells = tableView.getSelectionModel().getSelectedCells();
-        selectedCells.addListener(new ListChangeListener<TablePosition>() {
-            @Override
-            public void onChanged(Change change) {
-                for (TablePosition pos : selectedCells) {
-                    String columnName = pos.getTableColumn().getText();
-                    if(columnName != null){
-                        renderer.refreshAggregationPane(pos.getTableColumn().getText());
-                        renderer.refreshProportionPane(pos.getTableColumn().getText());
-                    }
-                    System.out.println("Cell selected in row " + pos.getRow() + " and column " + pos.getTableColumn().getText());
-                }
-            }
+    public Table(Stage stage, Renderer renderer) {
+        grid.setMinSize(0, 0);
+        grid.getSelectionModel().setCellSelectionEnabled(true);
+        grid.getSelectionModel().getSelectedCells().addListener((javafx.beans.InvalidationListener) change -> {
+            var cells = grid.getSelectionModel().getSelectedCells();
+            if (cells.isEmpty()) return;
+            var column = cells.get(0).getTableColumn();
+            if (column == null || column.getUserData() == null) return;
+            String name = (String) column.getUserData();
+            renderer.refreshAggregationPane(name);
+            renderer.refreshProportionPane(name);
         });
-        pagination = new Pagination();
-        tableView.prefHeightProperty().bind(stage.heightProperty());
-        tableView.prefWidthProperty().bind(stage.widthProperty());
-        vBox.getChildren().add(tableView);
-        vBox.getChildren().add(pagination);
     }
 
+    public void setVBox(VBox box) {
+        VBox.setVgrow(grid, Priority.ALWAYS);
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox pager = new HBox(6, range, spacer, first, previous, current, next, last);
+        pager.getStyleClass().add("pager");
+        first.setAccessibleText("First page");
+        previous.setAccessibleText("Previous page");
+        next.setAccessibleText("Next page");
+        last.setAccessibleText("Last page");
+        first.setOnAction(event -> showPage(0));
+        previous.setOnAction(event -> showPage(page - 1));
+        next.setOnAction(event -> showPage(page + 1));
+        last.setOnAction(event -> showPage(lastPage()));
+        box.getChildren().setAll(grid, pager);
+        grid.setPlaceholder(new Label("Use File → Open to view a Parquet, ORC or Avro file."));
+        pager.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(grid.getColumns()));
+        pager.managedProperty().bind(pager.visibleProperty());
+    }
 
+    public void initTable() {
+        grid.getSelectionModel().clearSelection();
+        grid.getColumns().clear();
+        grid.setPlaceholder(new Label("No rows"));
+    }
 
-    public void refresh(List<String> showingList, List<String> propertyList, int rowNumber, int columnNumber, List<List<String>> data){
+    public void refresh(List<String> showing, List<String> properties, int rowNumber,
+                        int columnNumber, List<List<String>> data) {
         initTable();
-
-        int index = 0;
-        for (String property: propertyList){
-            if (!showingList.contains(property)){
-                continue;
+        rows = data;
+        pageSize = Constants.MAX_ROW_NUM;
+        TableColumn<List<String>, String> numbers = new TableColumn<>("#");
+        numbers.setSortable(false);
+        numbers.setReorderable(false);
+        numbers.setPrefWidth(78);
+        numbers.getStyleClass().add("row-number");
+        numbers.setCellFactory(column -> new javafx.scene.control.TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty ? null : Integer.toString(start + getIndex() + 1));
             }
-            TableColumn<List<StringProperty>, String> tableColumn = new TableColumn<>(property);
-            int finalIndex = index;
-            tableColumn.setCellValueFactory(colData -> colData.getValue().get(finalIndex));
-            tableColumn.setSortable(false);
-            tableColumn.setEditable(false);
-            tableView.getColumns().add(tableColumn);
-            index++;
-        }
-
-        int pageCount = rowNumber / Constants.MAX_ROW_NUM + 1;
-        if (rowNumber % Constants.MAX_ROW_NUM == 0) {
-            pageCount--;
-        }
-        int colNumber = propertyList.size();
-        pagination.setPageCount(pageCount);
-        pagination.setCurrentPageIndex(0);
-        pagination.setMaxPageIndicatorCount(10);
-
-        pagination.setPageFactory((pageIndex) -> {
-            generatePage(data, tableView, pageIndex, Constants.MAX_ROW_NUM, colNumber, showingList, propertyList);
-            VBox vbox = new VBox();
-            vbox.getChildren().add(tableView);
-            return vbox;
         });
+        grid.getColumns().add(numbers);
+
+        var types = VirtualDB.getInstance().getCommonData().getColumnToType();
+        for (int i = 0; i < properties.size(); i++) {
+            String name = properties.get(i);
+            if (!showing.contains(name)) continue;
+            int index = i;
+            var column = new TableColumn<List<String>, String>();
+            column.setUserData(name);
+            Label title = new Label(name);
+            title.setTooltip(new Tooltip(name));
+            Label type = new Label(types.getOrDefault(name, "").toUpperCase(Locale.ROOT));
+            type.getStyleClass().add("field-type");
+            column.setGraphic(new VBox(3, title, type));
+            column.setPrefWidth(Math.max(126, Math.min(280, 24 + name.length() * 8)));
+            column.setSortable(false);
+            column.setCellValueFactory(cell -> {
+                String value = cell.getValue().get(index);
+                return new ReadOnlyStringWrapper(value == null ? Constants.NULL : value);
+            });
+            grid.getColumns().add(column);
+        }
+        showPage(0);
     }
 
-    private void generatePage(List<List<String>> data, TableView tableView, int pageIndex, int pageRowNum, int colNumber, List<String> showingList, List<String> propertyList){
-        ObservableList<List<StringProperty>> content = FXCollections.observableArrayList();
-        int start = pageIndex * pageRowNum;
-        int end = start + pageRowNum;
-        if (end > data.size()){
-            end = data.size();
-        }
-        for (int i = start; i < end; i++) {
-            List<String> r = data.get(i);
-            List<StringProperty> row = new ArrayList<StringProperty>();
-            int index = 0;
-            for (int j = 0; j < colNumber; j++){
-                if(showingList.contains(propertyList.get(j))){
-                    if (r.get(j) == null){
-                        row.add(index, new SimpleStringProperty(Constants.NULL));
-                    }
-                    else{
-                        row.add(index, new SimpleStringProperty(r.get(j).toString()));
-                    }
-                    index++;
-                }
-            }
-            content.add(row);
+    private int lastPage() {
+        return Page.lastIndex(rows.size(), pageSize);
+    }
 
+    record Page(int from, int to) {
+        static int lastIndex(int count, int size) {
+            return Math.max(0, (count - 1) / size);
         }
-        tableView.setItems(content);
+
+        static Page at(int index, int count, int size) {
+            if (index < 0 || index > lastIndex(count, size)) throw new IndexOutOfBoundsException(index);
+            int offset = index * size;
+            return new Page(offset, offset + Math.min(size, count - offset));
+        }
+    }
+
+    private void showPage(int index) {
+        Page window = Page.at(index, rows.size(), pageSize);
+        page = index;
+        start = window.from();
+        int end = window.to();
+        grid.getSelectionModel().clearSelection();
+        grid.getItems().setAll(rows.subList(start, end));
+        if (end > start) grid.scrollTo(0);
+        range.setText(String.format(Locale.US, "%,d–%,d of %,d", end == 0 ? 0 : start + 1, end, rows.size()));
+        current.setText((page + 1) + " / " + (lastPage() + 1));
+        first.setDisable(page == 0);
+        previous.setDisable(page == 0);
+        next.setDisable(page == lastPage());
+        last.setDisable(page == lastPage());
     }
 }

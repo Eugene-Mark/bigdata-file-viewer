@@ -4,13 +4,11 @@ import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import org.apache.hadoop.fs.Path;
 import org.eugene.controller.Renderer;
 import org.eugene.util.CSVWriter;
-import org.springframework.beans.factory.annotation.Value;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -23,25 +21,16 @@ public class CustomizedMenuBar extends MenuBar {
     private final TextField textField;
     private final Button goButton;
     private final MenuItem selectPropertiesMenuItem;
-    private boolean firstTime = true;
     private final TextField csvDelimiterField = new TextField();
     private final Button setDelimiterButton;
 
-    @Value("${menubar-label-gray-level}")
-    double grayLevel;
-
-    public CustomizedMenuBar(Stage stage){
+    public CustomizedMenuBar(Stage stage, Renderer renderer){
         //File menu
         Menu file = new Menu();
         file.setText("File");
         Menu open = new Menu("Open");
         MenuItem localFileSystemItem = new MenuItem("Local File System");
-        Renderer renderer = new Renderer(stage);
         localFileSystemItem.setOnAction(event -> {
-            if (firstTime){
-                renderer.initUI();
-                firstTime = false;
-            }
             boolean status = renderer.loadAndShow();
             if (status){
                 enableAll();
@@ -52,10 +41,6 @@ public class CustomizedMenuBar extends MenuBar {
         SetHDFSDialog setHDFSDialog = new SetHDFSDialog();
         HDFSItem.setOnAction(event -> {
             boolean status = false;
-            if (firstTime){
-                renderer.initUI();
-                firstTime = false;
-            }
             setHDFSDialog.init(stage, renderer);
             Optional<String> result = setHDFSDialog.getDialog().showAndWait();
             if(result.isPresent()){
@@ -71,10 +56,6 @@ public class CustomizedMenuBar extends MenuBar {
         SetAWSDialog setAWSDialog = new SetAWSDialog();
         AWSItem.setOnAction(event -> {
             boolean status = false;
-            if (firstTime){
-                renderer.initUI();
-                firstTime = false;
-            }
             setAWSDialog.init(stage, renderer);
             Optional<Map<String, String>> result = setAWSDialog.getDialog().showAndWait();
             if(result.isPresent()){
@@ -95,6 +76,7 @@ public class CustomizedMenuBar extends MenuBar {
         saveas.setOnAction( event -> {
             FileChooser fileChooser = new FileChooser();
             File csvFile = fileChooser.showSaveDialog(stage);
+            if (csvFile == null) return;
             String absolutePath = csvFile.getAbsolutePath();
             if (!absolutePath.endsWith(".csv"))
             {
@@ -117,7 +99,6 @@ public class CustomizedMenuBar extends MenuBar {
         view.setText("View");
         CustomMenuItem pageRowNumItem = new CustomMenuItem();
         Label label = new Label("  Maximum Row Number per Page");
-        label.setTextFill(Color.gray(grayLevel));
         label.setPadding(new Insets(5,0,5,0));
         textField = new TextField();
         textField.setText(String.valueOf(Constants.MAX_ROW_NUM));
@@ -141,7 +122,7 @@ public class CustomizedMenuBar extends MenuBar {
         HBox hbox = new HBox(textField, goButton);
         VBox vbox = new VBox(label, hbox);
         pageRowNumItem.setContent(vbox);
-        view.getItems().add(pageRowNumItem);
+        view.getItems().addAll(appearance(stage), new SeparatorMenuItem(), pageRowNumItem);
 
         selectPropertiesMenuItem = new MenuItem();
         selectPropertiesMenuItem.setText("Add/Remove Properties");
@@ -161,7 +142,6 @@ public class CustomizedMenuBar extends MenuBar {
         settings.setText("Settings");
         CustomMenuItem csvDelimiterItem = new CustomMenuItem();
         Label delimiterLabel = new Label("  Output CSV's delimiter");
-        delimiterLabel.setTextFill(Color.gray(grayLevel));
         delimiterLabel.setPadding(new Insets(5,0,5,0));
         csvDelimiterField.setText(",");
         setDelimiterButton = new Button("Set");
@@ -200,6 +180,28 @@ public class CustomizedMenuBar extends MenuBar {
         this.getMenus().add(about);
 
         disableAll();
+    }
+
+    private Menu appearance(Stage stage) {
+        Menu appearance = new Menu("Appearance");
+        ToggleGroup group = new ToggleGroup();
+        var preferences = java.util.prefs.Preferences.userNodeForPackage(Main.class);
+        var root = stage.getScene().getRoot();
+        boolean dark = preferences.getBoolean("dark", false);
+        var darkMode = javafx.css.PseudoClass.getPseudoClass("dark");
+        root.pseudoClassStateChanged(darkMode, dark);
+        for (String name : List.of("Light", "Dark")) {
+            boolean useDark = name.equals("Dark");
+            RadioMenuItem item = new RadioMenuItem(name);
+            item.setToggleGroup(group);
+            item.setSelected(dark == useDark);
+            item.setOnAction(event -> {
+                root.pseudoClassStateChanged(darkMode, useDark);
+                preferences.putBoolean("dark", useDark);
+            });
+            appearance.getItems().add(item);
+        }
+        return appearance;
     }
 
     private void disableAll(){

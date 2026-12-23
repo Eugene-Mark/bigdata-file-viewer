@@ -75,8 +75,7 @@ public class Renderer {
         AWSS3Reader awss3Reader = new AWSS3Reader();
         Path path = awss3Reader.read(map.get(Constants.BUCKET), map.get(Constants.FILE), map.get(Constants.REGION),
                 map.get(Constants.ACCESSKEY), map.get(Constants.SECRETKEY));
-        load(path);
-        return false;
+        return load(path);
     }
 
     public boolean loadAndShow(Path path) {
@@ -96,6 +95,7 @@ public class Renderer {
             System.out.println("The location is empty");
         }
         File selectedFile = filechooser.showOpenDialog(stage);
+        if (selectedFile == null) return false;
         String absolutePath = selectedFile.getAbsolutePath();
         if (SystemUtils.IS_OS_WINDOWS) {
             absolutePath = resolveShortPath(selectedFile.getAbsolutePath());
@@ -143,6 +143,7 @@ public class Renderer {
     public void refreshTable(List<String> showingList) {
         CommonData commonData = VirtualDB.getInstance().getCommonData();
         TableMeta tableMeta = VirtualDB.getInstance().getTableMeta();
+        this.showingList = showingList;
         tableRenderer.refresh(showingList, new ArrayList<String>(commonData.getColumnToType().keySet()),
                 tableMeta.getRow(), tableMeta.getColumn(), commonData.getData());
     }
