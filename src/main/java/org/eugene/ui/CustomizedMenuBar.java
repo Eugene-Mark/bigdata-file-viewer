@@ -1,6 +1,9 @@
 package org.eugene.ui;
 
 import javafx.geometry.Insets;
+import javafx.geometry.Orientation;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
@@ -17,6 +20,9 @@ import java.util.Map;
 import java.util.Optional;
 
 public class CustomizedMenuBar extends MenuBar {
+    private final MenuItem localFileSystemItem = new MenuItem("Local File System");
+    private final RadioMenuItem light = new RadioMenuItem("Light");
+    private final RadioMenuItem dark = new RadioMenuItem("Dark");
     private final MenuItem subCSV;
     private final TextField textField;
     private final Button goButton;
@@ -29,7 +35,6 @@ public class CustomizedMenuBar extends MenuBar {
         Menu file = new Menu();
         file.setText("File");
         Menu open = new Menu("Open");
-        MenuItem localFileSystemItem = new MenuItem("Local File System");
         localFileSystemItem.setOnAction(event -> {
             boolean status = renderer.loadAndShow();
             if (status){
@@ -73,7 +78,7 @@ public class CustomizedMenuBar extends MenuBar {
         Menu saveas= new Menu("Save as...");
         subCSV = new MenuItem("CSV");
         saveas.getItems().add(subCSV);
-        saveas.setOnAction( event -> {
+        subCSV.setOnAction( event -> {
             FileChooser fileChooser = new FileChooser();
             File csvFile = fileChooser.showSaveDialog(stage);
             if (csvFile == null) return;
@@ -187,21 +192,57 @@ public class CustomizedMenuBar extends MenuBar {
         ToggleGroup group = new ToggleGroup();
         var preferences = java.util.prefs.Preferences.userNodeForPackage(Main.class);
         var root = stage.getScene().getRoot();
-        boolean dark = preferences.getBoolean("dark", false);
+        boolean darkEnabled = preferences.getBoolean("dark", false);
         var darkMode = javafx.css.PseudoClass.getPseudoClass("dark");
-        root.pseudoClassStateChanged(darkMode, dark);
-        for (String name : List.of("Light", "Dark")) {
-            boolean useDark = name.equals("Dark");
-            RadioMenuItem item = new RadioMenuItem(name);
+        root.pseudoClassStateChanged(darkMode, darkEnabled);
+        for (RadioMenuItem item : List.of(light, dark)) {
+            boolean useDark = item == dark;
             item.setToggleGroup(group);
-            item.setSelected(dark == useDark);
+            item.setSelected(darkEnabled == useDark);
             item.setOnAction(event -> {
+                item.setSelected(true);
                 root.pseudoClassStateChanged(darkMode, useDark);
                 preferences.putBoolean("dark", useDark);
             });
             appearance.getItems().add(item);
         }
         return appearance;
+    }
+
+    HBox createToolbar(ToggleButton schema, ToggleButton analytics) {
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox bar = new HBox(5,
+                shortcut("Open", "Open local file", ViewerIcon.OPEN, localFileSystemItem),
+                shortcut("Export CSV", "Export CSV", ViewerIcon.EXPORT, subCSV),
+                new Separator(Orientation.VERTICAL),
+                shortcut("Columns", "Select columns", ViewerIcon.COLUMNS, selectPropertiesMenuItem),
+                spacer, schema);
+        bar.getStyleClass().add("viewer-toolbar");
+        if (analytics != null) bar.getChildren().add(analytics);
+
+        Button theme = new Button();
+        theme.setOnAction(event -> (dark.isSelected() ? light : dark).fire());
+        dark.selectedProperty().addListener((observable, old, selected) -> updateThemeButton(theme));
+        updateThemeButton(theme);
+        bar.getChildren().addAll(new Separator(Orientation.VERTICAL), theme);
+        return bar;
+    }
+
+    private void updateThemeButton(Button button) {
+        String action = dark.isSelected() ? "Switch to light mode" : "Switch to dark mode";
+        button.setGraphic((dark.isSelected() ? ViewerIcon.SUN : ViewerIcon.MOON).create());
+        button.setAccessibleText(action);
+        button.setTooltip(new Tooltip(action));
+    }
+
+    private static Button shortcut(String label, String description, ViewerIcon icon, MenuItem item) {
+        Button button = new Button(label, icon.create());
+        button.setAccessibleText(description);
+        button.setTooltip(new Tooltip(description));
+        button.disableProperty().bind(item.disableProperty());
+        button.setOnAction(event -> item.fire());
+        return button;
     }
 
     private void disableAll(){

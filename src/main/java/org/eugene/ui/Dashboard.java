@@ -22,25 +22,22 @@ import java.util.Locale;
 import java.util.Map;
 
 public class Dashboard {
-    private final Label file = new Label("Bigdata File Viewer", ViewerIcon.FILE.create());
+    private final Stage stage;
     private final Label summary = new Label("Ready");
     private final TextArea schema = new TextArea();
     private final StackPane analysis = new StackPane();
     private int rows;
 
     public Dashboard(Stage stage) {
+        this.stage = stage;
         analysis.getChildren().add(new Label("Open a file and select a cell to analyze its column"));
         schema.setEditable(false);
         schema.setAccessibleText("JSON schema");
         schema.setPromptText("Open a file to view its schema");
         schema.getStyleClass().add("schema");
-        file.getStyleClass().add("file-name");
-        file.setMaxWidth(Double.MAX_VALUE);
-        file.setMinWidth(0);
         analysis.setMinSize(0, 0);
     }
 
-    Node fileHeader() { return file; }
     Node schema() { return schema; }
     Node analysis() { return analysis; }
 
@@ -56,8 +53,8 @@ public class Dashboard {
     public void refresh(String json, String path, int rowNumber, int columnNumber, boolean init) {
         rows = rowNumber;
         Path source = new Path(path);
-        file.setText(source.getName());
-        file.setTooltip(new Tooltip(path));
+        stage.setTitle(source.getName() + " — Bigdata File Viewer");
+        summary.setTooltip(new Tooltip(path));
         String lower = path.toLowerCase(Locale.ROOT);
         String format = lower.endsWith("orc") ? "ORC" : lower.endsWith("avro") ? "Avro" : "Parquet";
         summary.setText(String.format(Locale.US, "%s    |    %,d rows    |    %,d columns%s",

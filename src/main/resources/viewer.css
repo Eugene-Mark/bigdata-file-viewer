@@ -39,22 +39,46 @@
     -fx-alignment: center-left;
     -fx-padding: 5 12;
 }
-.menu-bar, .heading, .file-name {
+.menu-bar, .heading, .viewer-toolbar {
     -fx-border-color: -line;
     -fx-border-width: 0 0 1 0;
 }
-.heading > .label, .file-name, .table-view .column-header .field-name {
+.heading > .label, .table-view .column-header .field-name {
     -fx-font-size: 14px;
     -fx-graphic-text-gap: 8;
     -fx-font-weight: bold;
 }
-.heading, .file-name {
+.heading {
     -fx-min-height: 39;
     -fx-alignment: center-left;
 }
 /* The macOS default UI face can resolve bold headings to Regular. */
-.menlo .field-name, .menlo .file-name, .menlo .heading > .label { -fx-font-family: "Arial"; }
-.file-name { -fx-padding: 0 14; }
+.menlo .field-name, .menlo .heading > .label { -fx-font-family: "Arial"; }
+.viewer-toolbar {
+    -fx-alignment: center-left;
+    -fx-padding: 4 12;
+    -fx-background-color: -surface;
+}
+.viewer-toolbar .button, .viewer-toolbar .toggle-button {
+    -fx-padding: 7 9;
+    -fx-min-width: 34;
+    -fx-min-height: 32;
+    -fx-graphic-text-gap: 7;
+    -fx-font-size: 13px;
+    -fx-background-color: transparent;
+    -fx-background-radius: 5;
+    -fx-background-insets: 0;
+}
+.viewer-toolbar .separator { -fx-max-height: 18; }
+.viewer-toolbar .toggle-button .viewer-icon { -fx-stroke: -muted; }
+.viewer-toolbar .toggle-button:selected .viewer-icon { -fx-stroke: -fx-accent; }
+.viewer-toolbar .toggle-button:hover .viewer-icon { -fx-stroke: -accent-hover; }
+.viewer-toolbar .toggle-button:selected, .viewer-toolbar .toggle-button:hover,
+.viewer-toolbar .button:hover, .viewer-toolbar .button:focused { -fx-background-color: -selection; }
+.viewer-toolbar .toggle-button:focused, .viewer-toolbar .button:focused {
+    -fx-background-color: -accent-hover, -selection;
+    -fx-background-insets: 0, 1;
+}
 .heading > .label { -fx-padding: 6 0; }
 .button {
     -fx-background-color: transparent;

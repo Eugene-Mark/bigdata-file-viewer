@@ -45,7 +45,7 @@ public class Renderer {
         tableRenderer.setTable(table);
         dashboardRenderer.setDashboard(dashboard);
         Main main = new Main(stage, table, dashboard);
-        main.initUI();
+        main.initUI(this);
     }
 
     private boolean load(Path path) {

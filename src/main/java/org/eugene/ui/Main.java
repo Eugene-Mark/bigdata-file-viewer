@@ -6,6 +6,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tooltip;
+import javafx.scene.control.ToggleButton;
+import org.eugene.controller.Renderer;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -24,7 +26,7 @@ public class Main {
         this.dashboard = dashboard;
     }
 
-    public void initUI() {
+    public void initUI(Renderer renderer) {
         VBox root = (VBox) stage.getScene().getRoot();
         // JavaFX's logical Monospaced font can resolve to a thin Courier face on macOS.
         var families = Font.getFamilies();
@@ -37,21 +39,21 @@ public class Main {
         grid.setAlignment(javafx.geometry.Pos.CENTER);
         table.setVBox(grid);
 
-        VBox data = new VBox(dashboard.fileHeader(), grid);
-        VBox.setVgrow(grid, Priority.ALWAYS);
-        Node center = data;
-        if (Config.getInstance().enableAnalytics()) {
-            center = new Dock(data, dashboard.analysis(), "Analytics", Orientation.VERTICAL, .68);
-        }
-        Dock workspace = new Dock(center, dashboard.schema(), "Schema", Orientation.HORIZONTAL, .23);
+        CustomizedMenuBar menu = new CustomizedMenuBar(stage, renderer);
+        Dock analytics = Config.getInstance().enableAnalytics()
+                ? new Dock(grid, dashboard.analysis(), "Analytics", Orientation.VERTICAL, .68) : null;
+        Dock workspace = new Dock(analytics == null ? grid : analytics, dashboard.schema(),
+                "Schema", Orientation.HORIZONTAL, .23);
         VBox.setVgrow(workspace, Priority.ALWAYS);
-        root.getChildren().addAll(workspace, dashboard.statusBar());
+        var toolbar = menu.createToolbar(workspace.shortcut, analytics == null ? null : analytics.shortcut);
+        root.getChildren().addAll(menu, toolbar, workspace, dashboard.statusBar());
     }
 
     /** Keep the same controls and divider position across collapse/expand cycles. */
     private static final class Dock extends BorderPane {
         private final SplitPane split = new SplitPane();
         private final BorderPane panel = new BorderPane();
+        private final ToggleButton shortcut = new ToggleButton();
         private final Button toggle = new Button();
         private final boolean left;
         private double position;
@@ -66,6 +68,9 @@ public class Main {
             panel.setMinSize(left ? 150 : 0, left ? 0 : 110);
             BorderPane heading = new BorderPane();
             ViewerIcon icon = left ? ViewerIcon.SCHEMA : ViewerIcon.ANALYTICS;
+            shortcut.setGraphic(icon.create());
+            shortcut.setAccessibleText("Toggle " + name);
+            shortcut.setOnAction(event -> toggle.fire());
             heading.setLeft(new Label(name, icon.create()));
             heading.setRight(toggle);
             heading.getStyleClass().add("heading");
@@ -107,6 +112,8 @@ public class Main {
                     : (expanded ? ViewerIcon.DOWN : ViewerIcon.UP);
             toggle.setGraphic(arrow.create());
             String action = (expanded ? "Collapse " : "Expand ") + name;
+            shortcut.setSelected(expanded);
+            shortcut.setTooltip(new Tooltip(action));
             toggle.setAccessibleText(action);
             toggle.setTooltip(new Tooltip(action));
         }

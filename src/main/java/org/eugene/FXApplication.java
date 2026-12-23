@@ -8,7 +8,6 @@ import javafx.stage.Screen;
 import javafx.stage.Stage;
 import org.eugene.controller.Renderer;
 import org.eugene.persistent.PhysicalDB;
-import org.eugene.ui.CustomizedMenuBar;
 
 public class FXApplication extends Application {
     @Override
@@ -24,7 +23,6 @@ public class FXApplication extends Application {
         stage.getIcons().add(new Image(getClass().getResourceAsStream("/icons8-owl-64.png")));
         stage.setTitle("Bigdata File Viewer");
         Renderer renderer = new Renderer(stage);
-        root.getChildren().add(new CustomizedMenuBar(stage, renderer));
         renderer.initUI();
         stage.show();
     }
