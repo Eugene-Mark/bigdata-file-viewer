@@ -1,36 +1,37 @@
 package org.eugene.core.parquet;
 
-import org.apache.avro.generic.GenericData;
 import org.apache.hadoop.fs.Path;
-import org.apache.parquet.avro.AvroParquetReader;
+import org.apache.parquet.column.page.PageReadStore;
+import org.apache.parquet.example.data.Group;
+import org.apache.parquet.example.data.simple.convert.GroupRecordConverter;
+import org.apache.parquet.hadoop.ParquetFileReader;
 import org.apache.parquet.hadoop.util.HadoopInputFile;
-import org.apache.parquet.io.InputFile;
+import org.apache.parquet.io.ColumnIOFactory;
+import org.apache.parquet.io.MessageColumnIO;
+import org.apache.parquet.io.RecordReader;
+import org.apache.parquet.schema.MessageType;
 import org.eugene.core.common.Reader;
-import org.eugene.ui.Notifier;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.io.IOException;
+import java.util.function.Consumer;
 
 public class ParquetReader extends Reader {
-    public List<GenericData.Record> read(Path path){
-        List<GenericData.Record> list = new ArrayList<>();
-        try{
-            InputFile inputFile = HadoopInputFile.fromPath(path, super.getConfiguration());
-            org.apache.parquet.hadoop.ParquetReader<GenericData.Record> reader =
-                    AvroParquetReader.<GenericData.Record>builder(inputFile)
-                            .disableCompatibility()
-                            .withDataModel(GenericData.get())
-                            .withConf(super.getConfiguration())
-                            .build();
-            GenericData.Record record;
-            while((record = reader.read()) != null){
-                list.add(record);
+    /** Deliver records in file order without retaining a second copy of the table. */
+    public MessageType read(Path path, Consumer<Group> consumer) throws IOException {
+        var input = HadoopInputFile.fromPath(path, getConfiguration());
+        try (ParquetFileReader file = ParquetFileReader.open(input)) {
+            MessageType schema = file.getFooter().getFileMetaData().getSchema();
+            MessageColumnIO columns = new ColumnIOFactory().getColumnIO(schema);
+            PageReadStore pages;
+            while ((pages = file.readNextRowGroup()) != null) {
+                try (PageReadStore batch = pages) {
+                    RecordReader<Group> records = columns.getRecordReader(batch, new GroupRecordConverter(schema));
+                    for (long i = 0; i < batch.getRowCount(); i++) {
+                        consumer.accept(records.read());
+                    }
+                }
             }
-            return list;
-        }catch(Exception e){
-            e.printStackTrace();
-            Notifier.errorWithException(e);
-            return null;
+            return schema;
         }
     }
 }
