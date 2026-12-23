@@ -59,7 +59,7 @@ public class AVRODataParser extends DataParser {
             data.add(commonRecord);
         }
 
-        super.persistData(schema, columnToType, data, tableMeta, path);
+        super.persistData(schema.toString(), columnToType, data, tableMeta, path);
 
         return true;
     }

@@ -1,62 +1,39 @@
 package org.eugene.controller;
 
-import org.apache.avro.Schema;
-import org.apache.avro.generic.GenericData;
 import org.apache.hadoop.fs.Path;
+import org.apache.parquet.schema.MessageType;
 import org.eugene.core.parquet.ParquetReader;
 import org.eugene.model.TableMeta;
-import org.eugene.ui.Constants;
 import org.eugene.ui.Notifier;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
-public class ParquetDataParser extends DataParser{
+public class ParquetDataParser extends DataParser {
     @Override
     public boolean parseData(Path path) {
         super.parseData(path);
-        ParquetReader reader = new ParquetReader();
-        List<GenericData.Record> originalData = reader.read(path);
-        if(originalData == null)
-        {
+        List<List<String>> data = new ArrayList<>();
+        MessageType schema;
+        try {
+            schema = new ParquetReader().read(path, row -> data.add(ParquetDisplay.row(row)));
+        } catch (Exception e) {
+            Notifier.errorWithException(e);
             return false;
         }
-        if (originalData.isEmpty()) {
+        if (data.isEmpty()) {
             Notifier.info("The file is empty");
             return false;
         }
 
-        GenericData.Record firstRecord = originalData.get(0);
-        Schema schema = firstRecord.getSchema();
-
-        int rowNumber = originalData.size();
-        Map<String, String> columnToType = new LinkedHashMap<String, String>();
-
-        for (Schema.Field field: schema.getFields())
-        {
-            columnToType.put(field.name(), field.schema().getType().getName());
-        }
-
-        int columnNumber = columnToType.size();
+        Map<String, String> columnToType = new LinkedHashMap<>();
+        schema.getFields().forEach(field -> columnToType.put(field.getName(), ParquetDisplay.columnType(field)));
         TableMeta tableMeta = new TableMeta();
-        tableMeta.setRow(rowNumber);
-        tableMeta.setColumn(columnNumber);
-
-        List<List<String>> data = new ArrayList<>();
-        for (int i = 0; i < originalData.size(); i++) {
-            GenericData.Record record = originalData.get(i);
-            List<String> commonRecord = new ArrayList<>();
-            for (int j = 0; j < columnNumber; j++) {
-                if (record.get(j) == null){
-                    commonRecord.add(Constants.NULL);
-                }else{
-                    commonRecord.add(String.valueOf(record.get(j)));
-                }
-            }
-            data.add(commonRecord);
-        }
-
-        super.persistData(schema, columnToType, data, tableMeta, path);
-
+        tableMeta.setRow(data.size());
+        tableMeta.setColumn(schema.getFieldCount());
+        persistData(ParquetDisplay.schemaJson(schema), columnToType, data, tableMeta, path);
         return true;
     }
 }

@@ -1,6 +1,5 @@
 package org.eugene.controller;
 
-import org.apache.avro.Schema;
 import org.apache.hadoop.fs.Path;
 import org.eugene.config.Config;
 import org.eugene.model.CommonData;
@@ -20,9 +19,9 @@ public class DataParser {
         return true;
     }
 
-    void persistData(Schema schema, Map<String, String> columnToType, List<List<String>> data, TableMeta tableMeta, Path path){
+    void persistData(String schema, Map<String, String> columnToType, List<List<String>> data, TableMeta tableMeta, Path path){
         CommonData commonData = new CommonData();
-        commonData.setSchema(schema.toString());
+        commonData.setSchema(schema);
         commonData.setData(data);
         commonData.setColumnToType(columnToType);
         commonData.setName(name);

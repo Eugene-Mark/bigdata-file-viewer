@@ -1,24 +1,149 @@
 package org.eugene;
 
-import org.apache.avro.generic.GenericData;
+import com.google.gson.JsonParser;
 import org.apache.hadoop.fs.Path;
+import org.apache.parquet.example.data.Group;
+import org.apache.parquet.example.data.simple.SimpleGroupFactory;
+import org.apache.parquet.hadoop.ParquetFileReader;
+import org.apache.parquet.hadoop.example.ExampleParquetWriter;
+import org.apache.parquet.hadoop.util.HadoopInputFile;
+import org.apache.parquet.io.api.Binary;
+import org.apache.parquet.schema.MessageType;
+import org.apache.parquet.schema.MessageTypeParser;
+import org.apache.parquet.schema.Types;
+import org.eugene.controller.ParquetDataParser;
 import org.eugene.core.parquet.ParquetReader;
+import org.eugene.model.CommonData;
+import org.eugene.persistent.VirtualDB;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
-import java.net.URL;
 import java.util.List;
 
-import static junit.framework.TestCase.assertNotNull;
+import static org.apache.parquet.schema.PrimitiveType.PrimitiveTypeName.INT64;
+import static org.junit.Assert.*;
 
 public class ParquetTest {
+    @Rule public TemporaryFolder folder = new TemporaryFolder();
+
+    private Path file() {
+        return new Path(folder.getRoot().toURI().resolve("orders.parquet"));
+    }
+
+    private CommonData parse(Path path) {
+        assertTrue(new ParquetDataParser().parseData(path));
+        return VirtualDB.getInstance().getCommonData();
+    }
+
     @Test
-    public void testParquetRead() throws Exception {
-        ParquetReader reader = new ParquetReader();
-        URL url;
-        url = getClass().getClassLoader().getResource("sample.parquet");
-        assertNotNull(url);
-        Path path = new Path(url.toURI());
-        List<GenericData.Record> list = reader.read(path);
-        assertNotNull(list);
+    public void readsBundledSample() throws Exception {
+        CommonData data = parse(new Path(getClass().getResource("/sample.parquet").toURI()));
+        assertEquals(24_000, data.getData().size());
+        assertEquals("long", data.getColumnToType().get("i_item_sk"));
+        assertEquals("double", data.getColumnToType().get("i_current_price"));
+        assertEquals(List.of("1", "AAAAAAAABAAAAAAA", "1997-10-27", ""),
+                data.getData().get(0).subList(0, 4));
+    }
+
+    @Test
+    public void keepsOriginalColumnNamesInTableAndSchema() throws Exception {
+        List<String> names = List.of("First Name", "order-id", "user:name", "2024_revenue", "a.b", "a\"b");
+        var builder = Types.buildMessage();
+        for (String name : names) {
+            builder.required(INT64).named(name);
+        }
+        MessageType schema = builder.named("orders");
+        Group row = new SimpleGroupFactory(schema).newGroup();
+        for (int i = 0; i < names.size(); i++) {
+            row.add(i, (long) i);
+        }
+        try (var writer = ExampleParquetWriter.builder(file()).withType(schema).build()) {
+            writer.write(row);
+        }
+        CommonData data = parse(file());
+        assertEquals(names, List.copyOf(data.getColumnToType().keySet()));
+        assertEquals(List.of("0", "1", "2", "3", "4", "5"), data.getData().get(0));
+        var fields = JsonParser.parseString(data.getSchema()).getAsJsonObject().getAsJsonArray("fields");
+        for (int i = 0; i < names.size(); i++) {
+            assertEquals(names.get(i), fields.get(i).getAsJsonObject().get("name").getAsString());
+        }
+    }
+
+    @Test
+    public void readsAllRowGroupsInOrder() throws Exception {
+        MessageType schema = Types.buildMessage().required(INT64).named("id").named("orders");
+        var factory = new SimpleGroupFactory(schema);
+        try (var writer = ExampleParquetWriter.builder(file()).withType(schema)
+                .withDictionaryEncoding(false).withRowGroupSize(8192L).withPageSize(1024).build()) {
+            for (long i = 0; i < 5000; i++) {
+                writer.write(factory.newGroup().append("id", i));
+            }
+        }
+        var reader = new ParquetReader();
+        try (var input = ParquetFileReader.open(HadoopInputFile.fromPath(file(), reader.getConfiguration()))) {
+            assertTrue(input.getRowGroups().size() > 1);
+        }
+        var rows = parse(file()).getData();
+        assertEquals(5000, rows.size());
+        for (int i = 0; i < rows.size(); i++) {
+            assertEquals(Integer.toString(i), rows.get(i).get(0));
+        }
+    }
+
+    @Test
+    public void preservesInt96BytesAndFixedDecimals() throws Exception {
+        MessageType schema = MessageTypeParser.parseMessageType("""
+                message orders {
+                  required int96 event_time;
+                  required fixed_len_byte_array(4) amount (DECIMAL(8,2));
+                }
+                """);
+        Group row = new SimpleGroupFactory(schema).newGroup()
+                .append("event_time", Binary.fromConstantByteArray(new byte[]{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}))
+                .append("amount", Binary.fromConstantByteArray(new byte[]{0, 0, 0, 120}));
+        try (var writer = ExampleParquetWriter.builder(file()).withType(schema).build()) {
+            writer.write(row);
+        }
+        assertEquals(List.of("0102030405060708090a0b0c", "1.20"), parse(file()).getData().get(0));
+    }
+
+    @Test
+    public void handlesNestedValuesNullsAndBinary() throws Exception {
+        MessageType schema = MessageTypeParser.parseMessageType("""
+                message orders {
+                  optional binary payload;
+                  optional int64 price (DECIMAL(12,2));
+                  optional group customer { optional binary name (UTF8); }
+                  optional group tags (LIST) {
+                    repeated group list { optional binary element (UTF8); }
+                  }
+                  optional group other (LIST) {
+                    repeated group list { optional int32 element; }
+                  }
+                  optional group attributes (MAP) {
+                    repeated group key_value { required binary key (UTF8); optional int32 value; }
+                  }
+                  repeated int32 ids;
+                }
+                """);
+        var factory = new SimpleGroupFactory(schema);
+        Group row = factory.newGroup().append("payload", Binary.fromConstantByteArray(new byte[]{0, -1}))
+                .append("price", -1234L);
+        row.addGroup("customer").append("name", "Ada");
+        Group tags = row.addGroup("tags");
+        tags.addGroup("list").append("element", "new");
+        tags.addGroup("list");
+        row.addGroup("other");
+        row.addGroup("attributes").addGroup("key_value").append("key", "qty").append("value", 5);
+        row.append("ids", 1).append("ids", 2);
+        try (var writer = ExampleParquetWriter.builder(file()).withType(schema).build()) {
+            writer.write(row);
+            writer.write(factory.newGroup());
+        }
+        var rows = parse(file()).getData();
+        assertEquals(List.of("00ff", "-12.34", "{\"name\":\"Ada\"}", "[\"new\",null]", "[]",
+                "{\"qty\":5}", "[1,2]"), rows.get(0));
+        assertEquals(List.of("NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "[]"), rows.get(1));
     }
 }
