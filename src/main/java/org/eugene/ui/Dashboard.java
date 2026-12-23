@@ -1,11 +1,8 @@
 package org.eugene.ui;
 
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonParser;
 import javafx.scene.Node;
 import javafx.scene.chart.PieChart;
 import javafx.scene.control.Label;
-import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -24,17 +21,15 @@ import java.util.Map;
 public class Dashboard {
     private final Stage stage;
     private final Label summary = new Label("Ready");
-    private final TextArea schema = new TextArea();
+    private final SchemaExplorer schema;
     private final StackPane analysis = new StackPane();
     private int rows;
 
-    public Dashboard(Stage stage) {
+    public Dashboard(Stage stage, Table table) {
         this.stage = stage;
         analysis.getChildren().add(new Label("Open a file and select a cell to analyze its column"));
-        schema.setEditable(false);
-        schema.setAccessibleText("JSON schema");
-        schema.setPromptText("Open a file to view its schema");
-        schema.getStyleClass().add("schema");
+        schema = new SchemaExplorer(table::highlightColumn);
+        table.setOnColumnsChanged(schema::updateHighlight);
         analysis.setMinSize(0, 0);
     }
 
@@ -59,9 +54,7 @@ public class Dashboard {
         String format = lower.endsWith("orc") ? "ORC" : lower.endsWith("avro") ? "Avro" : "Parquet";
         summary.setText(String.format(Locale.US, "%s    |    %,d rows    |    %,d columns%s",
                 format, rows, columnNumber, localSize(source)));
-        schema.setText(new GsonBuilder().setPrettyPrinting().serializeNulls().disableHtmlEscaping()
-                .create().toJson(new JsonParser().parse(json)));
-        schema.positionCaret(0);
+        schema.load(json);
         analysis.getChildren().setAll(new Label("Select a cell to analyze its column"));
     }
 

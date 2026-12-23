@@ -43,7 +43,7 @@ public class Main {
         Dock analytics = Config.getInstance().enableAnalytics()
                 ? new Dock(grid, dashboard.analysis(), "Analytics", Orientation.VERTICAL, .68) : null;
         Dock workspace = new Dock(analytics == null ? grid : analytics, dashboard.schema(),
-                "Schema", Orientation.HORIZONTAL, .23);
+                "Schema", Orientation.HORIZONTAL, .26);
         VBox.setVgrow(workspace, Priority.ALWAYS);
         var toolbar = menu.createToolbar(workspace.shortcut, analytics == null ? null : analytics.shortcut);
         root.getChildren().addAll(menu, toolbar, workspace, dashboard.statusBar());
@@ -65,7 +65,7 @@ public class Main {
             split.getItems().add(content);
             setCenter(split);
             panel.setCenter(tool);
-            panel.setMinSize(left ? 150 : 0, left ? 0 : 110);
+            panel.setMinSize(left ? 224 : 0, left ? 0 : 110);
             BorderPane heading = new BorderPane();
             ViewerIcon icon = left ? ViewerIcon.SCHEMA : ViewerIcon.ANALYTICS;
             shortcut.setGraphic(icon.create());

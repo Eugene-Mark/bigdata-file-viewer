@@ -3,6 +3,9 @@ package org.eugene.ui;
 import javafx.scene.shape.SVGPath;
 
 enum ViewerIcon {
+    EXPAND("M3 6 L8 1 L13 6 M3 10 L8 15 L13 10"),
+    COLLAPSE("M3 1 L8 6 L13 1 M3 15 L8 10 L13 15"),
+    COPY("M5 5 H16 V17 H5 Z M1 12 V1 H12"),
     OPEN("M1 14 V3 H7 L9 5 H16 V8 M1 15 L4 8 H19 L16 15 Z"),
     EXPORT("M9 1 V12 M5 8 L9 12 L13 8 M1 11 V16 H17 V11"),
     COLUMNS("M1 2 H17 V16 H1 Z M6 2 V16 M12 2 V16"),

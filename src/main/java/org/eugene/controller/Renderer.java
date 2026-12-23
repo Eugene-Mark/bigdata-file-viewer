@@ -49,7 +49,7 @@ public class Renderer {
 
     public void initUI() {
         Table table = new Table(stage, this);
-        Dashboard dashboard = new Dashboard(stage);
+        Dashboard dashboard = new Dashboard(stage, table);
         tableRenderer.setTable(table);
         dashboardRenderer.setDashboard(dashboard);
         Main main = new Main(stage, table, dashboard);
