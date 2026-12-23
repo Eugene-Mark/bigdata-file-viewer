@@ -58,7 +58,9 @@ java -jar target/BigdataFileViewer-1.3-SNAPSHOT-jar-with-dependencies.jar
 
 ## Known limitations
 
-Parquet files containing the deprecated [INT96 type][9] may fail to open with `java.lang.IllegalArgumentException: INT96 is deprecated.`
+The Parquet viewer reads the native Parquet schema and preserves column names such as `order-id` and `First Name`. Raw binary values and deprecated [INT96][9] values appear as hexadecimal bytes. INT96 values are not converted to timestamps.
+
+Opening a file still loads all display rows into memory. The page size only controls how many rows are shown at once.
 
 ## Contributing
 
