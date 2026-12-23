@@ -218,6 +218,7 @@
 .inspector .tree-cell.marker { -fx-background-color: -header; }
 .inspector .section .label { -fx-text-fill: -accent-hover; -fx-font-weight: bold; }
 .inspector .tree-cell:filled:hover { -fx-background-color: -hover; }
+.inspector .tree-cell:filled:selected { -fx-background-color: -selection; }
 .root:keyboard .inspector .tree-view:focused .tree-cell:focused {
     -fx-border-color: -fx-accent;
     -fx-border-width: 1;
