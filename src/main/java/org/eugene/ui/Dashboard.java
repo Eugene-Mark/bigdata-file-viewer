@@ -1,192 +1,116 @@
 package org.eugene.ui;
 
-import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
-import javafx.geometry.Insets;
+import javafx.scene.Node;
 import javafx.scene.chart.PieChart;
-import javafx.scene.control.*;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.text.Font;
-import javafx.scene.text.FontWeight;
 import javafx.stage.Stage;
+import org.apache.hadoop.fs.Path;
 import org.eugene.config.Config;
 import org.eugene.persistent.SqlliteWrapper;
-import org.eugene.persistent.VirtualDB;
-import org.springframework.beans.factory.annotation.Value;
 
-import java.util.HashMap;
+import java.io.File;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class Dashboard {
-    private Stage stage;
-    private VBox vBox;
-    Accordion accordion;
-    TitledPane aggregationPane = null;
-    TitledPane proportionPane = null;
+    private final Stage stage;
+    private final Label summary = new Label("Ready");
+    private final TextArea schema = new TextArea();
+    private final StackPane analysis = new StackPane();
+    private int rows;
 
-    @Value("${summary-pane-font-size}")
-    int fontSize;
-    @Value("${summary-pane-box-padding}")
-    int padding;
-    @Value("${proportion-max-item}")
-    int maxShowing;
-
-    public Dashboard(Stage stage){
+    public Dashboard(Stage stage) {
         this.stage = stage;
+        analysis.getChildren().add(new Label("Open a file and select a cell to analyze its column"));
+        schema.setEditable(false);
+        schema.setAccessibleText("JSON schema");
+        schema.setPromptText("Open a file to view its schema");
+        schema.getStyleClass().add("schema");
+        analysis.setMinSize(0, 0);
     }
 
-    public void setVBox(VBox vBox){
-        this.vBox = vBox;
+    Node schema() { return schema; }
+    Node analysis() { return analysis; }
+
+    Node statusBar() {
+        summary.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(summary, Priority.ALWAYS);
+        String mode = Config.getInstance().enableAnalytics() ? "Analytics mode" : "Viewer mode";
+        HBox bar = new HBox(12, summary, new Label(mode));
+        bar.getStyleClass().add("status-bar");
+        return bar;
     }
 
-    public void refresh(String schema, String path, int rowNumber, int columnNumber, boolean init){
-        vBox.getChildren().clear();
-        accordion = new Accordion();
-        refreshSummaryPane(path, rowNumber, columnNumber, accordion);
-        refreshMetaPane(schema, accordion);
-        if(Config.getInstance().enableAnalytics()){
-            refreshAggregationPane(accordion, "", null, init);
-            refreshProportionPane(accordion, "", null, init);
+    public void refresh(String json, String path, int rowNumber, int columnNumber, boolean init) {
+        rows = rowNumber;
+        Path source = new Path(path);
+        stage.setTitle(source.getName() + " — Bigdata File Viewer");
+        summary.setTooltip(new Tooltip(path));
+        String lower = path.toLowerCase(Locale.ROOT);
+        String format = lower.endsWith("orc") ? "ORC" : lower.endsWith("avro") ? "Avro" : "Parquet";
+        summary.setText(String.format(Locale.US, "%s    |    %,d rows    |    %,d columns%s",
+                format, rows, columnNumber, localSize(source)));
+        schema.setText(new GsonBuilder().setPrettyPrinting().serializeNulls().disableHtmlEscaping()
+                .create().toJson(new JsonParser().parse(json)));
+        schema.positionCaret(0);
+        analysis.getChildren().setAll(new Label("Select a cell to analyze its column"));
+    }
+
+    static String localSize(Path source) {
+        var uri = source.toUri();
+        if (uri.getAuthority() != null || (uri.getScheme() != null && !"file".equals(uri.getScheme()))) {
+            return "";
         }
-        vBox.getChildren().add(accordion);
+        if (uri.getPath() == null) return "";
+        File local = new File(uri.getPath());
+        if (!local.isFile()) return "";
+        long bytes = local.length();
+        return bytes < 1000 ? "    |    " + bytes + " B"
+                : String.format(Locale.US, "    |    %,.1f %s",
+                        bytes < 1000000 ? bytes / 1000d : bytes / 1000000d,
+                        bytes < 1000000 ? "KB" : "MB");
     }
 
-    private void refreshSummaryPane(String path, int rowNumber, int columnNumber, Accordion accordion){
-        TitledPane summaryPane = new TitledPane();
-        summaryPane.setText("Basic Information");
-
-        Label nameKey = new Label("File name:   ");
-        nameKey.setFont(Font.font("Arial", FontWeight.BLACK, fontSize));
-        Label name = new Label(path);
-        name.setFont(Font.font(fontSize));
-        HBox nameHBox = new HBox(nameKey, name);
-        nameHBox.setPadding(new Insets(padding,padding,0,padding));
-
-        Label rowNumberKey = new Label("Row number:   ");
-        rowNumberKey.setFont(Font.font("Arial", FontWeight.BLACK, fontSize));
-        Label rowLabel = new Label(String.valueOf(rowNumber));
-        rowLabel.setFont(Font.font(fontSize));
-        HBox rowNumberHBox = new HBox(rowNumberKey, rowLabel);
-        rowNumberHBox.setPadding(new Insets(padding,padding,0,padding));
-
-        Label colNumberKey = new Label("Column number:   ");
-        colNumberKey.setFont(Font.font("Arial", FontWeight.BLACK, fontSize));
-        Label columnLabel = new Label(String.valueOf(columnNumber));
-        columnLabel.setFont(Font.font(fontSize));
-        HBox colNumberHBox = new HBox(colNumberKey, columnLabel);
-        colNumberHBox.setPadding(new Insets(padding,padding,0,padding));
-
-        summaryPane.setContent(new VBox(nameHBox, rowNumberHBox, colNumberHBox));
-        accordion.getPanes().add(summaryPane);
-    }
-
-    private void refreshMetaPane(String schema, Accordion accordion){
-        Gson gson = new GsonBuilder().setPrettyPrinting().create();
-        JsonParser jp = new JsonParser();
-        JsonElement je = jp.parse(schema);
-        String prettySchemaJson = gson.toJson(je);
-        Map<String, String> schemaMap = new HashMap<>();
-        TitledPane metaPane = new TitledPane();
-        metaPane.setText("Schema Information");
-        VBox metaBox = new VBox();
-
-        TextArea textArea = new TextArea();
-        textArea.setWrapText(true);
-        textArea.setEditable(false);
-        textArea.setText(prettySchemaJson);
-
-        metaBox.getChildren().add(textArea);
-        metaPane.setContent(metaBox);
-        accordion.getPanes().add(metaPane);
-    }
-
-    private void refreshAggregationPane(Accordion accordion, String columnName, Map<String, String> keyToValue, boolean init){
-        VBox aggregationBox = null;
-        if(aggregationPane == null || init == true){
-            aggregationPane = new TitledPane();
-            aggregationPane.setText("Aggregation");
-            aggregationBox = new VBox();
-            aggregationPane.setContent(aggregationBox);
-            accordion.getPanes().add(aggregationPane);
-            return;
+    public void refreshAggregationPane(String column, Map<String, String> values) {
+        HBox metrics = new HBox(16);
+        for (String key : List.of(SqlliteWrapper.MIN, SqlliteWrapper.MAX, SqlliteWrapper.AVG, SqlliteWrapper.SUM)) {
+            Label value = new Label(values.get(key));
+            value.setTooltip(new Tooltip(value.getText()));
+            value.getStyleClass().add("metric");
+            VBox item = new VBox(6, new Label(key), value);
+            item.setMinWidth(0);
+            HBox.setHgrow(item, Priority.ALWAYS);
+            metrics.getChildren().add(item);
         }
-        if (keyToValue == null){
-            Label label = new Label();
-            label.setText("Click column to show its aggregations");
-            aggregationBox = (VBox)aggregationPane.getContent();
-            aggregationBox.getChildren().add(label);
-            return;
-        }
-        aggregationBox = (VBox)aggregationPane.getContent();
-        aggregationBox.getChildren().clear();
-        ListView listView = null;
-
-        listView = new ListView();
-        listView.getItems().add(columnName + " : ");
-        listView.getItems().add(SqlliteWrapper.MAX + " : " + keyToValue.get(SqlliteWrapper.MAX));
-        listView.getItems().add(SqlliteWrapper.MIN + " : " + keyToValue.get(SqlliteWrapper.MIN));
-        listView.getItems().add(SqlliteWrapper.SUM + " : " + keyToValue.get(SqlliteWrapper.SUM));
-        listView.getItems().add(SqlliteWrapper.AVG + " : " + keyToValue.get(SqlliteWrapper.AVG));
-
-        aggregationBox.getChildren().add(listView);
-        aggregationPane.setExpanded(true);
+        VBox content = new VBox(14, new Label(column), metrics);
+        content.getStyleClass().add("metrics");
+        analysis.getChildren().setAll(content);
     }
 
-    public void refreshAggregationPane(String columnName, Map<String, String> keyToValue){
-        refreshAggregationPane(accordion, columnName, keyToValue, false);
+    public void refreshProportionPane(String column, Map<String, Integer> counts) {
+        PieChart chart = new PieChart();
+        chart.setAnimated(false);
+        chart.setTitle(column);
+        chart.setMinSize(0, 0);
+        chart.setLegendSide(javafx.geometry.Side.RIGHT);
+        chart.setLabelsVisible(false);
+        int remaining = rows;
+        for (var entry : counts.entrySet()) {
+            if (chart.getData().size() == 5) break;
+            int count = entry.getValue();
+            chart.getData().add(new PieChart.Data(entry.getKey() + " (" + count + ")", count));
+            remaining -= count;
+        }
+        if (remaining > 0) chart.getData().add(new PieChart.Data("Others (" + remaining + ")", remaining));
+        analysis.getChildren().setAll(chart);
     }
-
-    public void refreshProportionPane(String columnName, Map<String, Integer> itemToCount){
-        refreshProportionPane(accordion, columnName, itemToCount, false);
-    }
-
-    public void refreshProportionPane(Accordion accordion, String columnName, Map<String, Integer> itemToCount, boolean init){
-        VBox proportionBox = null;
-        if(proportionPane == null || init == true){
-            proportionPane = new TitledPane();
-            proportionPane.setText("Proportion");
-            proportionBox = new VBox();
-            proportionPane.setContent(proportionBox);
-            accordion.getPanes().add(proportionPane);
-        }
-
-        if(itemToCount == null){
-            Label label = new Label();
-            label.setText("Click column to show its proportions");
-            proportionBox = (VBox)proportionPane.getContent();
-            proportionBox.getChildren().add(label);
-            return;
-        }
-        proportionBox = (VBox)proportionPane.getContent();
-        proportionBox.getChildren().clear();
-        PieChart pieChart = new PieChart();
-
-        int maxShowing = 5;
-        int index = 0;
-        int sum = 0;
-        for(Map.Entry<String, Integer> entry: itemToCount.entrySet()){
-            String key = entry.getKey();
-            int count = itemToCount.get(key);
-            sum += count;
-            PieChart.Data slice = new PieChart.Data(key, itemToCount.get(key));
-            pieChart.getData().add(slice);
-            index++;
-            if(index == maxShowing){
-                break;
-            }
-        }
-
-        int othersCount = VirtualDB.getInstance().getTableMeta().getRow() - sum;
-        if (othersCount > 0){
-            PieChart.Data slice = new PieChart.Data("Others", othersCount);
-            pieChart.getData().add(slice);
-        }
-
-        proportionBox.getChildren().add(pieChart);
-        proportionPane.setExpanded(true);
-    }
-
 }
