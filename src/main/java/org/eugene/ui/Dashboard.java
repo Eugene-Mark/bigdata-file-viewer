@@ -11,6 +11,7 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import org.apache.hadoop.fs.Path;
 import org.eugene.config.Config;
+import org.eugene.model.TableMeta;
 import org.eugene.persistent.SqlliteWrapper;
 
 import java.io.File;
@@ -22,6 +23,7 @@ public class Dashboard {
     private final Stage stage;
     private final Label summary = new Label("Ready");
     private final SchemaExplorer schema;
+    private final ParquetInspector inspector = new ParquetInspector();
     private final StackPane analysis = new StackPane();
     private int rows;
 
@@ -33,6 +35,7 @@ public class Dashboard {
         analysis.setMinSize(0, 0);
     }
 
+    Node inspector() { return inspector; }
     Node schema() { return schema; }
     Node analysis() { return analysis; }
 
@@ -45,15 +48,16 @@ public class Dashboard {
         return bar;
     }
 
-    public void refresh(String json, String path, int rowNumber, int columnNumber, boolean init) {
-        rows = rowNumber;
+    public void refresh(String json, String path, TableMeta meta) {
+        rows = meta.getRow();
+        inspector.load(meta.getParquetLayout());
         Path source = new Path(path);
         stage.setTitle(source.getName() + " — Bigdata File Viewer");
         summary.setTooltip(new Tooltip(path));
         String lower = path.toLowerCase(Locale.ROOT);
         String format = lower.endsWith("orc") ? "ORC" : lower.endsWith("avro") ? "Avro" : "Parquet";
         summary.setText(String.format(Locale.US, "%s    |    %,d rows    |    %,d columns%s",
-                format, rows, columnNumber, localSize(source)));
+                format, rows, meta.getColumn(), localSize(source)));
         schema.load(json);
         analysis.getChildren().setAll(new Label("Select a cell to analyze its column"));
     }

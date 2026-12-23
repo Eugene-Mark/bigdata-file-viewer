@@ -209,7 +209,7 @@ public class CustomizedMenuBar extends MenuBar {
         return appearance;
     }
 
-    HBox createToolbar(ToggleButton schema, ToggleButton analytics) {
+    HBox createToolbar(ToggleButton schema, ToggleButton inspector, ToggleButton analytics) {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         HBox bar = new HBox(5,
@@ -217,7 +217,7 @@ public class CustomizedMenuBar extends MenuBar {
                 shortcut("Export CSV", "Export CSV", ViewerIcon.EXPORT, subCSV),
                 new Separator(Orientation.VERTICAL),
                 shortcut("Columns", "Select columns", ViewerIcon.COLUMNS, selectPropertiesMenuItem),
-                spacer, schema);
+                spacer, schema, inspector);
         bar.getStyleClass().add("viewer-toolbar");
         if (analytics != null) bar.getChildren().add(analytics);
 

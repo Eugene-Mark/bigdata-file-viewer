@@ -1,5 +1,6 @@
 package org.eugene.controller;
 
+import org.eugene.model.TableMeta;
 import org.eugene.ui.Dashboard;
 
 import java.util.Map;
@@ -11,8 +12,8 @@ public class DashboardRenderer {
         this.dashboard = dashboard;
     }
 
-    public void refreshMetaInfo(String schema, String path, int rowNumber, int columnNumber, boolean init){
-        dashboard.refresh(schema, path, rowNumber, columnNumber, init);
+    public void refreshMetaInfo(String schema, String path, TableMeta meta){
+        dashboard.refresh(schema, path, meta);
     }
 
     public void refreshAggregationPane(String columnName, Map<String, String> keyToValue){

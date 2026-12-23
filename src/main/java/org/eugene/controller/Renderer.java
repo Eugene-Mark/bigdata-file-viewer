@@ -71,8 +71,7 @@ public class Renderer {
             CommonData commonData = VirtualDB.getInstance().getCommonData();
             TableMeta tableMeta = VirtualDB.getInstance().getTableMeta();
             showingList = new ArrayList<String>(commonData.getColumnToType().keySet());
-            dashboardRenderer.refreshMetaInfo(commonData.getSchema(), path.toString(), tableMeta.getRow(),
-                    tableMeta.getColumn(), true);
+            dashboardRenderer.refreshMetaInfo(commonData.getSchema(), path.toString(), tableMeta);
             tableRenderer.refresh(showingList, showingList, tableMeta.getRow(), tableMeta.getColumn(),
                     commonData.getData());
         }

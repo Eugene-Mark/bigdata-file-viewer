@@ -198,3 +198,28 @@
 .schema .json-string { -fx-fill: #8a4119; }
 .root:dark .schema .json-string { -fx-fill: #e6ac86; }
 .schema .json-value { -fx-fill: -ink; }
+
+/* Parquet file structure */
+.inspector, .inspector .tree-view, .inspector .tree-cell {
+    -fx-background-color: -panel;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+.inspector .layout-summary { -fx-padding: 10 12; -fx-text-fill: -muted; -fx-font-size: 12px; }
+.inspector .tree-cell {
+    -fx-cell-size: 30;
+    -fx-indent: 10;
+    -fx-padding: 0 5;
+    -fx-font-size: 13px;
+}
+.inspector .tree-cell .tree-disclosure-node { -fx-padding: 10 6 0 5; }
+.inspector .tree-cell .arrow { -fx-background-color: -muted; }
+.inspector .tree-cell .field-value, .inspector .marker .label { -fx-text-fill: -muted; }
+.inspector .tree-cell.marker { -fx-background-color: -header; }
+.inspector .section .label { -fx-text-fill: -accent-hover; -fx-font-weight: bold; }
+.inspector .tree-cell:filled:hover { -fx-background-color: -hover; }
+.inspector .tree-cell:filled:selected { -fx-background-color: -selection; }
+.root:keyboard .inspector .tree-view:focused .tree-cell:focused {
+    -fx-border-color: -fx-accent;
+    -fx-border-width: 1;
+}

@@ -1,6 +1,7 @@
 package org.eugene.ui;
 
 import javafx.geometry.Orientation;
+import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -41,11 +42,13 @@ public class Main {
 
         CustomizedMenuBar menu = new CustomizedMenuBar(stage, renderer);
         Dock analytics = Config.getInstance().enableAnalytics()
-                ? new Dock(grid, dashboard.analysis(), "Analytics", Orientation.VERTICAL, .68) : null;
-        Dock workspace = new Dock(analytics == null ? grid : analytics, dashboard.schema(),
-                "Schema", Orientation.HORIZONTAL, .26);
+                ? new Dock(grid, dashboard.analysis(), "Analytics", Side.BOTTOM, .68, ViewerIcon.ANALYTICS) : null;
+        Dock inspector = new Dock(analytics == null ? grid : analytics, dashboard.inspector(),
+                "Parquet Inspector", Side.RIGHT, .68, ViewerIcon.INSPECTOR);
+        Dock workspace = new Dock(inspector, dashboard.schema(), "Schema", Side.LEFT, .26, ViewerIcon.SCHEMA);
         VBox.setVgrow(workspace, Priority.ALWAYS);
-        var toolbar = menu.createToolbar(workspace.shortcut, analytics == null ? null : analytics.shortcut);
+        var toolbar = menu.createToolbar(workspace.shortcut, inspector.shortcut,
+                analytics == null ? null : analytics.shortcut);
         root.getChildren().addAll(menu, toolbar, workspace, dashboard.statusBar());
     }
 
@@ -55,61 +58,67 @@ public class Main {
         private final BorderPane panel = new BorderPane();
         private final ToggleButton shortcut = new ToggleButton();
         private final Button toggle = new Button();
-        private final boolean left;
+        private final BorderPane heading = new BorderPane();
+        private final Side side;
+        private final String name;
         private double position;
+        private boolean expanded;
 
-        Dock(Node content, Node tool, String name, Orientation orientation, double position) {
-            left = orientation == Orientation.HORIZONTAL;
+        Dock(Node content, Node tool, String name, Side side, double position, ViewerIcon icon) {
+            this.side = side;
+            this.name = name;
             this.position = position;
-            split.setOrientation(orientation);
+            expanded = side != Side.RIGHT;
+            split.setOrientation(side == Side.BOTTOM ? Orientation.VERTICAL : Orientation.HORIZONTAL);
             split.getItems().add(content);
             setCenter(split);
             panel.setCenter(tool);
-            panel.setMinSize(left ? 224 : 0, left ? 0 : 110);
-            BorderPane heading = new BorderPane();
-            ViewerIcon icon = left ? ViewerIcon.SCHEMA : ViewerIcon.ANALYTICS;
+            panel.setMinSize(side == Side.BOTTOM ? 0 : 224, side == Side.BOTTOM ? 110 : 0);
+            heading.setRight(toggle);
+            heading.setLeft(new Label(name, icon.create()));
+            heading.getStyleClass().add("heading");
             shortcut.setGraphic(icon.create());
             shortcut.setAccessibleText("Toggle " + name);
             shortcut.setOnAction(event -> toggle.fire());
-            heading.setLeft(new Label(name, icon.create()));
-            heading.setRight(toggle);
-            heading.getStyleClass().add("heading");
-            panel.setTop(heading);
+            shortcut.visibleProperty().bind(tool.visibleProperty());
+            shortcut.managedProperty().bind(shortcut.visibleProperty());
             toggle.setOnAction(event -> {
-                if (split.getItems().size() == 1) {
-                    expand(name, heading);
-                } else {
-                    this.position = split.getDividerPositions()[0];
-                    split.getItems().remove(panel);
-                    if (left) {
-                        heading.setRight(null);
-                        setLeft(toggle);
-                    } else {
-                        panel.setTop(null);
-                        setBottom(heading);
-                    }
-                    updateArrow(name, false);
-                }
+                expanded = !expanded;
+                update();
             });
-            expand(name, heading);
+            shortcut.visibleProperty().addListener((observable, old, visible) -> update());
+            update();
         }
 
-        private void expand(String name, BorderPane heading) {
-            if (left) {
-                setLeft(null);
-                heading.setRight(toggle);
-            } else {
-                setBottom(null);
-                panel.setTop(heading);
+        private void update() {
+            if (split.getItems().contains(panel)) {
+                position = split.getDividerPositions()[0];
+                split.getItems().remove(panel);
             }
-            split.getItems().add(left ? 0 : 1, panel);
-            split.setDividerPosition(0, position);
-            updateArrow(name, true);
-        }
+            setLeft(null);
+            setRight(null);
+            setBottom(null);
+            if (!shortcut.isVisible()) return;
 
-        private void updateArrow(String name, boolean expanded) {
-            ViewerIcon arrow = left ? (expanded ? ViewerIcon.LEFT : ViewerIcon.RIGHT)
-                    : (expanded ? ViewerIcon.DOWN : ViewerIcon.UP);
+            if (expanded) {
+                heading.setRight(toggle);
+                panel.setTop(heading);
+                split.getItems().add(side == Side.LEFT ? 0 : 1, panel);
+                split.setDividerPosition(0, position);
+            } else if (side == Side.BOTTOM) {
+                panel.setTop(null);
+                setBottom(heading);
+            } else {
+                heading.setRight(null);
+                if (side == Side.LEFT) setLeft(toggle);
+                else setRight(toggle);
+            }
+            ViewerIcon arrow = switch (side) {
+                case LEFT -> expanded ? ViewerIcon.LEFT : ViewerIcon.RIGHT;
+                case RIGHT -> expanded ? ViewerIcon.RIGHT : ViewerIcon.LEFT;
+                case BOTTOM -> expanded ? ViewerIcon.DOWN : ViewerIcon.UP;
+                default -> throw new IllegalStateException("Unsupported dock side " + side);
+            };
             toggle.setGraphic(arrow.create());
             String action = (expanded ? "Collapse " : "Expand ") + name;
             shortcut.setSelected(expanded);
