@@ -11,16 +11,17 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.StackPane;
-import javafx.scene.text.Text;
+import org.fxmisc.flowless.VirtualizedScrollPane;
+import org.fxmisc.richtext.Caret;
+import org.fxmisc.richtext.StyleClassedTextArea;
 
 import java.util.List;
 import java.util.function.Predicate;
-import java.util.regex.Pattern;
 
 final class SchemaExplorer extends VBox {
     private final TreeView<SchemaField> tree = new TreeView<>();
     private final TextField search = new TextField();
-    private final ListView<String> json = new ListView<>();
+    private final StyleClassedTextArea json = new StyleClassedTextArea();
     private final Label empty = new Label("Open a file to view its schema");
     private final Label path = new Label();
     private final ToggleButton fields = new ToggleButton("Tree");
@@ -44,7 +45,7 @@ final class SchemaExplorer extends VBox {
         Button expand = action("Expand all", ViewerIcon.EXPAND, () -> expandAll(tree.getRoot(), true));
         Button collapse = action("Collapse all", ViewerIcon.COLLAPSE, () -> expandAll(tree.getRoot(), false));
         Button copy = action("Copy schema", ViewerIcon.COPY, () -> copy(formatted));
-        copy.disableProperty().bind(javafx.beans.binding.Bindings.isEmpty(json.getItems()));
+        copy.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(() -> json.getLength() == 0, json.lengthProperty()));
         Region space = new Region();
         HBox.setHgrow(space, Priority.ALWAYS);
         HBox controls = new HBox(2, fields, source, space, expand, collapse, copy);
@@ -85,26 +86,31 @@ final class SchemaExplorer extends VBox {
         json.getStyleClass().add("schema");
         json.setAccessibleText("JSON schema");
         json.setPlaceholder(new Label("Open a file to view its schema"));
-        json.setCellFactory(view -> new JsonLine());
-        json.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
-        json.setOnKeyPressed(e -> {
-            if (e.isShortcutDown() && e.getCode() == KeyCode.C)
-                copy(String.join("\n", json.getSelectionModel().getSelectedItems()));
-        });
+        json.setEditable(false);
+        json.setShowCaret(Caret.CaretVisibility.OFF);
+        MenuItem copySelection = new MenuItem("Copy");
+        copySelection.setOnAction(event -> json.copy());
+        copySelection.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
+                () -> json.getSelection().getLength() == 0, json.selectionProperty()));
+        MenuItem selectAll = new MenuItem("Select all");
+        selectAll.setOnAction(event -> json.selectAll());
+        json.setContextMenu(new ContextMenu(copySelection, selectAll));
+        var jsonPane = new VirtualizedScrollPane<>(json);
+        jsonPane.setMinSize(0, 0);
         StackPane results = new StackPane(tree, empty);
         results.setMinSize(0, 0);
         VBox browser = new VBox(search, results, path);
         browser.setMinSize(0, 0);
         VBox.setVgrow(results, Priority.ALWAYS);
         VBox.setVgrow(browser, Priority.ALWAYS);
-        VBox.setVgrow(json, Priority.ALWAYS);
+        VBox.setVgrow(jsonPane, Priority.ALWAYS);
         for (var node : List.of(browser, expand, collapse)) {
             node.visibleProperty().bind(fields.selectedProperty());
             node.managedProperty().bind(node.visibleProperty());
         }
-        json.visibleProperty().bind(source.selectedProperty());
-        json.managedProperty().bind(json.visibleProperty());
-        getChildren().addAll(controls, browser, json);
+        jsonPane.visibleProperty().bind(source.selectedProperty());
+        jsonPane.managedProperty().bind(jsonPane.visibleProperty());
+        getChildren().addAll(controls, browser, jsonPane);
     }
 
     void updateHighlight() {
@@ -127,8 +133,11 @@ final class SchemaExplorer extends VBox {
     void load(String raw) {
         var parsed = JsonParser.parseString(raw);
         formatted = new GsonBuilder().setPrettyPrinting().serializeNulls().disableHtmlEscaping().create().toJson(parsed);
-        json.getItems().setAll(formatted.lines().toList());
-        json.scrollTo(0);
+        json.replaceText(formatted);
+        json.setStyleSpans(0, JsonStyles.highlight(formatted));
+        json.getUndoManager().forgetHistory();
+        json.moveTo(0);
+        json.requestFollowCaret();
         roots = SchemaField.fields(parsed);
         original = build(roots);
         if (search.getText().isEmpty()) filter("");
@@ -191,26 +200,6 @@ final class SchemaExplorer extends VBox {
             setGraphic(blank ? null : type);
             setTooltip(blank ? null : new Tooltip(field.path() + "  ·  " + field.type()));
             setContextMenu(blank ? null : menu);
-        }
-    }
-
-    /** Highlight only visible lines, even for very wide schemas. */
-    private static final class JsonLine extends ListCell<String> {
-        private static final Pattern KEY = Pattern.compile("^(\\s*\"(?:\\\\.|[^\"\\\\])*+\"\\s*:\\s*)(.*)$");
-        @Override protected void updateItem(String line, boolean empty) {
-            super.updateItem(line, empty);
-            if (empty || line == null) {
-                setGraphic(null);
-                return;
-            }
-            var matcher = KEY.matcher(line);
-            String key = matcher.matches() ? matcher.group(1) : "";
-            String value = line.substring(key.length());
-            Text property = new Text(key);
-            property.getStyleClass().add("json-key");
-            Text literal = new Text(value);
-            literal.getStyleClass().add(value.stripLeading().startsWith("\"") ? "json-string" : "json-value");
-            setGraphic(new HBox(property, literal));
         }
     }
 }

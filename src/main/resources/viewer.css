@@ -150,8 +150,8 @@
 .chart-legend { -fx-background-color: -panel; }
 
 /* Schema explorer */
-.explorer, .explorer .tree-view, .explorer .list-view,
-.explorer .tree-cell, .explorer .list-cell {
+.explorer, .explorer .tree-view, .explorer .schema,
+.explorer .tree-cell {
     -fx-background-color: -panel;
     -fx-background-insets: 0;
     -fx-text-fill: -ink;
@@ -184,13 +184,16 @@
 .explorer .field-type, .field-path { -fx-font-size: 12px; -fx-text-fill: -muted; }
 .field-path { -fx-padding: 7 10; -fx-border-width: 1 0 0 0; -fx-border-color: -line; }
 .explorer .tree-cell:filled:hover { -fx-background-color: -hover; }
-.explorer .tree-cell:filled:selected, .explorer .list-cell:filled:selected,
+.explorer .tree-cell:filled:selected,
 .table-view .column-header.schema-match {
     -fx-background-color: -selection;
 }
 .table-view .column-header.schema-match { -fx-border-color: transparent -line -fx-accent transparent; -fx-border-width: 0 1 2 0; }
 .table-view .column-header.schema-match .field-name { -fx-text-fill: -accent-hover; }
-.explorer .list-cell { -fx-padding: 1 9; }
+.explorer .schema { -fx-padding: 6 9; }
+.schema .paragraph-box { -fx-padding: 1 0; }
+.schema .selection { -fx-fill: #a6e3dc; }
+.root:dark .schema .selection { -fx-fill: #234e68; }
 .schema .json-key { -fx-fill: -accent-hover; }
 .schema .json-string { -fx-fill: #8a4119; }
 .root:dark .schema .json-string { -fx-fill: #e6ac86; }
