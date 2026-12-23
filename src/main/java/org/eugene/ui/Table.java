@@ -65,6 +65,24 @@ public class Table {
         pager.managedProperty().bind(pager.visibleProperty());
     }
 
+    private Runnable onColumnsChanged = () -> {};
+
+    void setOnColumnsChanged(Runnable action) {
+        onColumnsChanged = action;
+    }
+
+    boolean highlightColumn(String name) {
+        TableColumn<List<String>, ?> match = null;
+        for (var column : grid.getColumns()) {
+            column.getStyleClass().remove("schema-match");
+            if (name != null && name.equals(column.getUserData())) match = column;
+        }
+        if (match == null) return false;
+        match.getStyleClass().add("schema-match");
+        grid.scrollToColumn(match);
+        return true;
+    }
+
     public void initTable() {
         grid.getSelectionModel().clearSelection();
         grid.getColumns().clear();
@@ -114,6 +132,7 @@ public class Table {
             grid.getColumns().add(column);
         }
         showPage(0);
+        onColumnsChanged.run();
     }
 
     private int lastPage() {
