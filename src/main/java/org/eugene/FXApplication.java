@@ -9,13 +9,16 @@ import javafx.scene.image.Image;
 import javafx.scene.layout.VBox;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
+import org.eugene.config.Config;
 import org.eugene.controller.Renderer;
 import org.eugene.persistent.PhysicalDB;
 
 public class FXApplication extends Application {
     @Override
     public void start(Stage stage) {
-        PhysicalDB.getInstance().init();
+        if (Config.getInstance().enableAnalytics()) {
+            PhysicalDB.getInstance().init();
+        }
         var bounds = Screen.getPrimary().getVisualBounds();
         VBox root = new VBox();
         Scene scene = new Scene(root, bounds.getWidth() / 1.2, bounds.getHeight() / 1.2);

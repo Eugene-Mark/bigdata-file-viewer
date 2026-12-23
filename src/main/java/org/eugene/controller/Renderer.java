@@ -7,6 +7,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.prefs.Preferences;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.SystemUtils;
@@ -27,6 +28,8 @@ import javafx.stage.Stage;
 
 public class Renderer {
 
+    private static final String LAST_DIRECTORY = "lastOpenDirectory";
+    private final Preferences preferences;
     private Stage stage;
     private TableRenderer tableRenderer;
     private DashboardRenderer dashboardRenderer;
@@ -34,6 +37,11 @@ public class Renderer {
     private List<String> showingList;
 
     public Renderer(Stage stage) {
+        this(stage, Preferences.userNodeForPackage(Main.class));
+    }
+
+    Renderer(Stage stage, Preferences preferences) {
+        this.preferences = preferences;
         this.stage = stage;
         tableRenderer = new TableRenderer();
         dashboardRenderer = new DashboardRenderer();
@@ -83,27 +91,32 @@ public class Renderer {
     }
 
     public boolean loadAndShow() {
-        FileChooser filechooser = new FileChooser();
-        String location = PhysicalDB.getInstance().getLocation();
-        if (!location.equals("")) {
-            System.out.println("The location returned: " + location);
-            File initialDirectory = new File(location).getParentFile();
-            if (initialDirectory != null && initialDirectory.isDirectory()) {
-                filechooser.setInitialDirectory(initialDirectory);
-            }
-        } else {
-            System.out.println("The location is empty");
+        File selected = chooseLocalFile(initialDirectory());
+        if (selected == null) return false;
+
+        String path = selected.getAbsolutePath();
+        if (SystemUtils.IS_OS_WINDOWS) path = resolveShortPath(path);
+        if (!loadAndShow(new Path(path))) return false;
+
+        String parent = new File(path).getParent();
+        if (parent != null && parent.length() <= Preferences.MAX_VALUE_LENGTH) {
+            preferences.put(LAST_DIRECTORY, parent);
         }
-        File selectedFile = filechooser.showOpenDialog(stage);
-        if (selectedFile == null) return false;
-        String absolutePath = selectedFile.getAbsolutePath();
-        if (SystemUtils.IS_OS_WINDOWS) {
-            absolutePath = resolveShortPath(selectedFile.getAbsolutePath());
-            System.out.println("Updated location: " + absolutePath);
-        }
-        PhysicalDB.getInstance().updateLocation(absolutePath);
-        Path path = new Path(absolutePath);
-        return load(path);
+        return true;
+    }
+
+    private File initialDirectory() {
+        String path = preferences.get(LAST_DIRECTORY, "");
+        if (path.isEmpty()) return null;
+        File directory = new File(path);
+        return directory.isAbsolute() && directory.isDirectory() && directory.canRead()
+                && directory.canExecute() ? directory : null;
+    }
+
+    File chooseLocalFile(File initialDirectory) {
+        FileChooser chooser = new FileChooser();
+        if (initialDirectory != null) chooser.setInitialDirectory(initialDirectory);
+        return chooser.showOpenDialog(stage);
     }
 
     String resolveShortPath(String input) {
