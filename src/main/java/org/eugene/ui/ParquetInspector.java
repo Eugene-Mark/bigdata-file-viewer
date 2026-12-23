@@ -1,10 +1,13 @@
 package org.eugene.ui;
 
 import javafx.concurrent.Task;
+import javafx.scene.Cursor;
 import javafx.scene.control.*;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -112,6 +115,11 @@ final class ParquetInspector extends VBox {
         private final ContextMenu menu = new ContextMenu(copyKey, copyValue);
 
         FieldCell() {
+            // Handle the arrow and the rest of the cell together, before TreeCell's
+            // separate disclosure and double-click handlers can toggle it again.
+            addEventFilter(MouseEvent.MOUSE_PRESSED, this::handleBranchClick);
+            addEventFilter(MouseEvent.MOUSE_RELEASED, this::handleBranchClick);
+            addEventFilter(MouseEvent.MOUSE_CLICKED, this::handleBranchClick);
             line.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
             name.setMaxWidth(Double.MAX_VALUE);
             HBox.setHgrow(name, Priority.ALWAYS);
@@ -120,8 +128,21 @@ final class ParquetInspector extends VBox {
             copyValue.setOnAction(event -> copy(getItem().value()));
         }
 
+        private void handleBranchClick(MouseEvent event) {
+            var item = getTreeItem();
+            if (isEmpty() || item == null || item.isLeaf() || event.getButton() != MouseButton.PRIMARY
+                    || event.isPopupTrigger()) return;
+            event.consume();
+            if (event.getEventType() == MouseEvent.MOUSE_CLICKED && event.isStillSincePress()) {
+                getTreeView().requestFocus();
+                getTreeView().getSelectionModel().clearAndSelect(getIndex());
+                item.setExpanded(!item.isExpanded());
+            }
+        }
+
         @Override protected void updateItem(Entry entry, boolean empty) {
             super.updateItem(entry, empty);
+            setCursor(!empty && getTreeItem() != null && !getTreeItem().isLeaf() ? Cursor.HAND : null);
             getStyleClass().removeAll("section", "marker");
             setGraphic(null);
             setContextMenu(null);
