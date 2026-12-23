@@ -40,6 +40,12 @@ public class ParquetTest {
     public void readsBundledSample() throws Exception {
         CommonData data = parse(new Path(getClass().getResource("/sample.parquet").toURI()));
         assertEquals(24_000, data.getData().size());
+        var layout = VirtualDB.getInstance().getTableMeta().getParquetLayout();
+        assertEquals(24_000, layout.rows());
+        assertEquals(22, layout.columns());
+        assertEquals("SNAPPY", layout.codecs());
+        assertEquals(1, layout.preview().size());
+        assertEquals(1, layout.preview().get(0).firstRow());
         assertEquals("long", data.getColumnToType().get("i_item_sk"));
         assertEquals("double", data.getColumnToType().get("i_current_price"));
         assertEquals(List.of("1", "AAAAAAAABAAAAAAA", "1997-10-27", ""),
@@ -76,7 +82,7 @@ public class ParquetTest {
         var factory = new SimpleGroupFactory(schema);
         try (var writer = ExampleParquetWriter.builder(file()).withType(schema)
                 .withDictionaryEncoding(false).withRowGroupSize(8192L).withPageSize(1024).build()) {
-            for (long i = 0; i < 5000; i++) {
+            for (long i = 0; i < 10000; i++) {
                 writer.write(factory.newGroup().append("id", i));
             }
         }
@@ -85,7 +91,14 @@ public class ParquetTest {
             assertTrue(input.getRowGroups().size() > 1);
         }
         var rows = parse(file()).getData();
-        assertEquals(5000, rows.size());
+        assertEquals(10000, rows.size());
+        var layout = VirtualDB.getInstance().getTableMeta().getParquetLayout();
+        assertTrue(layout.groupCount() > 5);
+        assertEquals(4, layout.preview().size());
+        var last = layout.preview().get(3);
+        assertEquals(layout.groupCount(), last.number());
+        assertEquals(layout.rows(), last.firstRow() + last.rows() - 1);
+        assertTrue(last.compressedBytes() > 0);
         for (int i = 0; i < rows.size(); i++) {
             assertEquals(Integer.toString(i), rows.get(i).get(0));
         }

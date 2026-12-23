@@ -1,7 +1,8 @@
 package org.eugene.controller;
 
 import org.apache.hadoop.fs.Path;
-import org.apache.parquet.schema.MessageType;
+import org.apache.parquet.hadoop.metadata.ParquetMetadata;
+import org.eugene.model.ParquetLayout;
 import org.eugene.core.parquet.ParquetReader;
 import org.eugene.model.TableMeta;
 import org.eugene.ui.Notifier;
@@ -16,9 +17,9 @@ public class ParquetDataParser extends DataParser {
     public boolean parseData(Path path) {
         super.parseData(path);
         List<List<String>> data = new ArrayList<>();
-        MessageType schema;
+        ParquetMetadata footer;
         try {
-            schema = new ParquetReader().read(path, row -> data.add(ParquetDisplay.row(row)));
+            footer = new ParquetReader().readWithFooter(path, row -> data.add(ParquetDisplay.row(row)));
         } catch (Exception e) {
             Notifier.errorWithException(e);
             return false;
@@ -28,9 +29,11 @@ public class ParquetDataParser extends DataParser {
             return false;
         }
 
+        var schema = footer.getFileMetaData().getSchema();
         Map<String, String> columnToType = new LinkedHashMap<>();
         schema.getFields().forEach(field -> columnToType.put(field.getName(), ParquetDisplay.columnType(field)));
         TableMeta tableMeta = new TableMeta();
+        tableMeta.setParquetLayout(ParquetLayout.from(footer));
         tableMeta.setRow(data.size());
         tableMeta.setColumn(schema.getFieldCount());
         persistData(ParquetDisplay.schemaJson(schema), columnToType, data, tableMeta, path);

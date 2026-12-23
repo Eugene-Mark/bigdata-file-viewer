@@ -198,3 +198,25 @@
 .schema .json-string { -fx-fill: #8a4119; }
 .root:dark .schema .json-string { -fx-fill: #e6ac86; }
 .schema .json-value { -fx-fill: -ink; }
+
+/* Parquet file structure */
+.inspector, .inspector > .viewport, .file-layout {
+    -fx-background-color: -panel;
+    -fx-background-insets: 0;
+}
+.file-layout { -fx-padding: 12; -fx-font-size: 13px; }
+.file-layout .layout-summary { -fx-text-fill: -muted; -fx-font-size: 12px; }
+.file-layout .file-marker {
+    -fx-background-color: -selection;
+    -fx-text-fill: -accent-hover;
+    -fx-font-weight: bold;
+    -fx-padding: 5 9;
+}
+.file-layout .row-group {
+    -fx-background-color: -surface;
+    -fx-padding: 8 10;
+    -fx-border-color: -line -line -line -fx-accent;
+    -fx-border-width: 1 1 1 3;
+}
+.file-layout .group-title { -fx-font-weight: bold; }
+.file-layout .footer-info { -fx-padding: 0 9; }
