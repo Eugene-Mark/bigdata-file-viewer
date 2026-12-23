@@ -74,8 +74,9 @@
 .viewer-toolbar .toggle-button:selected .viewer-icon { -fx-stroke: -fx-accent; }
 .viewer-toolbar .toggle-button:hover .viewer-icon { -fx-stroke: -accent-hover; }
 .viewer-toolbar .toggle-button:selected, .viewer-toolbar .toggle-button:hover,
-.viewer-toolbar .button:hover, .viewer-toolbar .button:focused { -fx-background-color: -selection; }
-.viewer-toolbar .toggle-button:focused, .viewer-toolbar .button:focused {
+.viewer-toolbar .button:hover { -fx-background-color: -selection; }
+.root:keyboard .viewer-toolbar .toggle-button:focused,
+.root:keyboard .viewer-toolbar .button:focused {
     -fx-background-color: -accent-hover, -selection;
     -fx-background-insets: 0, 1;
 }
@@ -94,14 +95,14 @@
     -fx-stroke-line-join: round;
 }
 .button .viewer-icon { -fx-stroke: -ink; }
-.button:hover .viewer-icon, .button:focused .viewer-icon {
+.button:hover .viewer-icon, .root:keyboard .button:focused .viewer-icon {
     -fx-stroke: -accent-hover;
 }
-.button:hover, .button:focused, .menu:hover, .menu:showing, .menu-item:focused {
+.button:hover, .root:keyboard .button:focused, .menu:hover, .menu:showing, .menu-item:focused {
     -fx-background-color: -selection;
     -fx-background-radius: 4;
 }
-.button:focused, .button:hover, .menu-item:focused .label { -fx-text-fill: -accent-hover; }
+.root:keyboard .button:focused, .button:hover, .menu-item:focused .label { -fx-text-fill: -accent-hover; }
 .split-pane { -fx-padding: 0; -fx-background-color: -surface; }
 .split-pane-divider { -fx-background-color: -line; -fx-padding: 2; }
 .split-pane-divider:hover { -fx-background-color: -accent-hover; }

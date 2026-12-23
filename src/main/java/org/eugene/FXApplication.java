@@ -1,7 +1,10 @@
 package org.eugene;
 
 import javafx.application.Application;
+import javafx.css.PseudoClass;
 import javafx.scene.Scene;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.image.Image;
 import javafx.scene.layout.VBox;
 import javafx.stage.Screen;
@@ -16,6 +19,10 @@ public class FXApplication extends Application {
         var bounds = Screen.getPrimary().getVisualBounds();
         VBox root = new VBox();
         Scene scene = new Scene(root, bounds.getWidth() / 1.2, bounds.getHeight() / 1.2);
+        // JavaFX 17 keeps focus after a mouse click. Show focus cues for keyboard input only.
+        PseudoClass keyboard = PseudoClass.getPseudoClass("keyboard");
+        scene.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> root.pseudoClassStateChanged(keyboard, false));
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> root.pseudoClassStateChanged(keyboard, true));
         scene.getStylesheets().add(getClass().getResource("/viewer.css").toExternalForm());
         stage.setScene(scene);
         stage.setMinWidth(640);
