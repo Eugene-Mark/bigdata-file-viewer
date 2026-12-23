@@ -58,7 +58,8 @@ final class ParquetDisplay {
             case FLOAT -> "float";
             case DOUBLE -> "double";
             case BOOLEAN -> "boolean";
-            case BINARY, FIXED_LEN_BYTE_ARRAY, INT96 -> isText(type) ? "string" : "bytes";
+            case INT96 -> "timestamp";
+            case BINARY, FIXED_LEN_BYTE_ARRAY -> isText(type) ? "string" : "bytes";
         };
     }
 
@@ -110,7 +111,7 @@ final class ParquetDisplay {
                 double number = group.getDouble(index, occurrence);
                 yield Double.isFinite(number) ? number : Double.toString(number);
             }
-            case INT96 -> HexFormat.of().formatHex(group.getInt96(index, occurrence).getBytes());
+            case INT96 -> Int96Timestamp.format(group.getInt96(index, occurrence).getBytes());
             case BINARY, FIXED_LEN_BYTE_ARRAY -> {
                 var bytes = group.getBinary(index, occurrence);
                 yield isText(type) ? bytes.toStringUsingUTF8() : HexFormat.of().formatHex(bytes.getBytes());

@@ -58,7 +58,7 @@ java -jar target/BigdataFileViewer-1.3-SNAPSHOT-jar-with-dependencies.jar
 
 ## Known limitations
 
-The Parquet viewer reads the native Parquet schema and preserves column names such as `order-id` and `First Name`. Raw binary values and deprecated [INT96][9] values appear as hexadecimal bytes. INT96 values are not converted to timestamps.
+The Parquet viewer reads the native Parquet schema and preserves column names such as `order-id` and `First Name`. The grid and CSV export interpret legacy [INT96][9] values as Julian day numbers and nanoseconds since midnight. Timestamps use the proleptic Gregorian calendar with up to nine fractional digits and no time zone conversion. Values outside years 0001–9999 or with invalid times of day appear as hexadecimal bytes, as do raw binary values.
 
 Opening a file still loads all display rows into memory. The page size only controls how many rows are shown at once.
 
