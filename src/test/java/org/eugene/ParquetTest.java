@@ -112,7 +112,34 @@ public class ParquetTest {
     }
 
     @Test
-    public void preservesInt96BytesAndFixedDecimals() throws Exception {
+    public void readsInt96TimestampsInTopLevelAndNestedFields() throws Exception {
+        var schema = MessageTypeParser.parseMessageType("""
+                message events {
+                  optional int96 created_at;
+                  optional group detail { required int96 updated_at; }
+                }
+                """);
+        var factory = new SimpleGroupFactory(schema);
+        var hex = java.util.HexFormat.of();
+        var row = factory.newGroup().append("created_at",
+                Binary.fromConstantByteArray(hex.parseHex("000000000000000075832500")));
+        row.addGroup("detail").append("updated_at",
+                Binary.fromConstantByteArray(hex.parseHex("152d5953322900008c3d2500")));
+        try (var writer = ExampleParquetWriter.builder(file()).withType(schema).build()) {
+            writer.write(row);
+            writer.write(factory.newGroup());
+        }
+        var data = parse(file());
+        assertEquals("timestamp", data.getColumnToType().get("created_at"));
+        assertTrue(data.getSchema().contains("INT96"));
+        assertEquals("2019-01-01 00:00:00", data.getData().get(0).get(0));
+        assertEquals("1970-01-01 12:34:56.123456789", JsonParser.parseString(data.getData().get(0).get(1))
+                .getAsJsonObject().get("updated_at").getAsString());
+        assertEquals(List.of("NULL", "NULL"), data.getData().get(1));
+    }
+
+    @Test
+    public void preservesInvalidInt96BytesAndFixedDecimals() throws Exception {
         MessageType schema = MessageTypeParser.parseMessageType("""
                 message orders {
                   required int96 event_time;
