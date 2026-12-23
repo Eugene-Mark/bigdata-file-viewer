@@ -7,8 +7,9 @@
     -line: #d8dce3;
     -ink: #17191c;
     -muted: #505660;
-    -selection: #fff0f7;
-    -fx-accent: #ab276f;
+    -selection: #e0f5f1;
+    -fx-accent: #008f83;
+    -accent-hover: #00756b;
     -fx-base: -panel;
     -fx-background: -surface;
     -fx-control-inner-background: -surface;
@@ -30,6 +31,7 @@
     -muted: #a7a8ac;
     -selection: #19374d;
     -fx-accent: #62b7ea;
+    -accent-hover: -fx-accent;
 }
 .label, .menu-item .label, .button { -fx-text-fill: -ink; }
 .menu-bar, .context-menu, .heading, .status-bar, .pager {
@@ -69,16 +71,16 @@
 }
 .button .viewer-icon { -fx-stroke: -ink; }
 .button:hover .viewer-icon, .button:focused .viewer-icon {
-    -fx-stroke: -fx-accent;
+    -fx-stroke: -accent-hover;
 }
 .button:hover, .button:focused, .menu:hover, .menu:showing, .menu-item:focused {
     -fx-background-color: -selection;
     -fx-background-radius: 4;
 }
-.button:focused, .button:hover, .menu-item:focused .label { -fx-text-fill: -fx-accent; }
+.button:focused, .button:hover, .menu-item:focused .label { -fx-text-fill: -accent-hover; }
 .split-pane { -fx-padding: 0; -fx-background-color: -surface; }
 .split-pane-divider { -fx-background-color: -line; -fx-padding: 2; }
-.split-pane-divider:hover { -fx-background-color: -fx-accent; }
+.split-pane-divider:hover { -fx-background-color: -accent-hover; }
 .schema, .schema .content { -fx-background-color: -panel; -fx-background-insets: 0; }
 .schema .content { -fx-padding: 14; }
 .schema, .table-cell { -fx-font-family: "Monospaced"; -fx-font-size: 14px; }
