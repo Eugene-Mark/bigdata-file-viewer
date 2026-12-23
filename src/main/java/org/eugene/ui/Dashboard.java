@@ -22,7 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 
 public class Dashboard {
-    private final Label file = new Label("Bigdata File Viewer");
+    private final Label file = new Label("Bigdata File Viewer", ViewerIcon.FILE.create());
     private final Label summary = new Label("Ready");
     private final TextArea schema = new TextArea();
     private final StackPane analysis = new StackPane();

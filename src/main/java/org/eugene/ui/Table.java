@@ -1,6 +1,7 @@
 package org.eugene.ui;
 
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -21,10 +22,10 @@ public class Table {
     private final TableView<List<String>> grid = new TableView<>();
     private final Label range = new Label();
     private final Label current = new Label();
-    private final Button first = new Button("«");
-    private final Button previous = new Button("‹");
-    private final Button next = new Button("›");
-    private final Button last = new Button("»");
+    private final Button first = new Button(null, ViewerIcon.FIRST.create());
+    private final Button previous = new Button(null, ViewerIcon.LEFT.create());
+    private final Button next = new Button(null, ViewerIcon.RIGHT.create());
+    private final Button last = new Button(null, ViewerIcon.LAST.create());
     private List<List<String>> rows;
     private int page;
     private int pageSize;
@@ -78,7 +79,7 @@ public class Table {
         TableColumn<List<String>, String> numbers = new TableColumn<>("#");
         numbers.setSortable(false);
         numbers.setReorderable(false);
-        numbers.setPrefWidth(78);
+        numbers.setPrefWidth(Math.max(44, 16 + 8 * Integer.toString(rows.size()).length()));
         numbers.getStyleClass().add("row-number");
         numbers.setCellFactory(column -> new javafx.scene.control.TableCell<>() {
             @Override
@@ -97,11 +98,14 @@ public class Table {
             var column = new TableColumn<List<String>, String>();
             column.setUserData(name);
             Label title = new Label(name);
+            title.getStyleClass().add("field-name");
             title.setTooltip(new Tooltip(name));
             Label type = new Label(types.getOrDefault(name, "").toUpperCase(Locale.ROOT));
             type.getStyleClass().add("field-type");
-            column.setGraphic(new VBox(3, title, type));
-            column.setPrefWidth(Math.max(126, Math.min(280, 24 + name.length() * 8)));
+            VBox header = new VBox(2, title, type);
+            header.setAlignment(Pos.CENTER_LEFT);
+            column.setGraphic(header);
+            column.setPrefWidth(Math.max(136, Math.min(280, 28 + name.length() * 9)));
             column.setSortable(false);
             column.setCellValueFactory(cell -> {
                 String value = cell.getValue().get(index);

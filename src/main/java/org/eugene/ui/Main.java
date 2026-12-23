@@ -9,6 +9,7 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Font;
 import javafx.stage.Stage;
 import org.eugene.config.Config;
 
@@ -25,6 +26,12 @@ public class Main {
 
     public void initUI() {
         VBox root = (VBox) stage.getScene().getRoot();
+        // JavaFX's logical Monospaced font can resolve to a thin Courier face on macOS.
+        var families = Font.getFamilies();
+        if (families.contains("Menlo")) root.getStyleClass().add("menlo");
+        else if (families.contains("Consolas")) root.getStyleClass().add("consolas");
+        else if (families.contains("DejaVu Sans Mono")) root.getStyleClass().add("dejavu");
+
         VBox grid = new VBox();
         grid.setMinSize(300, 140);
         grid.setAlignment(javafx.geometry.Pos.CENTER);
@@ -58,7 +65,8 @@ public class Main {
             panel.setCenter(tool);
             panel.setMinSize(left ? 150 : 0, left ? 0 : 110);
             BorderPane heading = new BorderPane();
-            heading.setLeft(new Label(name));
+            ViewerIcon icon = left ? ViewerIcon.SCHEMA : ViewerIcon.ANALYTICS;
+            heading.setLeft(new Label(name, icon.create()));
             heading.setRight(toggle);
             heading.getStyleClass().add("heading");
             panel.setTop(heading);
@@ -95,7 +103,9 @@ public class Main {
         }
 
         private void updateArrow(String name, boolean expanded) {
-            toggle.setText(left ? (expanded ? "‹" : "›") : (expanded ? "⌄" : "⌃"));
+            ViewerIcon arrow = left ? (expanded ? ViewerIcon.LEFT : ViewerIcon.RIGHT)
+                    : (expanded ? ViewerIcon.DOWN : ViewerIcon.UP);
+            toggle.setGraphic(arrow.create());
             String action = (expanded ? "Collapse " : "Expand ") + name;
             toggle.setAccessibleText(action);
             toggle.setTooltip(new Tooltip(action));

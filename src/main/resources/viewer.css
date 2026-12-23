@@ -1,11 +1,14 @@
 .root {
     -surface: #ffffff;
-    -panel: #f7f8fb;
-    -line: #e2e6ee;
-    -ink: #30415d;
-    -muted: #637089;
-    -selection: #fce6f4;
-    -fx-accent: #bb087f;
+    -panel: #f8f9fa;
+    -header: #f0f2f5;
+    -hover: #f4f6fa;
+    -data: #181818;
+    -line: #d8dce3;
+    -ink: #17191c;
+    -muted: #505660;
+    -selection: #fff0f7;
+    -fx-accent: #ab276f;
     -fx-base: -panel;
     -fx-background: -surface;
     -fx-control-inner-background: -surface;
@@ -14,11 +17,14 @@
     -fx-text-inner-color: -ink;
     -fx-focus-color: -fx-accent;
     -fx-faint-focus-color: transparent;
-    -fx-font-size: 13px;
+    -fx-font-size: 14px;
 }
 .root:dark {
     -surface: #111214;
     -panel: #1b1c1e;
+    -header: #222326;
+    -hover: #202226;
+    -data: #ededed;
     -line: #313235;
     -ink: #dedee0;
     -muted: #a7a8ac;
@@ -35,18 +41,35 @@
     -fx-border-color: -line;
     -fx-border-width: 0 0 1 0;
 }
-.heading, .file-name {
+.heading > .label, .file-name, .table-view .column-header .field-name {
+    -fx-font-size: 14px;
+    -fx-graphic-text-gap: 8;
     -fx-font-weight: bold;
+}
+.heading, .file-name {
     -fx-min-height: 39;
     -fx-alignment: center-left;
 }
+/* The macOS default UI face can resolve bold headings to Regular. */
+.menlo .field-name, .menlo .file-name, .menlo .heading > .label { -fx-font-family: "Arial"; }
 .file-name { -fx-padding: 0 14; }
 .heading > .label { -fx-padding: 6 0; }
 .button {
     -fx-background-color: transparent;
-    -fx-padding: 3 9;
+    -fx-min-width: 28;
+    -fx-min-height: 28;
     -fx-text-fill: -ink;
-    -fx-font-size: 16px;
+}
+.viewer-icon {
+    -fx-fill: transparent;
+    -fx-stroke: -fx-accent;
+    -fx-stroke-width: 1.6;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-line-join: round;
+}
+.button .viewer-icon { -fx-stroke: -ink; }
+.button:hover .viewer-icon, .button:focused .viewer-icon {
+    -fx-stroke: -fx-accent;
 }
 .button:hover, .button:focused, .menu:hover, .menu:showing, .menu-item:focused {
     -fx-background-color: -selection;
@@ -58,17 +81,24 @@
 .split-pane-divider:hover { -fx-background-color: -fx-accent; }
 .schema, .schema .content { -fx-background-color: -panel; -fx-background-insets: 0; }
 .schema .content { -fx-padding: 14; }
-.schema, .table-cell { -fx-font-family: "Monospaced"; -fx-font-size: 12px; }
+.schema, .table-cell { -fx-font-family: "Monospaced"; -fx-font-size: 14px; }
+.menlo .schema, .menlo .table-cell { -fx-font-family: "Menlo"; }
+.consolas .schema, .consolas .table-cell { -fx-font-family: "Consolas"; }
+.dejavu .schema, .dejavu .table-cell { -fx-font-family: "DejaVu Sans Mono"; }
+.schema { -fx-font-size: 13px; -fx-text-fill: -data; }
 .table-view { -fx-padding: 0; -fx-background-color: -surface; }
 .table-row-cell { -fx-background-color: -surface; -fx-cell-size: 31; }
-.table-row-cell:filled:hover { -fx-background-color: -panel; }
+.table-row-cell:filled:hover { -fx-background-color: -hover; }
 .table-cell, .column-header, .filler {
     -fx-border-color: -line;
     -fx-border-width: 0 1 1 0;
     -fx-padding: 4 10;
     -fx-text-fill: -ink;
 }
-.table-view .column-header, .table-view .filler, .row-number {
+.table-cell { -fx-alignment: center-left; -fx-text-fill: -data; }
+.table-view .column-header, .table-view .filler { -fx-background-color: -header; }
+.table-view .row-number {
+    -fx-padding: 4 6;
     -fx-background-color: -panel;
     -fx-alignment: center-right;
 }
@@ -77,8 +107,9 @@
 .table-view .column-header .field-type, .row-number, .status-bar .label, .pager .label {
     -fx-text-fill: -muted;
     -fx-font-weight: normal;
-    -fx-font-size: 11px;
+    -fx-font-size: 12px;
 }
+.table-view .column-header.row-number .label { -fx-alignment: center-right; }
 .table-view .table-cell:selected {
     -fx-background-color: -selection;
     -fx-text-fill: -ink;
