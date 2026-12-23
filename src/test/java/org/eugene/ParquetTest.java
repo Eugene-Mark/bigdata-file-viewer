@@ -43,7 +43,9 @@ public class ParquetTest {
         var layout = VirtualDB.getInstance().getTableMeta().getParquetLayout();
         assertEquals(24_000, layout.rows());
         assertEquals(22, layout.columns());
-        assertEquals("SNAPPY", layout.codecs());
+        var raw = layout.source().read();
+        assertEquals(2628, raw.bytes());
+        assertEquals("SNAPPY", raw.metadata().row_groups.get(0).columns.get(0).meta_data.codec.name());
         assertEquals(1, layout.preview().size());
         assertEquals(1, layout.preview().get(0).firstRow());
         assertEquals("long", data.getColumnToType().get("i_item_sk"));
@@ -81,6 +83,7 @@ public class ParquetTest {
         MessageType schema = Types.buildMessage().required(INT64).named("id").named("orders");
         var factory = new SimpleGroupFactory(schema);
         try (var writer = ExampleParquetWriter.builder(file()).withType(schema)
+                .withExtraMetaData(java.util.Map.of("source", "orders\n2026"))
                 .withDictionaryEncoding(false).withRowGroupSize(8192L).withPageSize(1024).build()) {
             for (long i = 0; i < 10000; i++) {
                 writer.write(factory.newGroup().append("id", i));
@@ -93,6 +96,10 @@ public class ParquetTest {
         var rows = parse(file()).getData();
         assertEquals(10000, rows.size());
         var layout = VirtualDB.getInstance().getTableMeta().getParquetLayout();
+        var raw = layout.source().read().metadata();
+        assertTrue(raw.key_value_metadata.stream().anyMatch(pair ->
+                pair.key.equals("source") && pair.value.equals("orders\n2026")));
+        assertEquals(raw.row_groups.size(), layout.groupCount());
         assertTrue(layout.groupCount() > 5);
         assertEquals(4, layout.preview().size());
         var last = layout.preview().get(3);

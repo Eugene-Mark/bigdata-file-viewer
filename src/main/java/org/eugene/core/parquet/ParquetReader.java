@@ -5,7 +5,7 @@ import org.apache.parquet.column.page.PageReadStore;
 import org.apache.parquet.example.data.Group;
 import org.apache.parquet.example.data.simple.convert.GroupRecordConverter;
 import org.apache.parquet.hadoop.ParquetFileReader;
-import org.apache.parquet.hadoop.metadata.ParquetMetadata;
+import org.eugene.model.ParquetLayout;
 import org.apache.parquet.hadoop.util.HadoopInputFile;
 import org.apache.parquet.io.ColumnIOFactory;
 import org.apache.parquet.io.MessageColumnIO;
@@ -19,11 +19,14 @@ import java.util.function.Consumer;
 public class ParquetReader extends Reader {
     /** Deliver records in file order without retaining a second copy of the table. */
     public MessageType read(Path path, Consumer<Group> consumer) throws IOException {
-        return readWithFooter(path, consumer).getFileMetaData().getSchema();
+        return readWithFooter(path, consumer).schema();
     }
 
-    public ParquetMetadata readWithFooter(Path path, Consumer<Group> consumer) throws IOException {
-        var input = HadoopInputFile.fromPath(path, getConfiguration());
+    public record Result(MessageType schema, ParquetLayout layout) {}
+
+    public Result readWithFooter(Path path, Consumer<Group> consumer) throws IOException {
+        var status = path.getFileSystem(getConfiguration()).getFileStatus(path);
+        var input = HadoopInputFile.fromStatus(status, getConfiguration());
         try (ParquetFileReader file = ParquetFileReader.open(input)) {
             var footer = file.getFooter();
             MessageType schema = footer.getFileMetaData().getSchema();
@@ -37,7 +40,7 @@ public class ParquetReader extends Reader {
                     }
                 }
             }
-            return footer;
+            return new Result(schema, ParquetLayout.from(footer, FooterSource.of(status, getConfiguration())));
         }
     }
 }
