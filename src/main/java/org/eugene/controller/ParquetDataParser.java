@@ -5,19 +5,26 @@ import org.eugene.core.parquet.ParquetReader;
 import org.eugene.model.TableMeta;
 import org.eugene.ui.Notifier;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 public class ParquetDataParser extends DataParser {
+    /** Stream table-ready rows without initializing the UI or updating viewer state. */
+    public static ParquetReader.Result readRows(Path path, Consumer<List<String>> consumer) throws IOException {
+        return new ParquetReader().readWithFooter(path, row -> consumer.accept(ParquetDisplay.row(row)));
+    }
+
     @Override
     public boolean parseData(Path path) {
         super.parseData(path);
         List<List<String>> data = new ArrayList<>();
         ParquetReader.Result result;
         try {
-            result = new ParquetReader().readWithFooter(path, row -> data.add(ParquetDisplay.row(row)));
+            result = readRows(path, data::add);
         } catch (Exception e) {
             Notifier.errorWithException(e);
             return false;
