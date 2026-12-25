@@ -13,14 +13,31 @@ its generated `lib/` directory.
 ```sh
 mvn clean install
 mvn -f tools/benchmark/pom.xml clean verify
-java -jar tools/benchmark/target/benchmark.jar \
-  --file src/main/resources/sample.parquet --runs 1 \
-  --output tools/benchmark/target/smoke.csv
+./tools/benchmark/run.sh --file src/main/resources/sample.parquet --runs 1
 ```
 
 Expect three successful runs with 24,000 rows each. The checksums for
-`convert` and `materialize` should match. Choose a new output path for each
-suite to preserve previous measurements.
+`convert` and `materialize` should match.
+
+## Working directory and reports
+
+On macOS and Linux, invoke `run.sh` from any directory. The runner works in
+`tools/benchmark`. Relative input paths (`--file`, `--dir`) resolve from the
+directory where you invoked the script. Each invocation creates an ignored
+`tools/benchmark/results/<timestamp>-<unique-id>/` containing `summary.csv`
+and a diagnostics directory with one subdirectory per worker.
+
+A relative `--output baseline.csv` writes to `tools/benchmark/results/baseline.csv`.
+Absolute output paths are honored. Existing CSV files are never overwritten.
+Run `./tools/benchmark/run.sh --help` to see the Java options.
+
+For native Windows PowerShell, run the JAR directly from the repository root.
+Direct JAR invocations resolve all relative paths from the current directory
+and default to `results.csv`. Choose a fresh filename for each suite.
+
+```powershell
+java -jar tools/benchmark/target/benchmark.jar --file src/main/resources/sample.parquet --runs 1 --output tools/benchmark/results/smoke.csv
+```
 
 ## Run an experiment
 
@@ -29,13 +46,12 @@ Keep the same input files across builds. For example, benchmark all local
 Parquet files directly under a directory in lexical order.
 
 ```sh
-java -jar tools/benchmark/target/benchmark.jar \
+./tools/benchmark/run.sh \
   --dir ~/datasets --heap 2g --timeout 180 --runs 3 \
-  --output tools/benchmark/results-baseline.csv
+  --output baseline.csv
 ```
 
-Use exactly one of `--file` and `--dir`. Defaults are shown above except for
-`--output` (defaults to `results.csv`). Use `--scenario` to select one path
+Use exactly one of `--file` and `--dir`. Defaults for heap, timeout and runs are shown above. Use `--scenario` to select one path
 or leave it at `all`.
 
 | Scenario | Work per row |
@@ -81,9 +97,9 @@ All modes scan to EOF, including when the first 1,000 rows arrive quickly.
 Run profiling separately from timed comparisons.
 
 ```sh
-java -jar tools/benchmark/target/benchmark.jar \
+./tools/benchmark/run.sh \
   --file ~/datasets/order-1000MB.parquet --scenario materialize \
-  --runs 1 --jfr --output tools/benchmark/results-profile.csv
+  --runs 1 --jfr --output profile.csv
 ```
 
 `--jfr` requests a profile recording (`recording.jfr`) on JVM exit. A forced

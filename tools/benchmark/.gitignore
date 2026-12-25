@@ -1,3 +1,4 @@
 /target/
 /results*.csv
 /results*.csv.runs*/
+/results/
