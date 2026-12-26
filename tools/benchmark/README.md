@@ -47,9 +47,12 @@ Parquet files directly under a directory in lexical order.
 
 ```sh
 ./tools/benchmark/run.sh \
-  --dir ~/datasets --heap 2g --timeout 180 --runs 3 \
+  --dir ~/datasets --heap 1g --timeout 180 --runs 3 \
   --output baseline.csv
 ```
+
+Use the default worker heap limit (`-Xmx1g`, 1 GiB) for baseline comparisons.
+Override `--heap` only for separate experiments.
 
 Use exactly one of `--file` and `--dir`. Defaults for heap, timeout and runs are shown above. Use `--scenario` to select one path
 or leave it at `all`.

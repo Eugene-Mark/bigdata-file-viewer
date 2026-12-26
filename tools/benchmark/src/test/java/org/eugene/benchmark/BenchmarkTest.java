@@ -27,6 +27,11 @@ public class BenchmarkTest {
         assertEquals(3, options.runs());
     }
 
+    @Test public void defaultsToOneGiBAndAllowsExplicitOverrides() {
+        assertEquals("1g", Options.parse("--file", "test.parquet").heap());
+        assertEquals("512m", Options.parse("--file", "test.parquet", "--heap", "512m").heap());
+    }
+
     @Test public void rejectsInvalidInputs() {
         for (String args : List.of("--file a --dir b", "--file a --runs 0", "--file a --timeout -1",
                 "--file a --heap huge", "--file a --scenario typo", "--dir", "--jfr")) {

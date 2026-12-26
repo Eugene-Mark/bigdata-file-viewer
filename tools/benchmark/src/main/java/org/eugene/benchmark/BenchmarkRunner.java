@@ -18,7 +18,7 @@ public final class BenchmarkRunner {
     private static final String USAGE = """
             java -jar benchmark.jar (--file FILE | --dir DIR)
               [--scenario all|read-only|convert|materialize] [--runs 3]
-              [--heap 2g] [--timeout 180] [--output results.csv]
+              [--heap 1g] [--timeout 180] [--output results.csv]
               [--jfr] [--heap-dump-on-oom]
             """;
 
@@ -39,7 +39,7 @@ public final class BenchmarkRunner {
             if (values.containsKey("--file") == values.containsKey("--dir")) {
                 throw new IllegalArgumentException("Choose one of --file or --dir");
             }
-            String heap = values.getOrDefault("--heap", "2g");
+            String heap = values.getOrDefault("--heap", "1g");
             int runs = Integer.parseInt(values.getOrDefault("--runs", "3"));
             int timeout = Integer.parseInt(values.getOrDefault("--timeout", "180"));
             if (!heap.matches("[1-9][0-9]*[mMgG]") || runs < 1 || timeout < 1) {
