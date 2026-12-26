@@ -12,6 +12,7 @@ import org.apache.parquet.schema.MessageType;
 import org.apache.parquet.schema.MessageTypeParser;
 import org.apache.parquet.schema.Types;
 import org.eugene.controller.ParquetDataParser;
+import org.eugene.controller.ParquetPages;
 import org.eugene.core.parquet.ParquetReader;
 import org.eugene.model.CommonData;
 import org.eugene.persistent.VirtualDB;
@@ -106,6 +107,19 @@ public class ParquetTest {
         assertEquals(layout.groupCount(), last.number());
         assertEquals(layout.rows(), last.firstRow() + last.rows() - 1);
         assertTrue(last.compressedBytes() > 0);
+
+        var pages = new ParquetPages(file());
+        int boundary = Math.toIntExact(layout.preview().get(0).rows());
+        assertEquals(rows.subList(9993, 10000), pages.read(9993, 1000));
+        assertEquals(rows.subList(boundary - 1, boundary + 2), pages.read(boundary - 1, 3));
+        assertEquals(rows.subList(boundary, boundary + 10), pages.read(boundary, 10));
+        assertEquals(rows.subList(0, 2000), pages.read(0, 2000));
+        assertTrue(pages.read(10000, 1).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> pages.read(-1, 10));
+        assertThrows(IllegalArgumentException.class, () -> pages.read(0, 0));
+        var count = new java.util.concurrent.atomic.AtomicLong();
+        pages.forEachRow(record -> assertEquals(count.getAndIncrement(), record.getLong(0, 0)));
+        assertEquals(rows.size(), count.get());
         for (int i = 0; i < rows.size(); i++) {
             assertEquals(Integer.toString(i), rows.get(i).get(0));
         }
@@ -189,6 +203,13 @@ public class ParquetTest {
             writer.write(factory.newGroup());
         }
         var rows = parse(file()).getData();
+        var pages = new ParquetPages(file());
+        assertEquals(rows, pages.read(0, 2));
+        pages.scan(0, 1, record -> {
+            assertArrayEquals(new byte[]{0, -1}, record.getBinary("payload", 0).getBytes());
+            assertEquals(-1234L, record.getLong("price", 0));
+            assertEquals(2, record.getFieldRepetitionCount("ids"));
+        });
         assertEquals(List.of("00ff", "-12.34", "{\"name\":\"Ada\"}", "[\"new\",null]", "[]",
                 "{\"qty\":5}", "[1,2]"), rows.get(0));
         assertEquals(List.of("NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "[]"), rows.get(1));
