@@ -170,7 +170,7 @@
     -fx-background-color: -selection;
     -fx-text-fill: -accent-hover;
 }
-.explorer .text-field {
+.pager .text-field, .explorer .text-field {
     -fx-background-color: -line, -surface;
     -fx-background-insets: 0, 1;
     -fx-background-radius: 5;
@@ -178,7 +178,7 @@
     -fx-font-size: 13px;
     -fx-prompt-text-fill: -muted;
 }
-.explorer .text-field:focused { -fx-background-color: -fx-accent, -surface; }
+.pager .text-field:focused, .explorer .text-field:focused { -fx-background-color: -fx-accent, -surface; }
 .explorer .tree-cell { -fx-cell-size: 29; -fx-font-size: 13px; }
 .explorer .tree-cell .arrow { -fx-background-color: -muted; }
 .explorer .field-type, .field-path { -fx-font-size: 12px; -fx-text-fill: -muted; }

@@ -25,7 +25,7 @@ public class Dashboard {
     private final SchemaExplorer schema;
     private final ParquetInspector inspector = new ParquetInspector();
     private final StackPane analysis = new StackPane();
-    private int rows;
+    private long rows;
 
     public Dashboard(Stage stage, Table table) {
         this.stage = stage;
@@ -100,7 +100,7 @@ public class Dashboard {
         chart.setMinSize(0, 0);
         chart.setLegendSide(javafx.geometry.Side.RIGHT);
         chart.setLabelsVisible(false);
-        int remaining = rows;
+        long remaining = rows;
         for (var entry : counts.entrySet()) {
             if (chart.getData().size() == 5) break;
             int count = entry.getValue();

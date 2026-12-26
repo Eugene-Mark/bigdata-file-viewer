@@ -1,65 +1,82 @@
 package org.eugene.util;
 
-import org.apache.hadoop.fs.Path;
-import org.eugene.persistent.VirtualDB;
+import org.eugene.controller.ViewerRows;
 import org.eugene.ui.Constants;
 
-import java.io.PrintWriter;
-import java.util.ArrayList;
+import java.io.IOException;
+import java.io.InterruptedIOException;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.function.LongConsumer;
 
-public class CSVWriter {
-    public static boolean write(Path path, List<List<String>> data, String delimiter){
-        try{
-            PrintWriter out = new PrintWriter(path.toString());
-            if (data.size() == 0) {
-                out.write("");
-                return true;
-            }
-            List<String> propertyList = new ArrayList<String>(VirtualDB.getInstance().getCommonData().getColumnToType().keySet());
-            int colNumber = propertyList.size();
-            for (int i = 0; i < colNumber; i++) {
-                if (i == (colNumber - 1)){
-                    out.println(propertyList.get(i));
-                }else{
-                    out.print(propertyList.get(i));
-                    out.print(delimiter);
-                }
-            }
+public final class CSVWriter {
+    private CSVWriter() {}
 
-            for (List<String> record: data) {
-                for (int i = 0; i < colNumber; i++) {
-                    if (i == (colNumber - 1)) {
-                        if (record.get(i) == null)
-                            out.println(Constants.NULL);
-                        else {
-                                if (record.get(i).toString().contains(delimiter)) {
-                                    out.println("\"" + record.get(i) + "\"");
-                                }else{
-                                    out.println(record.get(i));
-                                }
-                             }
-                    }else{
-                        if (record.get(i) == null){
-                            out.print(Constants.NULL);
-                        }
-                        else{
-                            if (record.get(i).toString().contains(delimiter)){
-                                out.print("\"" + record.get(i) + "\"");
-                            }else{
-                                out.print(record.get(i));
-                            }
-                        }
-                        out.print(delimiter);
-                    }
-                }
+    public static void write(Path target, List<String> columns, ViewerRows source,
+                             String delimiter, LongConsumer progress) throws IOException {
+        if (delimiter.isEmpty() || delimiter.contains("\"") || delimiter.contains("\r") || delimiter.contains("\n")) {
+            throw new IOException("Choose a nonempty delimiter without quotes or line breaks.");
+        }
+        Path input = source.localFile();
+        if (input != null && Files.exists(target) && Files.isSameFile(input, target)) {
+            throw new IOException("Choose a destination different from the source file.");
+        }
+        publish(target, writer -> {
+            line(writer, columns, delimiter);
+            long[] count = {0};
+            source.forEachRow(row -> {
+                checkCancelled();
+                line(writer, row, delimiter);
+                if (++count[0] % 1024 == 0) progress.accept(count[0]);
+            });
+            progress.accept(count[0]);
+        });
+    }
+
+    private static void line(Writer out, List<String> fields, String delimiter) throws IOException {
+        for (int i = 0; i < fields.size(); i++) {
+            if (i != 0) out.write(delimiter);
+            String value = fields.get(i);
+            if (value == null) value = Constants.NULL;
+            if (value.contains(delimiter) || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
+                out.write('"');
+                out.write(value.replace("\"", "\"\""));
+                out.write('"');
+            } else {
+                out.write(value);
             }
-            out.flush();
-            out.close();
-            return true;
-        }catch(Exception e){
-            e.printStackTrace();
-            return false;
+        }
+        out.write("\r\n");
+    }
+
+    private static void checkCancelled() throws InterruptedIOException {
+        if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Export cancelled");
+    }
+
+    @FunctionalInterface
+    interface Output {
+        void write(Writer writer) throws IOException;
+    }
+
+    /** Publish only after flush and close succeed. Fail safely on filesystems without atomic move. */
+    static void publish(Path target, Output output) throws IOException {
+        Path temp = Files.createTempFile(target.toAbsolutePath().getParent(), ".bdf-export-", ".tmp");
+        try {
+            try (var writer = Files.newBufferedWriter(temp)) {
+                output.write(writer);
+            }
+            checkCancelled();
+            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException | RuntimeException | Error failure) {
+            try {
+                Files.deleteIfExists(temp);
+            } catch (IOException cleanup) {
+                failure.addSuppressed(cleanup);
+            }
+            throw failure;
         }
     }
 }

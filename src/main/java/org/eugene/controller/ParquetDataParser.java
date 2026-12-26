@@ -34,14 +34,23 @@ public class ParquetDataParser extends DataParser {
             return false;
         }
 
+        publish(path, result, data);
+        return true;
+    }
+
+    void publishPages(Path path, ParquetPages pages) {
+        super.parseData(path);
+        publish(path, new ParquetReader.Result(pages.schema(), pages.layout()), List.of());
+    }
+
+    private void publish(Path path, ParquetReader.Result result, List<List<String>> data) {
         var schema = result.schema();
         Map<String, String> columnToType = new LinkedHashMap<>();
         schema.getFields().forEach(field -> columnToType.put(field.getName(), ParquetDisplay.columnType(field)));
         TableMeta tableMeta = new TableMeta();
         tableMeta.setParquetLayout(result.layout());
-        tableMeta.setRow(data.size());
+        tableMeta.setRow(result.layout().rows());
         tableMeta.setColumn(schema.getFieldCount());
         persistData(ParquetDisplay.schemaJson(schema), columnToType, data, tableMeta, path);
-        return true;
     }
 }

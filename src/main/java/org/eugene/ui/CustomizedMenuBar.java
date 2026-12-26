@@ -14,7 +14,7 @@ import org.eugene.controller.Renderer;
 import org.eugene.util.CSVWriter;
 
 import java.io.File;
-import java.util.ArrayList;
+import javafx.concurrent.Task;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -80,16 +80,25 @@ public class CustomizedMenuBar extends MenuBar {
         saveas.getItems().add(subCSV);
         subCSV.setOnAction( event -> {
             FileChooser fileChooser = new FileChooser();
+            fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV", "*.csv"));
             File csvFile = fileChooser.showSaveDialog(stage);
             if (csvFile == null) return;
-            String absolutePath = csvFile.getAbsolutePath();
-            if (!absolutePath.endsWith(".csv"))
-            {
-                absolutePath = absolutePath.concat(".csv");
+            if (!csvFile.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".csv")) {
+                csvFile = new File(csvFile.getAbsolutePath() + ".csv");
+                if (csvFile.exists() && new Alert(Alert.AlertType.CONFIRMATION,
+                        "Replace " + csvFile + "?").showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
             }
-            ArrayList<List<String>> list = (ArrayList<List<String>>) renderer.getData();
+            var destination = csvFile.toPath();
+            var source = renderer.rows();
+            var columns = renderer.columns();
             String delimiter = csvDelimiterField.getText();
-            CSVWriter.write(new Path(absolutePath), list, delimiter);
+            FileProgress.run(stage, "Export CSV", new Task<Void>() {
+                @Override protected Void call() throws Exception {
+                    CSVWriter.write(destination, columns, source, delimiter,
+                            count -> updateProgress(count, Math.max(1, source.size())));
+                    return null;
+                }
+            });
         });
         MenuItem close = new MenuItem("Close");
         close.setOnAction(event -> {
@@ -151,18 +160,9 @@ public class CustomizedMenuBar extends MenuBar {
         csvDelimiterField.setText(",");
         setDelimiterButton = new Button("Set");
         setDelimiterButton.setOnAction(event -> {
-            try {
-                String delimiter = csvDelimiterField.getText();
-                if (delimiter.isEmpty()){
-                    Notifier.error("No delimiter provided, comma is used by default");
-                    csvDelimiterField.setText(",");
-                    return;
-                }
-                renderer.refreshTable();
-            }catch(Exception e){
-                Notifier.error("String required");
+            if (csvDelimiterField.getText().isEmpty()) {
+                Notifier.error("No delimiter provided, comma is used by default");
                 csvDelimiterField.setText(",");
-                return;
             }
         });
         HBox settingsHBox = new HBox(csvDelimiterField, setDelimiterButton);
