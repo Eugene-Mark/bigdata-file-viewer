@@ -2,10 +2,12 @@ package org.eugene.ui;
 
 import javafx.concurrent.Task;
 import javafx.css.PseudoClass;
-import javafx.geometry.Insets;
+import javafx.beans.binding.Bindings;
+import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import org.eugene.controller.Renderer;
@@ -54,6 +56,7 @@ final class ExportDialog {
         dialog.initOwner(stage);
         dialog.setTitle("Export data");
         var pane = dialog.getDialogPane();
+        pane.getStyleClass().add("export-dialog");
         pane.getStylesheets().addAll(stage.getScene().getStylesheets());
         var dark = PseudoClass.getPseudoClass("dark");
         pane.pseudoClassStateChanged(dark, stage.getScene().getRoot().getPseudoClassStates().contains(dark));
@@ -76,22 +79,34 @@ final class ExportDialog {
         var separator = new TextField(delimiter);
         var header = new CheckBox("Include header");
         header.setSelected(true);
-        var csv = new VBox(8, new Label("Delimiter"), separator, header);
+        separator.setPrefColumnCount(4);
+        var csv = new HBox(16, separator, header);
+        csv.setAlignment(Pos.CENTER_LEFT);
         var pretty = new CheckBox("Pretty-print JSON");
+        var lines = new Label("One JSON object per line");
+        lines.getStyleClass().add("format-hint");
         csv.visibleProperty().bind(format.valueProperty().isEqualTo(Format.CSV));
-        csv.managedProperty().bind(csv.visibleProperty());
         pretty.visibleProperty().bind(format.valueProperty().isEqualTo(Format.JSON));
-        pretty.managedProperty().bind(pretty.visibleProperty());
+        lines.visibleProperty().bind(format.valueProperty().isEqualTo(Format.JSONL));
+
+        // Keep the action buttons in place when switching formats.
+        var options = new StackPane(csv, pretty, lines);
+        options.setAlignment(Pos.CENTER_LEFT);
+        var optionLabel = new Label();
+        optionLabel.textProperty().bind(Bindings.when(csv.visibleProperty()).then("Delimiter").otherwise("Layout"));
+        separator.setAccessibleText("Delimiter");
 
         var form = new GridPane();
-        form.setPadding(new Insets(16));
-        form.setHgap(20);
+        form.setHgap(24);
         form.setVgap(12);
         form.addRow(0, new Label("Format"), format);
         form.addRow(1, new Label("Rows"), rows);
         form.addRow(2, new Label("Columns"), fields);
-        form.add(new VBox(csv, pretty), 1, 3);
-        for (var combo : List.of(format, rows, fields)) combo.setPrefWidth(265);
+        form.addRow(3, optionLabel, options);
+        format.setAccessibleText("Format");
+        rows.setAccessibleText("Rows");
+        fields.setAccessibleText("Columns");
+        for (var combo : List.of(format, rows, fields)) combo.setPrefWidth(282);
         pane.setContent(form);
         var save = new ButtonType("Save as…", ButtonBar.ButtonData.OK_DONE);
         pane.getButtonTypes().addAll(save, ButtonType.CANCEL);
