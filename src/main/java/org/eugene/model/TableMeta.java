@@ -1,7 +1,7 @@
 package org.eugene.model;
 
 public class TableMeta {
-    private int row;
+    private long row;
     private int column;
     private ParquetLayout parquetLayout;
 
@@ -13,11 +13,11 @@ public class TableMeta {
         parquetLayout = layout;
     }
 
-    public int getRow(){
+    public long getRow(){
         return row;
     }
 
-    public void setRow(int row){
+    public void setRow(long row){
         this.row = row;
     }
 

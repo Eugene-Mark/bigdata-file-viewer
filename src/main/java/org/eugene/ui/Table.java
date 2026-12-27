@@ -2,6 +2,12 @@ package org.eugene.ui;
 
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Pos;
+import javafx.concurrent.Task;
+import javafx.scene.control.TextField;
+import javafx.stage.WindowEvent;
+import org.eugene.controller.ViewerRows;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
@@ -21,17 +27,30 @@ import java.util.Locale;
 public class Table {
     private final TableView<List<String>> grid = new TableView<>();
     private final Label range = new Label();
-    private final Label current = new Label();
+    private final TextField current = new TextField();
+    private final Label total = new Label();
+    private final Button cancel = new Button("Cancel");
+    private final ExecutorService reader = Executors.newSingleThreadExecutor(job -> {
+        var thread = new Thread(job, "viewer-page");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private Task<List<List<String>>> pending;
     private final Button first = new Button(null, ViewerIcon.FIRST.create());
     private final Button previous = new Button(null, ViewerIcon.LEFT.create());
     private final Button next = new Button(null, ViewerIcon.RIGHT.create());
     private final Button last = new Button(null, ViewerIcon.LAST.create());
-    private List<List<String>> rows;
-    private int page;
+    private ViewerRows rows;
+    private long page;
+    private long requested;
     private int pageSize;
-    private int start;
+    private long start;
 
     public Table(Stage stage, Renderer renderer) {
+        stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> {
+            cancelRead();
+            reader.shutdownNow();
+        });
         grid.setMinSize(0, 0);
         grid.getSelectionModel().setCellSelectionEnabled(true);
         grid.getSelectionModel().getSelectedCells().addListener((javafx.beans.InvalidationListener) change -> {
@@ -49,15 +68,38 @@ public class Table {
         VBox.setVgrow(grid, Priority.ALWAYS);
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox pager = new HBox(6, range, spacer, first, previous, current, next, last);
+        current.setPrefColumnCount(4);
+        current.setAccessibleText("Page number");
+        current.setTooltip(new Tooltip("Enter a page number and press Return"));
+        current.setAlignment(Pos.CENTER_RIGHT);
+        current.setOnAction(event -> {
+            try {
+                long number = Long.parseLong(current.getText().trim());
+                if (number > 0 && number <= lastPage() + 1) {
+                    showPage(number - 1);
+                    return;
+                }
+            } catch (NumberFormatException ignored) {
+                // Restore the active page below.
+            }
+            current.setText(Long.toString(requested + 1));
+            Notifier.error("Enter a page number between 1 and " + (lastPage() + 1));
+        });
+        cancel.setVisible(false);
+        cancel.managedProperty().bind(cancel.visibleProperty());
+        cancel.setOnAction(event -> {
+            cancelRead();
+            updatePager();
+        });
+        HBox pager = new HBox(6, range, cancel, spacer, first, previous, current, total, next, last);
         pager.getStyleClass().add("pager");
         first.setAccessibleText("First page");
         previous.setAccessibleText("Previous page");
         next.setAccessibleText("Next page");
         last.setAccessibleText("Last page");
         first.setOnAction(event -> showPage(0));
-        previous.setOnAction(event -> showPage(page - 1));
-        next.setOnAction(event -> showPage(page + 1));
+        previous.setOnAction(event -> showPage(requested - 1));
+        next.setOnAction(event -> showPage(requested + 1));
         last.setOnAction(event -> showPage(lastPage()));
         box.getChildren().setAll(grid, pager);
         grid.setPlaceholder(new Label("Use File → Open to view a Parquet, ORC or Avro file."));
@@ -89,21 +131,24 @@ public class Table {
         grid.setPlaceholder(new Label("No rows"));
     }
 
-    public void refresh(List<String> showing, List<String> properties, int rowNumber,
-                        int columnNumber, List<List<String>> data) {
+    public void refresh(List<String> showing, List<String> properties, ViewerRows data) {
+        long offset = rows == data ? start : 0;
+        cancelRead();
+        grid.getItems().clear();
+        start = page = 0;
         initTable();
         rows = data;
         pageSize = Constants.MAX_ROW_NUM;
         TableColumn<List<String>, String> numbers = new TableColumn<>("#");
         numbers.setSortable(false);
         numbers.setReorderable(false);
-        numbers.setPrefWidth(Math.max(44, 16 + 8 * Integer.toString(rows.size()).length()));
+        numbers.setPrefWidth(Math.max(44, 16 + 8 * Long.toString(rows.size()).length()));
         numbers.getStyleClass().add("row-number");
         numbers.setCellFactory(column -> new javafx.scene.control.TableCell<>() {
             @Override
             protected void updateItem(String item, boolean empty) {
                 super.updateItem(item, empty);
-                setText(empty ? null : Integer.toString(start + getIndex() + 1));
+                setText(empty ? null : Long.toString(start + getIndex() + 1));
             }
         });
         grid.getColumns().add(numbers);
@@ -131,39 +176,84 @@ public class Table {
             });
             grid.getColumns().add(column);
         }
-        showPage(0);
+        showPage(offset / pageSize);
         onColumnsChanged.run();
     }
 
-    private int lastPage() {
+    private long lastPage() {
         return Page.lastIndex(rows.size(), pageSize);
     }
 
-    record Page(int from, int to) {
-        static int lastIndex(int count, int size) {
+    record Page(long from, long to) {
+        static long lastIndex(long count, int size) {
             return Math.max(0, (count - 1) / size);
         }
 
-        static Page at(int index, int count, int size) {
+        static Page at(long index, long count, int size) {
             if (index < 0 || index > lastIndex(count, size)) throw new IndexOutOfBoundsException(index);
-            int offset = index * size;
+            long offset = index * size;
             return new Page(offset, offset + Math.min(size, count - offset));
         }
     }
 
-    private void showPage(int index) {
+    private void cancelRead() {
+        if (pending != null) {
+            pending.cancel();
+            pending = null;
+        }
+    }
+
+    private void showPage(long index) {
         Page window = Page.at(index, rows.size(), pageSize);
-        page = index;
-        start = window.from();
-        int end = window.to();
-        grid.getSelectionModel().clearSelection();
-        grid.getItems().setAll(rows.subList(start, end));
-        if (end > start) grid.scrollTo(0);
-        range.setText(String.format(Locale.US, "%,d–%,d of %,d", end == 0 ? 0 : start + 1, end, rows.size()));
-        current.setText((page + 1) + " / " + (lastPage() + 1));
-        first.setDisable(page == 0);
-        previous.setDisable(page == 0);
-        next.setDisable(page == lastPage());
-        last.setDisable(page == lastPage());
+        cancelRead();
+        ViewerRows source = rows;
+        int limit = pageSize;
+        var task = new Task<List<List<String>>>() {
+            @Override protected List<List<String>> call() throws Exception {
+                return source.read(window.from(), limit);
+            }
+        };
+        pending = task;
+        requested = index;
+        updatePager();
+        task.setOnSucceeded(event -> {
+            // A newer page or file may have superseded an already completed task.
+            if (pending != task) return;
+            pending = null;
+            page = index;
+            start = window.from();
+            grid.getSelectionModel().clearSelection();
+            grid.getItems().setAll(task.getValue());
+            if (window.to() > start) grid.scrollTo(0);
+            updatePager();
+        });
+        task.setOnFailed(event -> {
+            if (pending != task) return;
+            pending = null;
+            updatePager();
+            Notifier.error("Could not read page " + (index + 1) + ". " + task.getException());
+        });
+        reader.execute(task);
+    }
+
+    private void updatePager() {
+        if (pending == null) requested = page;
+        boolean empty = grid.getItems().isEmpty();
+        if (pending != null) {
+            range.setText("Loading page " + (requested + 1) + "…");
+        } else if (empty && rows.size() > 0) {
+            range.setText("Press Return to retry");
+        } else {
+            range.setText(String.format(Locale.US, "%,d–%,d of %,d",
+                    empty ? 0 : start + 1, start + grid.getItems().size(), rows.size()));
+        }
+        cancel.setVisible(pending != null);
+        current.setText(Long.toString(requested + 1));
+        current.setPrefColumnCount(Math.max(3, Long.toString(lastPage() + 1).length()));
+        total.setText("/ " + (lastPage() + 1));
+        first.setDisable(requested == 0);
+        previous.setDisable(requested == 0);
+        next.setDisable(requested == lastPage());
+        last.setDisable(requested == lastPage());
     }
 }

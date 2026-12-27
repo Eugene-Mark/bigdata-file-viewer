@@ -15,7 +15,6 @@ import org.apache.hadoop.fs.Path;
 import org.eugene.config.Config;
 import org.eugene.core.common.AWSS3Reader;
 import org.eugene.model.CommonData;
-import org.eugene.model.TableMeta;
 import org.eugene.persistent.PhysicalDB;
 import org.eugene.persistent.VirtualDB;
 import org.eugene.ui.Constants;
@@ -23,7 +22,9 @@ import org.eugene.ui.Dashboard;
 import org.eugene.ui.Main;
 import org.eugene.ui.Table;
 
+import javafx.concurrent.Task;
 import javafx.stage.FileChooser;
+import org.eugene.ui.FileProgress;
 import javafx.stage.Stage;
 
 public class Renderer {
@@ -35,6 +36,7 @@ public class Renderer {
     private DashboardRenderer dashboardRenderer;
 
     private List<String> showingList;
+    private ViewerRows rows;
 
     public Renderer(Stage stage) {
         this(stage, Preferences.userNodeForPackage(Main.class));
@@ -62,20 +64,35 @@ public class Renderer {
             dataParser = new ORCDataParser();
         } else if (path.toString().toLowerCase().endsWith("avro")) {
             dataParser = new AVRODataParser();
+        } else if (usePaging(path, Config.getInstance().enableAnalytics())) {
+            ParquetPages pages = FileProgress.run(stage, "Open Parquet", new Task<ParquetPages>() {
+                @Override protected ParquetPages call() throws Exception {
+                    return new ParquetPages(path);
+                }
+            });
+            if (pages == null) return false;
+            new ParquetDataParser().publishPages(path, pages);
+            return display(path, ViewerRows.paged(pages));
         } else {
             dataParser = new ParquetDataParser();
         }
-        boolean status = dataParser.parseData(path);
-        if (status) {
-            tableRenderer.init();
-            CommonData commonData = VirtualDB.getInstance().getCommonData();
-            TableMeta tableMeta = VirtualDB.getInstance().getTableMeta();
-            showingList = new ArrayList<String>(commonData.getColumnToType().keySet());
-            dashboardRenderer.refreshMetaInfo(commonData.getSchema(), path.toString(), tableMeta);
-            tableRenderer.refresh(showingList, showingList, tableMeta.getRow(), tableMeta.getColumn(),
-                    commonData.getData());
-        }
-        return status;
+        if (!dataParser.parseData(path)) return false;
+        return display(path, ViewerRows.loaded(path, VirtualDB.getInstance().getCommonData().getData()));
+    }
+
+    static boolean usePaging(Path path, boolean analytics) {
+        var uri = path.toUri();
+        return !analytics && uri.getAuthority() == null
+                && (uri.getScheme() == null || "file".equalsIgnoreCase(uri.getScheme()));
+    }
+
+    private boolean display(Path path, ViewerRows source) {
+        rows = source;
+        CommonData data = VirtualDB.getInstance().getCommonData();
+        showingList = new ArrayList<>(data.getColumnToType().keySet());
+        dashboardRenderer.refreshMetaInfo(data.getSchema(), path.toString(), VirtualDB.getInstance().getTableMeta());
+        refreshTable();
+        return true;
     }
 
     public boolean loadAndShow(Map<String, String> map) {
@@ -144,8 +161,12 @@ public class Renderer {
         return input;
     }
 
-    public List<List<String>> getData() {
-        return VirtualDB.getInstance().getCommonData().getData();
+    public ViewerRows rows() {
+        return rows;
+    }
+
+    public List<String> columns() {
+        return List.copyOf(VirtualDB.getInstance().getCommonData().getColumnToType().keySet());
     }
 
     public void refreshTable() {
@@ -153,11 +174,8 @@ public class Renderer {
     }
 
     public void refreshTable(List<String> showingList) {
-        CommonData commonData = VirtualDB.getInstance().getCommonData();
-        TableMeta tableMeta = VirtualDB.getInstance().getTableMeta();
         this.showingList = showingList;
-        tableRenderer.refresh(showingList, new ArrayList<String>(commonData.getColumnToType().keySet()),
-                tableMeta.getRow(), tableMeta.getColumn(), commonData.getData());
+        tableRenderer.refresh(showingList, columns(), rows);
     }
 
     public void refreshAggregationPane(String columnName) {

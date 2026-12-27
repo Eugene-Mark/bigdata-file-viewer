@@ -21,8 +21,8 @@ public class ViewerTest {
 
     @Test
     public void lastPageEndDoesNotOverflow() {
-        int count = Integer.MAX_VALUE;
-        int last = Table.Page.lastIndex(count, 1000);
+        long count = Long.MAX_VALUE;
+        long last = Table.Page.lastIndex(count, 1000);
         assertEquals(count, Table.Page.at(last, count, 1000).to());
     }
 
