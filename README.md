@@ -5,7 +5,7 @@
 [![Total downloads](https://img.shields.io/github/downloads/Eugene-Mark/bigdata-file-viewer/total)](https://github.com/Eugene-Mark/bigdata-file-viewer/releases)
 [![GitHub license](https://img.shields.io/github/license/Eugene-Mark/bigdata-file-viewer.svg)](https://github.com/Eugene-Mark/bigdata-file-viewer/blob/master/LICENSE)
 
-Open **Parquet, ORC and Avro** files on Windows, macOS and Linux. Inspect nested fields, compare value distributions and export rows to CSV.
+Open **Parquet, ORC and Avro** files on Windows, macOS and Linux. Inspect nested fields, compare value distributions and export rows to CSV, JSON or JSON Lines.
 
 **[Website](https://eugene-mark.github.io/bigdata-file-viewer/) · [Download][1] · [Interactive Demo](https://eugene-mark.github.io/bigdata-file-viewer/#explore) · [Screenshots](https://eugene-mark.github.io/bigdata-file-viewer/#screens) · [Report an Issue](https://github.com/Eugene-Mark/bigdata-file-viewer/issues)**
 
@@ -18,7 +18,7 @@ Try the demo with built-in samples, or install the desktop app to open your own 
 - Browse records page by page and choose which columns to display.
 - Inspect schemas and complex types, including arrays, maps and structs.
 - Run aggregations and [view the distribution of values in a column](docs/proportion-page.png).
-- Export data to CSV.
+- Export data to CSV, or export local Parquet files to JSON and JSON Lines in viewer mode.
 
 ## Installation
 
@@ -36,9 +36,33 @@ Try the demo with built-in samples, or install the desktop app to open your own 
 1. Choose **File → Open** and select a Parquet, ORC or Avro file. For files without an extension, the viewer tries Parquet.
 2. Expand **Schema Information** to inspect field names and types.
 3. Under **View**, choose **Add/Remove Properties** to select columns. To change the page size, enter the maximum row count and select **Go**.
-4. Choose **File → Save as → CSV** to export the data.
+4. Choose **File → Export** or click **Export** on the toolbar.
 
 [Watch the desktop walkthrough (GIF)][2]
+
+### Export
+
+Choose **All rows** or **Current page**, then **All columns** or **Visible columns**. The current page uses the rows on screen when the dialog opens. Export preserves source row order and writes UTF-8 incrementally.
+
+- **CSV** supports a custom delimiter and an optional header. The delimiter defaults to the value in Settings.
+- **JSON** writes an array of records with optional pretty printing. An empty file produces `[]`.
+- **JSON Lines** writes one compact record per line. An empty file produces zero lines.
+
+JSON formats require a local Parquet file in normal viewer mode. Analytics mode (`-a`), remote sources, Avro and ORC retain CSV export. Allow space for the full uncompressed output. The viewer writes a temporary file beside the destination and replaces the destination only after a successful write. Cancellation or failure discards the temporary file.
+
+#### Parquet values in JSON
+
+| Parquet value | JSON representation |
+| --- | --- |
+| Integers, finite floats and decimals | Numbers. Decimal scale is applied without converting to floating point. Consumers using JavaScript numbers may lose precision for large values. |
+| Boolean, null, UTF-8 text | Boolean, null, string |
+| Struct, list, repeated field | Object or array, including nested nulls |
+| Map with text keys | Object |
+| Map with other keys | Array of entry records, e.g. `[{"key":3,"value":"three"}]` |
+| TIMESTAMP | ISO 8601 string with `Z` for UTC-adjusted values and no zone for local values |
+| Legacy INT96 | Zone-free string such as `1970-01-01 12:34:56.123456789`, or hexadecimal for invalid values |
+| Raw binary or fixed-length bytes | Lowercase hexadecimal string |
+| Non-finite floats | `"NaN"`, `"Infinity"` or `"-Infinity"` |
 
 ### Storage
 

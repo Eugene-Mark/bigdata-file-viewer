@@ -223,3 +223,52 @@
     -fx-border-color: -fx-accent;
     -fx-border-width: 1;
 }
+
+/* Export dialog */
+.export-dialog {
+    -fx-background-color: -surface;
+    -primary: #00796e;
+    -on-primary: white;
+}
+.export-dialog:dark { -primary: -fx-accent; -on-primary: -surface; }
+.export-dialog > .content { -fx-padding: 20 22 16 22; }
+.export-dialog > .content > .label { -fx-font-weight: bold; }
+.export-dialog .format-hint { -fx-text-fill: -muted; }
+.export-dialog .combo-box, .export-dialog .text-field, .export-dialog .check-box .box {
+    -fx-background-color: -line, -surface;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 5, 4;
+}
+.export-dialog .combo-box, .export-dialog .text-field { -fx-min-height: 34; }
+.export-dialog .combo-box .list-cell { -fx-text-fill: -ink; -fx-padding: 6 10; }
+.export-dialog .combo-box .arrow { -fx-background-color: -muted; }
+.export-dialog .combo-box:hover, .export-dialog .text-field:hover,
+.export-dialog .combo-box:focused, .export-dialog .text-field:focused,
+.export-dialog .check-box:focused .box { -fx-background-color: -fx-accent, -surface; }
+.export-dialog .check-box:selected .box { -fx-background-color: -primary; }
+.export-dialog .check-box:selected .mark { -fx-background-color: -on-primary; }
+.export-dialog > .button-bar > .container {
+    -fx-background-color: -panel;
+    -fx-border-color: -line transparent transparent transparent;
+    -fx-padding: 12 22;
+}
+.export-dialog .button {
+    -fx-background-color: -line, -surface;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 5, 4;
+    -fx-padding: 7 16;
+}
+.export-dialog .button:hover, .export-dialog .button:focused {
+    -fx-background-color: -fx-accent, -selection;
+}
+.export-dialog .button:default {
+    -fx-background-color: -primary;
+    -fx-text-fill: -on-primary;
+    -fx-font-weight: bold;
+}
+.export-dialog .button:default:hover { -fx-background-color: derive(-primary, -10%); }
+.export-dialog .button:default:focused, .export-dialog .check-box:selected:focused .box {
+    -fx-background-color: -primary, -surface, -primary;
+    -fx-background-insets: -3, -2, 0;
+    -fx-background-radius: 7, 6, 4;
+}

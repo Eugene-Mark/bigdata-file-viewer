@@ -40,7 +40,7 @@ public class Main {
         grid.setAlignment(javafx.geometry.Pos.CENTER);
         table.setVBox(grid);
 
-        CustomizedMenuBar menu = new CustomizedMenuBar(stage, renderer);
+        CustomizedMenuBar menu = new CustomizedMenuBar(stage, renderer, table);
         Dock analytics = Config.getInstance().enableAnalytics()
                 ? new Dock(grid, dashboard.analysis(), "Analytics", Side.BOTTOM, .68, ViewerIcon.ANALYTICS) : null;
         Dock inspector = new Dock(analytics == null ? grid : analytics, dashboard.inspector(),

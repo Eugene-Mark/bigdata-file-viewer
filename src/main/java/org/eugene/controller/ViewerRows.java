@@ -3,7 +3,9 @@ package org.eugene.controller;
 import org.apache.hadoop.fs.Path;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** One open file. The table requests a page and exports traverse the full source. */
 public final class ViewerRows {
@@ -42,16 +44,35 @@ public final class ViewerRows {
         return memory.subList(from, from + Math.min(limit, memory.size() - from));
     }
 
-    @FunctionalInterface
-    public interface Sink {
-        void write(List<String> row) throws IOException;
+    public boolean supportsJson() {
+        return pages != null;
     }
 
-    public void forEachRow(Sink sink) throws IOException {
+    @FunctionalInterface
+    public interface Sink<T> {
+        void write(T row) throws IOException;
+    }
+
+    public void scanDisplay(long offset, long count, Sink<List<String>> sink) throws IOException {
+        if (count == 0) return;
         if (pages != null) {
-            pages.forEachRow(record -> sink.write(ParquetDisplay.row(record)));
+            pages.scan(offset, count, record -> sink.write(ParquetDisplay.row(record)));
         } else {
-            for (var row : memory) sink.write(row);
+            for (var row : read(offset, Math.toIntExact(count))) sink.write(row);
         }
+    }
+
+    public void scanJson(long offset, long count, List<String> columns, Sink<Map<String, Object>> sink)
+            throws IOException {
+        if (pages == null) throw new IOException("JSON export requires a local Parquet file in viewer mode.");
+        if (count == 0) return;
+        int[] indexes = columns.stream().mapToInt(pages.schema()::getFieldIndex).toArray();
+        pages.scan(offset, count, record -> {
+            var values = new LinkedHashMap<String, Object>();
+            for (int i = 0; i < indexes.length; i++) {
+                values.put(columns.get(i), ParquetValues.JSON.field(record, indexes[i]));
+            }
+            sink.write(values);
+        });
     }
 }
