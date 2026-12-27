@@ -5,7 +5,7 @@
 [![Total downloads](https://img.shields.io/github/downloads/Eugene-Mark/bigdata-file-viewer/total)](https://github.com/Eugene-Mark/bigdata-file-viewer/releases)
 [![GitHub license](https://img.shields.io/github/license/Eugene-Mark/bigdata-file-viewer.svg)](https://github.com/Eugene-Mark/bigdata-file-viewer/blob/master/LICENSE)
 
-Open **Parquet, ORC and Avro** files on Windows, macOS and Linux. Inspect nested fields, compare value distributions and export rows to CSV, JSON or JSON Lines.
+Open **Parquet, ORC and Avro** files on Windows, macOS and Linux. Inspect nested fields, compare value distributions and export rows to CSV, JSON, JSON Lines or Excel.
 
 **[Website](https://eugene-mark.github.io/bigdata-file-viewer/) · [Download][1] · [Interactive Demo](https://eugene-mark.github.io/bigdata-file-viewer/#explore) · [Screenshots](https://eugene-mark.github.io/bigdata-file-viewer/#screens) · [Report an Issue](https://github.com/Eugene-Mark/bigdata-file-viewer/issues)**
 
@@ -18,7 +18,7 @@ Try the demo with built-in samples, or install the desktop app to open your own 
 - Browse records page by page and choose which columns to display.
 - Inspect schemas and complex types, including arrays, maps and structs.
 - Run aggregations and [view the distribution of values in a column](docs/proportion-page.png).
-- Export data to CSV, or export local Parquet files to JSON and JSON Lines in viewer mode.
+- Export data to CSV, or export local Parquet files to JSON, JSON Lines or Excel in viewer mode.
 
 ## Installation
 
@@ -42,13 +42,24 @@ Try the demo with built-in samples, or install the desktop app to open your own 
 
 ### Export
 
-Choose **All rows** or **Current page**, then **All columns** or **Visible columns**. The current page uses the rows on screen when the dialog opens. Export preserves source row order and writes UTF-8 incrementally.
+Choose **All rows** or **Current page**, then **All columns** or **Visible columns**. The current page uses the rows on screen when the dialog opens. Export preserves source row order and writes incrementally. Text formats use UTF-8.
 
 - **CSV** supports a custom delimiter and an optional header. The delimiter defaults to the value in Settings.
 - **JSON** writes an array of records with optional pretty printing. An empty file produces `[]`.
 - **JSON Lines** writes one compact record per line. An empty file produces zero lines.
+- **Excel** writes an `.xlsx` workbook. The dialog shows how many sheets the selected rows will need.
 
-JSON formats require a local Parquet file in normal viewer mode. Analytics mode (`-a`), remote sources, Avro and ORC retain CSV export. Allow space for the full uncompressed output. The viewer writes a temporary file beside the destination and replaces the destination only after a successful write. Cancellation or failure discards the temporary file.
+JSON and Excel formats require a local Parquet file in normal viewer mode. Analytics mode (`-a`), remote sources, Avro and ORC retain CSV export. Allow space for the full export. The viewer writes a temporary file beside the destination and replaces the destination only after a successful write. Cancellation or failure discards the temporary file.
+
+#### Excel export
+
+Each worksheet holds up to 1,048,575 data rows plus a frozen header with filters. The viewer starts another sheet automatically. For very large exports, consider CSV or JSON Lines.
+
+- Integers and decimals with more than 15 digits of precision are stored as text. Formula-like strings stay literal. Nested values use JSON text, timestamps use the same strings as JSON, and nulls leave blank cells.
+- Excel allows 16,384 columns and 32,767 characters per cell. If a limit is exceeded, the viewer reports an error and leaves the destination unchanged.
+- Apache POI SXSSF keeps a window of 100 rows. It writes compressed sheet data in the JVM temporary directory and stages the workbook beside the destination. Both need free disk space at the same time. With a 1 GiB heap, a test export of 1,048,600 seven-column Order records used about 45 MiB for temporary sheet data and 44 MiB for the workbook. Actual sizes depend on the data.
+
+Run the full sheet rollover test separately with `mvn -Dtest=ExcelRolloverIT -DargLine=-Xmx1g test`.
 
 #### Parquet values in JSON
 
