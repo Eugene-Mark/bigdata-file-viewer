@@ -6,9 +6,13 @@ import com.google.gson.stream.JsonWriter;
 import org.eugene.controller.ViewerRows;
 import org.eugene.ui.Constants;
 
+import java.io.BufferedWriter;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -20,7 +24,8 @@ public final class RowExporter {
     private static final Gson JSON = new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
 
     public enum Format {
-        CSV("CSV", ".csv"), JSON("JSON", ".json"), JSONL("JSON Lines", ".jsonl");
+        CSV("CSV", ".csv"), JSON("JSON", ".json"), JSONL("JSON Lines", ".jsonl"),
+        XLSX("Excel", ".xlsx");
 
         public final String label;
         public final String extension;
@@ -42,11 +47,16 @@ public final class RowExporter {
 
     private RowExporter() {}
 
+    public static long excelSheets(long rows) {
+        return 1 + Math.max(0, rows - 1) / ExcelWriter.ROWS_PER_SHEET;
+    }
+
     public static void write(Path target, ViewerRows source, List<String> schema, Options options,
                              LongConsumer progress) throws IOException {
         if (options.offset < 0 || options.count < 0 || options.offset > source.size() - options.count) {
             throw new IOException("Invalid row range.");
         }
+        if (options.format == Format.XLSX) ExcelWriter.validateColumns(options.columns);
         if (options.columns.isEmpty() || !schema.containsAll(options.columns)) {
             throw new IOException("Select at least one valid column.");
         }
@@ -54,11 +64,18 @@ public final class RowExporter {
         if (input != null && Files.exists(target) && Files.isSameFile(input, target)) {
             throw new IOException("Choose a destination different from the source file.");
         }
-        publish(target, writer -> {
+        publish(target, stream -> {
             var tracker = new Progress(progress);
-            switch (options.format) {
-                case CSV -> csv(writer, source, schema, options, tracker);
-                case JSON, JSONL -> json(writer, source, options, tracker);
+            if (options.format == Format.XLSX) {
+                ExcelWriter.write(stream, source, options, tracker::written);
+            } else {
+                try (var writer = new BufferedWriter(new OutputStreamWriter(stream, StandardCharsets.UTF_8))) {
+                    switch (options.format) {
+                        case CSV -> csv(writer, source, schema, options, tracker);
+                        case JSON, JSONL -> json(writer, source, options, tracker);
+                        default -> throw new IOException("Unsupported format " + options.format);
+                    }
+                }
             }
             progress.accept(tracker.rows);
         });
@@ -86,7 +103,7 @@ public final class RowExporter {
             if (options.pretty) json.setIndent("  ");
             json.beginArray();
         }
-        source.scanJson(options.offset, options.count, options.columns, row -> {
+        source.scanTyped(options.offset, options.count, options.columns, row -> {
             JSON.toJson(row, Map.class, json);
             if (lines) out.write('\n');
             progress.written();
@@ -127,21 +144,21 @@ public final class RowExporter {
         }
     }
 
-    private static void checkCancelled() throws InterruptedIOException {
+    static void checkCancelled() throws InterruptedIOException {
         if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Export cancelled");
     }
 
     @FunctionalInterface
     interface Output {
-        void write(Writer writer) throws IOException;
+        void write(OutputStream stream) throws IOException;
     }
 
     /** Publish only after flush and close succeed. Fail safely on filesystems without atomic move. */
     static void publish(Path target, Output output) throws IOException {
         Path temp = Files.createTempFile(target.toAbsolutePath().getParent(), ".bdf-export-", ".tmp");
         try {
-            try (var writer = Files.newBufferedWriter(temp)) {
-                output.write(writer);
+            try (var stream = Files.newOutputStream(temp)) {
+                output.write(stream);
             }
             checkCancelled();
             Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);

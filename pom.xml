@@ -22,11 +22,20 @@
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <java.version>17</java.version>
+    <!-- Use the API versions required by POI in place of the older Spring Boot defaults. -->
+    <log4j2.version>2.24.3</log4j2.version>
+    <commons-codec.version>1.20.0</commons-codec.version>
+    <commons-lang3.version>3.18.0</commons-lang3.version>
     <maven.compiler.release>${java.version}</maven.compiler.release>
     <javafx.version>17.0.10</javafx.version>
   </properties>
 
   <dependencies>
+    <dependency>
+      <groupId>org.apache.poi</groupId>
+      <artifactId>poi-ooxml</artifactId>
+      <version>5.5.1</version>
+    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter</artifactId>

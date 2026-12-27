@@ -25,7 +25,7 @@ final class ExportDialog {
     static void show(Stage stage, Renderer renderer, Table table, String delimiter) {
         var source = renderer.rows();
         var columns = renderer.columns();
-        var options = choose(stage, source.supportsJson(), source.size(), columns,
+        var options = choose(stage, source.supportsTypedExport(), source.size(), columns,
                 table.displayedPage(), table.visibleColumns(), delimiter);
         if (options == null) return;
         var format = options.format();
@@ -63,7 +63,7 @@ final class ExportDialog {
 
         var format = new ComboBox<Format>();
         format.getItems().add(Format.CSV);
-        if (typed) format.getItems().addAll(Format.JSON, Format.JSONL);
+        if (typed) format.getItems().addAll(Format.JSON, Format.JSONL, Format.XLSX);
         format.setValue(Format.CSV);
         var rows = new ComboBox<String>();
         rows.getItems().add(String.format(Locale.US, "All rows (%,d)", size));
@@ -90,7 +90,16 @@ final class ExportDialog {
         lines.visibleProperty().bind(format.valueProperty().isEqualTo(Format.JSONL));
 
         // Keep the action buttons in place when switching formats.
-        var options = new StackPane(csv, pretty, lines);
+        var sheets = new Label();
+        sheets.getStyleClass().add("format-hint");
+        sheets.visibleProperty().bind(format.valueProperty().isEqualTo(Format.XLSX));
+        sheets.textProperty().bind(Bindings.createStringBinding(() -> {
+            long count = rows.getSelectionModel().getSelectedIndex() == 1 ? page.to() - page.from() : size;
+            long total = RowExporter.excelSheets(count);
+            return total == 1 ? "1 sheet with a frozen header"
+                    : String.format(Locale.US, "%,d sheets. Consider CSV or JSONL.", total);
+        }, rows.valueProperty()));
+        var options = new StackPane(csv, pretty, lines, sheets);
         options.setAlignment(Pos.CENTER_LEFT);
         var optionLabel = new Label();
         optionLabel.textProperty().bind(Bindings.when(csv.visibleProperty()).then("Delimiter").otherwise("Layout"));

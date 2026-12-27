@@ -71,7 +71,7 @@ public class CSVWriterTest {
         Files.writeString(destination(), "original");
         var failure = new IOException("No space left on device");
         assertSame(failure, assertThrows(IOException.class, () -> RowExporter.publish(destination(), writer -> {
-            writer.write("partial");
+            writer.write("partial".getBytes(java.nio.charset.StandardCharsets.UTF_8));
             writer.flush();
             throw failure;
         })));
@@ -83,7 +83,7 @@ public class CSVWriterTest {
     public void cancellationBeforePublishLeavesNoFile() {
         try {
             assertThrows(InterruptedIOException.class, () -> RowExporter.publish(destination(), writer -> {
-                writer.write("partial");
+                writer.write("partial".getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 writer.flush();
                 Thread.currentThread().interrupt();
             }));

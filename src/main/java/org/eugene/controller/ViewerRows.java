@@ -44,7 +44,7 @@ public final class ViewerRows {
         return memory.subList(from, from + Math.min(limit, memory.size() - from));
     }
 
-    public boolean supportsJson() {
+    public boolean supportsTypedExport() {
         return pages != null;
     }
 
@@ -62,15 +62,15 @@ public final class ViewerRows {
         }
     }
 
-    public void scanJson(long offset, long count, List<String> columns, Sink<Map<String, Object>> sink)
+    public void scanTyped(long offset, long count, List<String> columns, Sink<Map<String, Object>> sink)
             throws IOException {
-        if (pages == null) throw new IOException("JSON export requires a local Parquet file in viewer mode.");
+        if (pages == null) throw new IOException("Typed export requires a local Parquet file in viewer mode.");
         if (count == 0) return;
         int[] indexes = columns.stream().mapToInt(pages.schema()::getFieldIndex).toArray();
         pages.scan(offset, count, record -> {
             var values = new LinkedHashMap<String, Object>();
             for (int i = 0; i < indexes.length; i++) {
-                values.put(columns.get(i), ParquetValues.JSON.field(record, indexes[i]));
+                values.put(columns.get(i), ParquetValues.EXPORT.field(record, indexes[i]));
             }
             sink.write(values);
         });

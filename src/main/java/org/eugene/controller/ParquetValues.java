@@ -22,7 +22,7 @@ import static org.apache.parquet.schema.Type.Repetition.REPEATED;
 
 /** Convert one Parquet field before any table formatting. */
 enum ParquetValues {
-    DISPLAY, JSON;
+    DISPLAY, EXPORT;
 
     Object field(Group group, int index) {
         Type type = group.getType().getType(index);
@@ -48,7 +48,7 @@ enum ParquetValues {
             };
             return new BigDecimal(unscaled, decimal.getScale());
         }
-        if (this == JSON && type.getLogicalTypeAnnotation() instanceof LogicalTypeAnnotation.TimestampLogicalTypeAnnotation ts) {
+        if (this == EXPORT && type.getLogicalTypeAnnotation() instanceof LogicalTypeAnnotation.TimestampLogicalTypeAnnotation ts) {
             long ticks = group.getLong(index, occurrence);
             long perSecond = switch (ts.getUnit()) {
                 case MILLIS -> 1_000L;
@@ -104,7 +104,7 @@ enum ParquetValues {
         Map<String, Object> result = new LinkedHashMap<>();
         if (type.getLogicalTypeAnnotation() instanceof MapLogicalTypeAnnotation) {
             var entry = type.getType(0).asGroupType();
-            if (this == JSON && !isText(entry.getType(0))) {
+            if (this == EXPORT && !isText(entry.getType(0))) {
                 // JSON object names can only be strings. Keep typed keys as entry records.
                 return field(group, 0);
             }
