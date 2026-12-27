@@ -1,0 +1,157 @@
+package org.eugene.util;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.stream.JsonWriter;
+import org.eugene.controller.ViewerRows;
+import org.eugene.ui.Constants;
+
+import java.io.IOException;
+import java.io.InterruptedIOException;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.List;
+import java.util.Map;
+import java.util.function.LongConsumer;
+
+public final class RowExporter {
+    private static final Gson JSON = new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
+
+    public enum Format {
+        CSV("CSV", ".csv"), JSON("JSON", ".json"), JSONL("JSON Lines", ".jsonl");
+
+        public final String label;
+        public final String extension;
+
+        Format(String label, String extension) {
+            this.label = label;
+            this.extension = extension;
+        }
+
+        @Override public String toString() { return label + " (" + extension + ")"; }
+    }
+
+    public record Options(Format format, long offset, long count, List<String> columns,
+                          String delimiter, boolean header, boolean pretty) {
+        public Options {
+            columns = List.copyOf(columns);
+        }
+    }
+
+    private RowExporter() {}
+
+    public static void write(Path target, ViewerRows source, List<String> schema, Options options,
+                             LongConsumer progress) throws IOException {
+        if (options.offset < 0 || options.count < 0 || options.offset > source.size() - options.count) {
+            throw new IOException("Invalid row range.");
+        }
+        if (options.columns.isEmpty() || !schema.containsAll(options.columns)) {
+            throw new IOException("Select at least one valid column.");
+        }
+        Path input = source.localFile();
+        if (input != null && Files.exists(target) && Files.isSameFile(input, target)) {
+            throw new IOException("Choose a destination different from the source file.");
+        }
+        publish(target, writer -> {
+            var tracker = new Progress(progress);
+            switch (options.format) {
+                case CSV -> csv(writer, source, schema, options, tracker);
+                case JSON, JSONL -> json(writer, source, options, tracker);
+            }
+            progress.accept(tracker.rows);
+        });
+    }
+
+    private static final class Progress {
+        private final LongConsumer update;
+        private long rows;
+
+        Progress(LongConsumer update) { this.update = update; }
+
+        void written() throws IOException {
+            checkCancelled();
+            if (++rows % 1024 == 0) update.accept(rows);
+        }
+    }
+
+    private static void json(Writer out, ViewerRows source, Options options, Progress progress) throws IOException {
+        boolean lines = options.format == Format.JSONL;
+        var json = new JsonWriter(out);
+        if (lines) {
+            // Allow multiple top-level values, separated explicitly by a newline.
+            json.setLenient(true);
+        } else {
+            if (options.pretty) json.setIndent("  ");
+            json.beginArray();
+        }
+        source.scanJson(options.offset, options.count, options.columns, row -> {
+            JSON.toJson(row, Map.class, json);
+            if (lines) out.write('\n');
+            progress.written();
+        });
+        if (!lines) json.endArray();
+    }
+
+    private static void csv(Writer out, ViewerRows source, List<String> schema, Options options, Progress progress)
+            throws IOException {
+        String delimiter = options.delimiter;
+        if (delimiter.isEmpty() || delimiter.contains("\"") || delimiter.contains("\r") || delimiter.contains("\n")) {
+            throw new IOException("Choose a nonempty delimiter without quotes or line breaks.");
+        }
+        int[] indexes = options.columns.stream().mapToInt(schema::indexOf).toArray();
+        if (options.header) line(out, schema, indexes, delimiter);
+        source.scanDisplay(options.offset, options.count, row -> {
+            line(out, row, indexes, delimiter);
+            progress.written();
+        });
+    }
+
+    private static void line(Writer out, List<String> row, int[] indexes, String delimiter) throws IOException {
+        for (int i = 0; i < indexes.length; i++) {
+            if (i != 0) out.write(delimiter);
+            cell(out, row.get(indexes[i]), delimiter);
+        }
+        out.write("\r\n");
+    }
+
+    private static void cell(Writer out, String value, String delimiter) throws IOException {
+        if (value == null) value = Constants.NULL;
+        if (value.contains(delimiter) || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
+            out.write('"');
+            out.write(value.replace("\"", "\"\""));
+            out.write('"');
+        } else {
+            out.write(value);
+        }
+    }
+
+    private static void checkCancelled() throws InterruptedIOException {
+        if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Export cancelled");
+    }
+
+    @FunctionalInterface
+    interface Output {
+        void write(Writer writer) throws IOException;
+    }
+
+    /** Publish only after flush and close succeed. Fail safely on filesystems without atomic move. */
+    static void publish(Path target, Output output) throws IOException {
+        Path temp = Files.createTempFile(target.toAbsolutePath().getParent(), ".bdf-export-", ".tmp");
+        try {
+            try (var writer = Files.newBufferedWriter(temp)) {
+                output.write(writer);
+            }
+            checkCancelled();
+            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException | RuntimeException | Error failure) {
+            try {
+                Files.deleteIfExists(temp);
+            } catch (IOException cleanup) {
+                failure.addSuppressed(cleanup);
+            }
+            throw failure;
+        }
+    }
+}

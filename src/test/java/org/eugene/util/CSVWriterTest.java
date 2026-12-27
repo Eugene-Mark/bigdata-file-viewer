@@ -22,6 +22,12 @@ import static org.junit.Assert.*;
 public class CSVWriterTest {
     @Rule public TemporaryFolder folder = new TemporaryFolder();
 
+    private static void writeCsv(Path target, List<String> columns, ViewerRows source, String delimiter,
+                                 java.util.function.LongConsumer progress) throws IOException {
+        var options = new RowExporter.Options(RowExporter.Format.CSV, 0, source.size(), columns, delimiter, true, false);
+        RowExporter.write(target, source, columns, options, progress);
+    }
+
     private Path destination() {
         return folder.getRoot().toPath().resolve("export.csv");
     }
@@ -40,14 +46,14 @@ public class CSVWriterTest {
         var source = ViewerRows.paged(pages);
         assertEquals(1, source.read(5000, 1000).size());
         var progress = new AtomicLong();
-        CSVWriter.write(destination(), List.of("id"), source, ",", progress::set);
+        writeCsv(destination(), List.of("id"), source, ",", progress::set);
         assertEquals(5001, progress.get());
         try (var reader = Files.newBufferedReader(destination())) {
             assertEquals("id", reader.readLine());
             for (int i = 0; i < 5001; i++) assertEquals(Integer.toString(i), reader.readLine());
             assertNull(reader.readLine());
         }
-        assertThrows(IOException.class, () -> CSVWriter.write(source.localFile(), List.of("id"), source, ",", n -> {}));
+        assertThrows(IOException.class, () -> writeCsv(source.localFile(), List.of("id"), source, ",", n -> {}));
         assertEquals("0", source.read(0, 1).get(0).get(0));
     }
 
@@ -56,7 +62,7 @@ public class CSVWriterTest {
         Files.writeString(destination(), "old");
         var rows = ViewerRows.loaded(new org.apache.hadoop.fs.Path(folder.newFile("data.avro").toURI()),
                 List.of(Arrays.asList("a\"b", "東京\n上海", null)));
-        CSVWriter.write(destination(), List.of("x;y", "z", "w"), rows, ";", n -> {});
+        writeCsv(destination(), List.of("x;y", "z", "w"), rows, ";", n -> {});
         assertEquals("\"x;y\";z;w\r\n\"a\"\"b\";\"東京\n上海\";NULL\r\n", Files.readString(destination()));
     }
 
@@ -64,7 +70,7 @@ public class CSVWriterTest {
     public void failedWriteKeepsOriginalAndDeletesPartialFile() throws Exception {
         Files.writeString(destination(), "original");
         var failure = new IOException("No space left on device");
-        assertSame(failure, assertThrows(IOException.class, () -> CSVWriter.publish(destination(), writer -> {
+        assertSame(failure, assertThrows(IOException.class, () -> RowExporter.publish(destination(), writer -> {
             writer.write("partial");
             writer.flush();
             throw failure;
@@ -76,7 +82,7 @@ public class CSVWriterTest {
     @Test
     public void cancellationBeforePublishLeavesNoFile() {
         try {
-            assertThrows(InterruptedIOException.class, () -> CSVWriter.publish(destination(), writer -> {
+            assertThrows(InterruptedIOException.class, () -> RowExporter.publish(destination(), writer -> {
                 writer.write("partial");
                 writer.flush();
                 Thread.currentThread().interrupt();

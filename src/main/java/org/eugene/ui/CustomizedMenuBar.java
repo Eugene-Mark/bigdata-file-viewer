@@ -7,14 +7,10 @@ import javafx.scene.layout.Region;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
-import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import org.apache.hadoop.fs.Path;
 import org.eugene.controller.Renderer;
-import org.eugene.util.CSVWriter;
 
-import java.io.File;
-import javafx.concurrent.Task;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,14 +19,14 @@ public class CustomizedMenuBar extends MenuBar {
     private final MenuItem localFileSystemItem = new MenuItem("Local File System");
     private final RadioMenuItem light = new RadioMenuItem("Light");
     private final RadioMenuItem dark = new RadioMenuItem("Dark");
-    private final MenuItem subCSV;
+    private final MenuItem export;
     private final TextField textField;
     private final Button goButton;
     private final MenuItem selectPropertiesMenuItem;
     private final TextField csvDelimiterField = new TextField();
     private final Button setDelimiterButton;
 
-    public CustomizedMenuBar(Stage stage, Renderer renderer){
+    public CustomizedMenuBar(Stage stage, Renderer renderer, Table table){
         //File menu
         Menu file = new Menu();
         file.setText("File");
@@ -75,37 +71,14 @@ public class CustomizedMenuBar extends MenuBar {
         open.getItems().add(HDFSItem);
         open.getItems().add(AWSItem);
 
-        Menu saveas= new Menu("Save as...");
-        subCSV = new MenuItem("CSV");
-        saveas.getItems().add(subCSV);
-        subCSV.setOnAction( event -> {
-            FileChooser fileChooser = new FileChooser();
-            fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV", "*.csv"));
-            File csvFile = fileChooser.showSaveDialog(stage);
-            if (csvFile == null) return;
-            if (!csvFile.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".csv")) {
-                csvFile = new File(csvFile.getAbsolutePath() + ".csv");
-                if (csvFile.exists() && new Alert(Alert.AlertType.CONFIRMATION,
-                        "Replace " + csvFile + "?").showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
-            }
-            var destination = csvFile.toPath();
-            var source = renderer.rows();
-            var columns = renderer.columns();
-            String delimiter = csvDelimiterField.getText();
-            FileProgress.run(stage, "Export CSV", new Task<Void>() {
-                @Override protected Void call() throws Exception {
-                    CSVWriter.write(destination, columns, source, delimiter,
-                            count -> updateProgress(count, Math.max(1, source.size())));
-                    return null;
-                }
-            });
-        });
+        export = new MenuItem("Export…");
+        export.setOnAction(event -> ExportDialog.show(stage, renderer, table, csvDelimiterField.getText()));
         MenuItem close = new MenuItem("Close");
         close.setOnAction(event -> {
             stage.close();
         });
         file.getItems().add(open);
-        file.getItems().add(saveas);
+        file.getItems().add(export);
         file.getItems().add(close);
 
         //View menu
@@ -214,7 +187,7 @@ public class CustomizedMenuBar extends MenuBar {
         HBox.setHgrow(spacer, Priority.ALWAYS);
         HBox bar = new HBox(5,
                 shortcut("Open", "Open local file", ViewerIcon.OPEN, localFileSystemItem),
-                shortcut("Export CSV", "Export CSV", ViewerIcon.EXPORT, subCSV),
+                shortcut("Export", "Export data", ViewerIcon.EXPORT, export),
                 new Separator(Orientation.VERTICAL),
                 shortcut("Columns", "Select columns", ViewerIcon.COLUMNS, selectPropertiesMenuItem),
                 spacer, schema, inspector);
@@ -246,7 +219,7 @@ public class CustomizedMenuBar extends MenuBar {
     }
 
     private void disableAll(){
-        subCSV.setDisable(true);
+        export.setDisable(true);
         textField.setDisable(true);
         goButton.setDisable(true);
         csvDelimiterField.setDisable(true);
@@ -255,7 +228,7 @@ public class CustomizedMenuBar extends MenuBar {
     }
 
     private void enableAll(){
-        subCSV.setDisable(false);
+        export.setDisable(false);
         textField.setDisable(false);
         goButton.setDisable(false);
         csvDelimiterField.setDisable(false);

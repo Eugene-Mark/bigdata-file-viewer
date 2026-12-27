@@ -180,6 +180,15 @@ public class Table {
         onColumnsChanged.run();
     }
 
+    Page displayedPage() {
+        return new Page(start, start + grid.getItems().size());
+    }
+
+    List<String> visibleColumns() {
+        return grid.getVisibleLeafColumns().stream().map(column -> column.getUserData())
+                .filter(String.class::isInstance).map(String.class::cast).toList();
+    }
+
     private long lastPage() {
         return Page.lastIndex(rows.size(), pageSize);
     }
