@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Free Parquet Viewer with ORC &amp; Avro Support | Bigdata File Viewer</title>
-<meta name="description" content="Open Parquet, ORC and Avro files locally on macOS, Windows and Linux. Preview lazy loading for local Parquet files larger than the Java heap.">
+<meta name="description" content="Open Parquet, ORC and Avro files locally on macOS, Windows and Linux. Browse large local Parquet files with lazy loading.">
 <meta name="google-site-verification" content="0lb147LKrNEUZ17xgJ0kF-wgMaWnZSh4U8b54kNUp4Q" />
 <link rel="canonical" href="https://eugene-mark.github.io/bigdata-file-viewer/">
 
@@ -31,11 +31,11 @@
     "macOS",
     "Linux"
   ],
-  "softwareVersion": "1.4",
+  "softwareVersion": "1.5",
   "isAccessibleForFree": true,
   "url": "https://eugene-mark.github.io/bigdata-file-viewer/",
   "image": "https://eugene-mark.github.io/bigdata-file-viewer/og-image.png",
-  "downloadUrl": "https://github.com/Eugene-Mark/bigdata-file-viewer/releases",
+  "downloadUrl": "https://github.com/Eugene-Mark/bigdata-file-viewer/releases/tag/v1.5",
   "license": "https://github.com/Eugene-Mark/bigdata-file-viewer/blob/master/LICENSE",
   "offers": {
     "@type": "Offer",
@@ -59,14 +59,14 @@
 <div>
 <div class="tag"><span>↓</span> Free &amp; open source</div>
 <h1>Bigdata <br>File Viewer<span>.</span></h1>
-<p>Open <strong>Parquet, ORC and Avro</strong> files on your computer. Explore schemas, read nested records and export data without uploading your files.</p>
-<div class="actions"><a class="button" href="#download"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M2 13v5h16v-5"/></svg>Download v1.4</a><a class="button secondary" href="#explore">Try the demo ↓</a></div>
-<p class="preview-link"><a href="#screens">v1.5 preview · 2.05 GB of Parquet on a 1 GiB heap →</a></p>
+<p>Open <strong>Parquet, ORC and Avro</strong> files on your computer. Lazy loading lets you browse local Parquet files larger than the Java heap, one page at a time.</p>
+<div class="actions"><a class="button" href="#download"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M2 13v5h16v-5"/></svg>Download v1.5</a><a class="button secondary" href="#explore">Try the demo ↓</a></div>
+<p class="preview-link"><a href="#screens">See how we opened 2.05 GB of Parquet on a 1 GiB heap →</a></p>
 </div>
 <img src="stack.svg" alt="Three illustrated storage drives labeled .parquet, .orc and .avro">
 </section>
 <section class="tint" id="screens"><div class="wrap">
-<div class="tag">Coming in v1.5</div>
+<div class="tag">New in v1.5</div>
 <h2>Browse Parquet files larger than the Java heap</h2>
 <p class="note">Lazy loading uses the Parquet footer to find the row groups for your page. Jump to the last page without loading every earlier row into memory.</p>
 <div class="proof">
@@ -107,13 +107,13 @@
 </div></section>
 <section class="tint" id="download"><div class="wrap">
 <h2>Download Bigdata File Viewer</h2>
-<p class="note">Stable release · v1.4. The unsigned installers include Java 17 and JavaFX. For the v1.5 preview, <a href="guide/#install">build from source</a>.</p>
+<p class="note">Choose your v1.5 download. The unsigned macOS and Windows installers include Java 17 and JavaFX.</p>
 <div class="platforms">
-<div><h3>macOS</h3><p>Apple Silicon (aarch64) or Intel (x86_64) · DMG</p></div>
-<div><h3>Windows</h3><p>64-bit (x64) · MSI</p></div>
-<div><h3>Linux</h3><p>Build from source with Java and Maven.</p></div>
+<div><h3>macOS</h3><p><a href="https://github.com/Eugene-Mark/bigdata-file-viewer/releases/download/v1.5/BigdataFileViewer-1.5-macos-aarch64.dmg">Apple Silicon DMG ↓</a><br><a href="https://github.com/Eugene-Mark/bigdata-file-viewer/releases/download/v1.5/BigdataFileViewer-1.5-macos-x86_64.dmg">Intel DMG ↓</a></p></div>
+<div><h3>Windows</h3><p><a href="https://github.com/Eugene-Mark/bigdata-file-viewer/releases/download/v1.5/BigdataFileViewer-1.5-windows-x64.msi">Windows x64 MSI ↓</a></p></div>
+<div><h3>Linux</h3><p><a href="guide/#install">Build with JDK 17 and Maven →</a></p></div>
 </div>
-<div class="actions"><a class="button" href="https://github.com/Eugene-Mark/bigdata-file-viewer/releases">GitHub Releases ↗</a><a class="button secondary" href="https://github.com/Eugene-Mark/bigdata-file-viewer#build">Build instructions ↗</a></div>
+<div class="actions"><a class="button" href="https://github.com/Eugene-Mark/bigdata-file-viewer/releases/tag/v1.5">v1.5 release notes ↗</a><a class="button secondary" href="guide/">User guide →</a></div>
 </div></section>
 </main>
 <footer class="wrap"><a href="guide/">User guide</a><a href="https://github.com/Eugene-Mark/bigdata-file-viewer/blob/master/LICENSE">GPL v2</a><a href="https://github.com/Eugene-Mark/bigdata-file-viewer/issues">Report an issue ↗</a></footer>

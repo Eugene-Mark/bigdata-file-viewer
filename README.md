@@ -7,17 +7,15 @@
 
 Open **Parquet, ORC and Avro** files on macOS, Windows and Linux. Browse records locally, inspect nested values and export the rows you need.
 
-**[Download v1.4][1] · [Website][site] · [User guide][guide] · [Interactive demo][demo] · [Report an issue](https://github.com/Eugene-Mark/bigdata-file-viewer/issues)**
+**[Download v1.5][1] · [Website][site] · [User guide][guide] · [Interactive demo][demo] · [Report an issue](https://github.com/Eugene-Mark/bigdata-file-viewer/issues)**
 
-> **Version note** — The installers are for v1.4. The screenshots and instructions below cover the upcoming **v1.5**. [Build from source](#build) to try these features now.
-
-**Lazy loading for local Parquet** lets you browse files larger than the Java heap. In the [v1.5 preview test][browse], we opened a 2.05 GB file with 100 million orders and jumped to page 100,000 with a 1 GiB heap limit.
+**Lazy loading for local Parquet** lets you browse files larger than the Java heap. In the [lazy loading test][browse], we opened a 2.05 GB file with 100 million orders and jumped to page 100,000 with a 1 GiB heap limit.
 
 [![Nested orders in the desktop app with Schema Explorer, the data grid and Parquet Inspector](docs/images/layout.png)][guide]
 
 ## Features
 
-| Task | What you can do in the v1.5 preview |
+| Task | What you can do in v1.5 |
 | --- | --- |
 | [Open a file][guide] | Drop a local file onto the window or open a file from HDFS or Amazon S3. |
 | [Browse large Parquet files][browse] | Jump between pages without loading every row. Adjust the page size and select or reorder columns. |
@@ -33,18 +31,18 @@ Open **Parquet, ORC and Avro** files on macOS, Windows and Linux. Browse records
 
 ## Installation
 
-[Download v1.4 from GitHub Releases][1]. The macOS and Windows installers include Java 17 and JavaFX. No separate Java installation is required. All three installers are unsigned.
+[Download v1.5 from GitHub Releases][1]. The macOS and Windows installers include Java 17 and JavaFX. No separate Java installation is required. All three installers are unsigned.
 
 | Platform | Package |
 | --- | --- |
-| macOS (Apple Silicon) | `BigdataFileViewer-1.4-macos-aarch64.dmg` |
-| macOS (Intel) | `BigdataFileViewer-1.4-macos-x86_64.dmg` |
-| Windows (x64) | `BigdataFileViewer-1.4-windows-x64.msi` |
+| macOS (Apple Silicon) | [BigdataFileViewer-1.5-macos-aarch64.dmg](https://github.com/Eugene-Mark/bigdata-file-viewer/releases/download/v1.5/BigdataFileViewer-1.5-macos-aarch64.dmg) |
+| macOS (Intel) | [BigdataFileViewer-1.5-macos-x86_64.dmg](https://github.com/Eugene-Mark/bigdata-file-viewer/releases/download/v1.5/BigdataFileViewer-1.5-macos-x86_64.dmg) |
+| Windows (x64) | [BigdataFileViewer-1.5-windows-x64.msi](https://github.com/Eugene-Mark/bigdata-file-viewer/releases/download/v1.5/BigdataFileViewer-1.5-windows-x64.msi) |
 | Linux | [Build from source](#build) |
 
 ## Usage
 
-Try the [nested orders sample](docs/samples/orders-nested.parquet) with a v1.5 build.
+Try the [nested orders sample](https://eugene-mark.github.io/bigdata-file-viewer/samples/orders-nested.parquet) in v1.5.
 
 1. Drop the downloaded file onto the viewer. Look for 24 rows and seven columns.
 2. Double-click the first cell in **items**. Switch to **JSON** in **Cell Inspector** to see the full list of products.
@@ -70,6 +68,10 @@ To test Excel sheet rollover separately, run `mvn -Dtest=ExcelRolloverIT -DargLi
 
 The Parquet viewer reads the native Parquet schema and preserves column names such as `order-id` and `First Name`. The grid and CSV export interpret legacy [INT96][9] values as Julian day numbers and nanoseconds since midnight. Timestamps use the proleptic Gregorian calendar with up to nine fractional digits and no time zone conversion. Values outside years 0001–9999 or with invalid times of day appear as hexadecimal bytes, as do raw binary values.
 
+## Planned for v1.6
+
+Row filtering is the main focus of v1.6. In v1.5, you can search schema fields and inspect individual cells. Searching across rows is not available yet.
+
 ## Contributing
 
 [Report a bug or suggest a feature](https://github.com/Eugene-Mark/bigdata-file-viewer/issues). For file-reading issues, include your operating system, viewer version, file format and a minimal example without sensitive data.
@@ -82,7 +84,7 @@ The Parquet viewer reads the native Parquet schema and preserves column names su
 
 Thanks to [Meindert Deen][5], [sedzisz][6], [barabulkit][7] and [marcomalva][8] for their contributions.
 
-[1]: https://github.com/Eugene-Mark/bigdata-file-viewer/releases
+[1]: https://github.com/Eugene-Mark/bigdata-file-viewer/releases/tag/v1.5
 [site]: https://eugene-mark.github.io/bigdata-file-viewer/
 [demo]: https://eugene-mark.github.io/bigdata-file-viewer/#explore
 [guide]: https://eugene-mark.github.io/bigdata-file-viewer/guide/

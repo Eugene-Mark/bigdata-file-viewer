@@ -51,6 +51,7 @@ th,tbody tr:hover{background:#eff8f1}
 tbody tr:last-child td{border:none}
 .platforms{display:grid;grid-template-columns:1fr 1fr;gap:40px}
 h3{font-size:24px;letter-spacing:-1px;margin-bottom:9px}
+.platforms a{text-decoration:underline;text-underline-offset:4px}
 .platforms{grid-template-columns:1.4fr 1fr 1fr;border-top:var(--line);padding-top:26px}
 footer a:first-child{margin-right:auto}
 @media(max-width:1000px){
