@@ -113,6 +113,7 @@
 .dejavu .schema, .dejavu .table-cell { -fx-font-family: "DejaVu Sans Mono"; }
 .schema { -fx-font-size: 13px; -fx-text-fill: -data; }
 .table-view { -fx-padding: 0; -fx-background-color: -surface; }
+.root:file-drop .table-view { -fx-border-color: -fx-accent; -fx-border-width: 2; }
 .table-row-cell { -fx-background-color: -surface; -fx-cell-size: 31; }
 .table-row-cell:filled:hover { -fx-background-color: -hover; }
 .table-cell, .column-header, .filler {

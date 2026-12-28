@@ -33,7 +33,7 @@ Try the demo with built-in samples, or install the desktop app to open your own 
 
 ## Usage
 
-1. Choose **File → Open File…** (Ctrl+O or ⌘O) for local files or **File → Open Remote** for HDFS and Amazon S3. Files without an extension are treated as Parquet.
+1. Drop a Parquet, ORC or Avro file onto the window or choose **File → Open File…** (Ctrl+O or ⌘O) for local files or **File → Open Remote** for HDFS and Amazon S3. Files without an extension are treated as Parquet.
 2. Use **View** or the toolbar to toggle **Schema Explorer** and **Parquet Inspector**. The inspector is available for Parquet files. **Analytics** appears when launched with `-a`. Switch between light and dark under **View → Theme**.
 3. Choose **Select Columns** (Ctrl+Shift+C or ⌘⇧C). Search by name to select or deselect just the matches. **Apply** updates the grid. Opening another file restores all columns.
 4. Change **Rows per page** below the grid or choose **View → Rows per Page…** for a custom size. The new page includes the first row of the previous page.
