@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parquet viewer user guide | Bigdata File Viewer</title>
+<meta name="description" content="Open a sample Parquet file, explore nested values, inspect row groups and export to Excel, CSV, JSON or JSON Lines. Includes shortcuts and ORC and Avro support.">
+<link rel="canonical" href="https://eugene-mark.github.io/bigdata-file-viewer/guide/">
+<link rel="icon" href="../stack.svg">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header><nav class="wrap">
+<a class="brand" href="../"><svg width="35" height="36" viewBox="0 0 36 36" fill="#64e7ac" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 18l16 8 16-8v8l-16 8-16-8z"/><path d="M2 10l16-8 16 8v8l-16 8-16-8z"/><path d="M2 10l16 8 16-8M18 18v16" fill="none"/></svg>Bigdata File Viewer</a>
+<a class="wide" href="../#screens">Features</a><a class="wide" href="../#explore">Demo</a>
+<a href="../#download">Download</a><a class="repo wide" href="https://github.com/Eugene-Mark/bigdata-file-viewer">GitHub ↗</a>
+</nav></header>
+<main class="wrap manual">
+<div class="contents">
+<div class="tag">User guide · v1.5 preview</div>
+<a href="#start">Your first file</a>
+<a href="#install">Installation</a>
+<a href="#browse">Large files &amp; columns</a>
+<a href="#copy">Copy cells &amp; rows</a>
+<a href="#schema">Schema Explorer</a>
+<a href="#cell">Cell Inspector</a>
+<a href="#layout">Parquet Inspector</a>
+<a href="#export">Export data</a>
+<a href="#keys">Themes &amp; shortcuts</a>
+<a href="#advanced">Remote files &amp; analytics</a>
+<a href="#help">Troubleshooting</a>
+</div>
+<article>
+<h1 id="start">Your first Parquet file</h1>
+<p class="intro">What color was the second item in order 71001? Find the answer in a small file with nested products, shipping addresses and optional fields.</p>
+<p class="callout">This guide covers the <strong>v1.5 preview</strong>. The v1.4 installers have an older interface. <a href="#install">Choose a build</a> before following along.</p>
+<a class="button" href="../samples/orders-nested.parquet" download>Download orders-nested.parquet ↓</a>
+<ol>
+<li>Drop the sample onto the desktop window or choose <strong>File → Open File…</strong>. Check the status bar for 24 rows and 7 columns.</li>
+<li>Double-click the first row’s <strong>items</strong> cell. In <strong>Tree</strong>, search for <code>mint</code> and press Enter.</li>
+<li>Choose <strong>Copy Path</strong>. You should get <code>items[1].options.color</code>. Array positions start at zero, so <code>[1]</code> is the second product.</li>
+<li>Press Esc. Choose <strong>File → Export…</strong>, select <strong>Excel (.xlsx)</strong> and click <strong>Save as…</strong> to save all 24 orders.</li>
+</ol>
+<a href="../images/viewer.png"><img src="../images/viewer.png" alt="The items cell selected in order 71001, with the schema tree on the left"></a>
+<h2 id="install">Installation</h2>
+<p><strong>Stable v1.4.</strong> Open <a href="https://github.com/Eugene-Mark/bigdata-file-viewer/releases">GitHub Releases</a>. For macOS, choose the Apple Silicon (aarch64) or Intel (x86_64) DMG. For Windows x64, use the MSI. These unsigned installers include Java 17 and JavaFX.</p>
+<p><strong>v1.5 preview or Linux.</strong> Install Git, Maven and JDK 17. In a terminal, run the following commands. If you already have a checkout, use the latest master branch and start at <code>mvn -v</code>.</p>
+<pre><code>git clone https://github.com/Eugene-Mark/bigdata-file-viewer.git
+cd bigdata-file-viewer
+mvn -v
+mvn clean verify
+java -jar target/BigdataFileViewer-1.3-SNAPSHOT-jar-with-dependencies.jar</code></pre>
+<p>Check that Maven reports Java 17. The snapshot filename reflects the current Maven build version. Maven resolves JavaFX for your platform.</p>
+<h2 id="browse">Browse large Parquet files</h2>
+<p>Drop one local file onto the grid, even when a different file is open. The viewer accepts Parquet, ORC and Avro and treats an extensionless file as Parquet. The file chooser remembers the directory of the last successful local open.</p>
+<p>For local Parquet in viewer mode, the app reads the footer to locate row groups. It loads the requested page on demand. Large row groups and wide records can still require substantial memory.</p>
+<ul>
+<li><strong>Jump to a page.</strong> Enter the page number below the grid and press Enter. Use the arrows for first, previous, next and last.</li>
+<li><strong>Adjust page size.</strong> Use the dropdown or <strong>View → Rows per Page…</strong>. The new page includes the first row you were viewing.</li>
+<li><strong>Choose columns.</strong> Open <strong>View → Select Columns…</strong>. Search, check the fields you need and choose <strong>Apply</strong>. Select All and Deselect All affect the matches. Drag a column header to reorder it. Opening another file restores all columns.</li>
+</ul>
+<p class="callout">ORC, Avro, remote files and analytics mode can load the entire dataset into memory. For a large remote Parquet file, download a local copy and open it without <code>-a</code>.</p>
+<h2 id="copy">Copy cells and rows</h2>
+<p>Select a cell and press <strong>Ctrl+C</strong> or <strong>⌘C</strong> to copy its complete text, including anything hidden by an ellipsis. Shift-click the opposite corner to select a rectangle. Click a row number to select the entire visible row.</p>
+<p>Right-click the selection and choose <strong>Copy with Headers</strong> to paste column names and tab-separated data into a spreadsheet. The selection follows the visible column order and excludes the row numbers. Use Export for multiple pages.</p>
+<h2 id="schema">Schema Explorer</h2>
+<p>Choose <strong>View → Schema Explorer</strong> to see the fields a record can contain. Search for <code>sku</code> in Tree and press Enter. Use the arrows to expand individual branches or the toolbar to expand or collapse all. Copy a selected field path with Ctrl+C or ⌘C.</p>
+<p>Switch to <strong>JSON</strong> to select a fragment with the mouse. The copy icon copies the complete formatted schema. To see the actual products in a specific order, open Cell Inspector.</p>
+<h2 id="cell">Cell Inspector</h2>
+<p>Double-click a data cell. Long text wraps in the resizable dialog. For nested objects and arrays, switch between a searchable tree and formatted JSON. In the sample, compare row 6’s empty array <code>[]</code> with row 7’s missing <code>NULL</code> value.</p>
+<div class="shots">
+<a href="../images/cell.png"><img loading="lazy" src="../images/cell.png" alt="Tree showing navy and mint under the two products"></a>
+<a href="../images/json.png"><img loading="lazy" src="../images/json.png" alt="The same items array displayed as formatted JSON"></a>
+</div>
+<p><strong>Copy Value</strong> copies the selected value. <strong>Copy Path</strong> keeps the original array index even when you filter the tree. The copy icon copies the entire JSON value. In the JSON view you can also select just part of the text. For raw byte columns in paged Parquet files, switch between <strong>Hex</strong> and <strong>Base64</strong>.</p>
+<h2 id="layout">Parquet Inspector</h2>
+<p>Open a Parquet file and choose <strong>View → Parquet Inspector</strong>. The right panel starts closed. Click a row to expand it and click again to collapse it.</p>
+<a href="../images/layout.png"><img loading="lazy" src="../images/layout.png" alt="The sample has one row group covering rows 1–24, 13 column chunks and one metadata entry"></a>
+<ul>
+<li><strong>Data</strong> shows physical row groups. The sample has one group spanning rows 1–24. Changing the grid page size leaves this structure intact. For files with many groups, the preview can skip intermediate groups.</li>
+<li><strong>Column Chunks</strong> counts the leaf columns in a group. The sample has seven top-level fields but 13 leaf columns because some fields are nested.</li>
+<li><strong>Footer</strong> contains the schema and row group metadata. Expand Row Groups for column details. When present, Key-Value Metadata lists extra information supplied by the writer.</li>
+<li><strong>Column Orders</strong> describes how column values are compared for statistics. It does not guarantee that rows are sorted.</li>
+</ul>
+<h2 id="export">Export data</h2>
+<p>Choose <strong>File → Export…</strong>. CSV works across formats. JSON, JSON Lines and Excel require a <strong>local Parquet file in viewer mode</strong>.</p>
+<ol>
+<li>Choose a format. Use CSV for a flat table, JSON for one array of records, JSON Lines for one object per line or Excel for a workbook.</li>
+<li>Select <strong>All rows</strong> or <strong>Current page</strong>. The page is the one on screen when the dialog opens.</li>
+<li>Choose <strong>All columns</strong> for the original file order. <strong>Selected columns</strong> appears after hiding or reordering columns and follows the grid order. Highlighting cells does not change the export.</li>
+<li>Choose <strong>Save as…</strong> and a destination. Rows are written incrementally in source order. Allow disk space for a temporary file beside the destination. A successful export replaces the destination. Cancellation or failure discards the temporary file.</li>
+</ol>
+<a href="../images/excel.png"><img loading="lazy" src="../images/excel.png" alt="Excel export with all columns selected and a single sheet"></a>
+<details><summary>CSV and JSON options</summary>
+<p>Text exports use UTF-8. CSV can include a header and a custom delimiter. The app remembers the delimiter after a successful export. Enable <strong>Pretty-print JSON</strong> for indentation. An empty file produces <code>[]</code> in JSON and zero lines in JSON Lines.</p>
+</details>
+<details id="types"><summary>Parquet values in JSON and JSON Lines</summary>
+<ul>
+<li>Integers, finite floats and decimals become numbers. Decimal scale is preserved without conversion to floating point. JavaScript consumers may lose precision with large numbers. Non-finite values become strings such as <code>"NaN"</code>, <code>"Infinity"</code> and <code>"-Infinity"</code>.</li>
+<li>Booleans, nulls and UTF-8 strings retain their types. Structs become objects. Lists and repeated fields become arrays, including nested nulls.</li>
+<li>Maps with text keys become objects. Other maps become entry arrays such as <code>[{"key":3,"value":"three"}]</code>.</li>
+<li>UTC-adjusted timestamps use ISO 8601 with <code>Z</code>. Local timestamps omit the zone. Legacy INT96 uses a zone-free string such as <code>1970-01-01 12:34:56.123456789</code>. Invalid INT96 and raw binary values appear as hexadecimal.</li>
+</ul></details>
+<details><summary>Excel limits, precision and disk space</summary>
+<p>Each sheet holds 1,048,575 data rows plus a frozen header with filters. The viewer starts a new sheet automatically. Excel allows 16,384 columns and 32,767 characters per cell. Exceeding either limit stops the export and leaves the destination unchanged.</p>
+<p>Integers and decimals with more than 15 digits of precision are stored as text. Formula-like strings stay literal. Nested values use JSON text, timestamps use the same strings as JSON and nulls leave blank cells.</p>
+<p>Apache POI SXSSF keeps 100 rows in memory and writes compressed sheet data to the JVM temporary directory. The staged workbook needs additional space at the destination. In one test with a 1 GiB heap, 1,048,600 seven-column orders needed about 45 MiB for temporary sheets and 44 MiB for the workbook. Your data may differ.</p>
+</details>
+<h2 id="keys">Themes and shortcuts</h2>
+<p>Choose <strong>View → Theme</strong> or use the sun or moon on the toolbar. Your theme persists between sessions. Use the toolbar or View menu to reopen collapsed panels.</p>
+<table>
+<thead><tr><th>Action</th><th>Windows / Linux</th><th>macOS</th></tr></thead>
+<tbody>
+<tr><td>Open file</td><td>Ctrl+O</td><td>⌘O</td></tr>
+<tr><td>Select columns</td><td>Ctrl+Shift+C</td><td>⌘⇧C</td></tr>
+<tr><td>Copy</td><td>Ctrl+C</td><td>⌘C</td></tr>
+<tr><td>Export</td><td>Ctrl+E</td><td>⌘E</td></tr>
+<tr><td>Close file</td><td>Ctrl+W</td><td>⌘W</td></tr>
+<tr><td>Close Cell Inspector</td><td>Esc</td><td>Esc</td></tr>
+</tbody></table>
+<h2 id="advanced">Remote files and analytics</h2>
+<p>Choose <strong>File → Open Remote</strong>. For HDFS, enter the full URI, for example <code>hdfs://localhost:9000/user/demo/orders.parquet</code>. For Amazon S3, enter the bucket, object key, access key, secret key and region.</p>
+<p>For experimental analytics, append <code>-a</code> to the JAR launch command. Open <strong>View → Analytics</strong> and select a cell to explore its column. Numeric fields support aggregations. You can also <a href="../proportion-page.png">view value distributions</a>. Start with a small file because analytics loads the dataset into memory.</p>
+<h2 id="help">Troubleshooting</h2>
+<details><summary>Why do I see only CSV?</summary><p>Check the version in <strong>Help → About Bigdata File Viewer</strong>. For the extra formats, use a v1.5 build and open a local Parquet file without the analytics flag.</p></details>
+<details><summary>Why is JavaFX missing?</summary><p>The packaged Windows and macOS releases include JavaFX. For source builds, ensure <code>java -version</code> and <code>mvn -v</code> both use JDK 17, run <code>mvn clean verify</code> and launch the JAR ending in <code>-jar-with-dependencies.jar</code>.</p></details>
+<details><summary>Why does a large file run out of memory?</summary><p>Check the mode and storage location under <a href="#browse">large files</a>. Reduce rows per page. If a single row group is unusually large, a smaller grid page may still need more heap.</p></details>
+<details><summary>Why do I see hexadecimal text?</summary><p>Raw bytes and invalid legacy INT96 timestamps appear as hex. Valid INT96 values are displayed without a time zone conversion. Use <a href="#schema">Schema Explorer</a> to check the physical type.</p></details>
+<p>Still stuck? <a href="https://github.com/Eugene-Mark/bigdata-file-viewer/issues/new">Report an issue</a> with the app version, operating system, file type and a small example without sensitive data.</p>
+<a href="#start">Back to the walkthrough ↑</a>
+</article>
+</main>
+<footer class="wrap"><a href="../">Bigdata File Viewer</a><a href="https://github.com/Eugene-Mark/bigdata-file-viewer">GitHub ↗</a></footer>
+</body></html>
