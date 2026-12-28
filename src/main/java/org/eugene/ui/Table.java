@@ -15,6 +15,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
+import javafx.scene.input.MouseButton;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
@@ -240,6 +242,25 @@ public class Table {
             column.setGraphic(header);
             column.setPrefWidth(Math.max(136, Math.min(280, 28 + name.length() * 9)));
             column.setSortable(false);
+            column.setCellFactory(ignored -> {
+                var cell = new TableCell<List<String>, String>() {
+                    @Override protected void updateItem(String value, boolean empty) {
+                        super.updateItem(value, empty);
+                        setText(empty ? null : value);
+                    }
+                };
+                cell.setOnMouseClicked(event -> {
+                    if (event.getButton() != MouseButton.PRIMARY || event.getClickCount() != 2
+                            || cell.isEmpty() || !event.isStillSincePress()) return;
+                    int row = cell.getIndex();
+                    if (row < 0 || row >= grid.getItems().size()) return;
+                    // Use the source index even after hiding or reordering columns.
+                    String value = grid.getItems().get(row).get(index);
+                    CellInspector.show(grid.getScene().getWindow(), start + row + 1, name,
+                            type.getText(), value, rows.supportsTypedExport());
+                });
+                return cell;
+            });
             column.setCellValueFactory(cell -> {
                 String value = cell.getValue().get(index);
                 return new ReadOnlyStringWrapper(value == null ? Constants.NULL : value);

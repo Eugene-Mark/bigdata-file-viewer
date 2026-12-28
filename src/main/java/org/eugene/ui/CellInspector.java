@@ -1,0 +1,217 @@
+package org.eugene.ui;
+
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.*;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.*;
+import javafx.stage.Window;
+import org.fxmisc.flowless.VirtualizedScrollPane;
+
+import java.util.Locale;
+
+import static org.eugene.ui.ExplorerSupport.*;
+
+final class CellInspector {
+    private CellInspector() {}
+
+    static void show(Window owner, long row, String column, String type, String text, boolean pagedParquet) {
+        var dialog = new ViewerDialog<Void>(owner, "Cell Inspector");
+        dialog.setResizable(true);
+        var pane = dialog.getDialogPane();
+        pane.getStyleClass().add("cell-inspector");
+        var title = new Label(column);
+        title.getStyleClass().add("cell-name");
+        title.setTooltip(new Tooltip(column));
+        var info = new Label(String.format(Locale.US, "Row %,d  ·  %s", row, type));
+        info.getStyleClass().add("format-hint");
+        info.setMinWidth(Region.USE_PREF_SIZE);
+        var header = new HBox(12, title, spacer(), info);
+        header.setAlignment(Pos.CENTER_LEFT);
+
+        var value = CellValue.parse(column, type, text);
+        var body = value == null ? scalar(text, pagedParquet && type.equals("BYTES")) : nested(value);
+        body.getStyleClass().add("explorer");
+        body.setMinSize(0, 0);
+        VBox.setVgrow(body, Priority.ALWAYS);
+        var content = new VBox(12, header, body);
+        content.setPrefSize(Math.min(680, owner.getWidth() * .9), value == null ? 300 : 490);
+        pane.setContent(content);
+        pane.getButtonTypes().add(ButtonType.CLOSE);
+        pane.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
+            if (e.getCode() == KeyCode.ESCAPE) {
+                e.consume();
+                dialog.close();
+            }
+        });
+        dialog.showAndWait();
+    }
+
+    private static Region spacer() {
+        var space = new Region();
+        HBox.setHgrow(space, Priority.ALWAYS);
+        return space;
+    }
+
+    private static HBox controls(Node... nodes) {
+        var bar = new HBox(4, nodes);
+        bar.getStyleClass().add("schema-controls");
+        return bar;
+    }
+
+    private static void modes(ToggleButton first, ToggleButton second) {
+        var group = new ToggleGroup();
+        group.getToggles().addAll(first, second);
+        first.setSelected(true);
+        group.selectedToggleProperty().addListener((obs, old, current) -> {
+            if (current == null) group.selectToggle(old);
+        });
+    }
+
+    private static VBox scalar(String text, boolean binary) {
+        var area = new TextArea(text == null ? "NULL" : text);
+        area.setEditable(false);
+        area.setWrapText(true);
+        area.setAccessibleText("Cell value");
+        area.getStyleClass().add("schema");
+        VBox.setVgrow(area, Priority.ALWAYS);
+        var bar = controls();
+        if (binary && text != null) {
+            var hex = new ToggleButton("Hex");
+            var base64 = new ToggleButton("Base64");
+            modes(hex, base64);
+            base64.selectedProperty().addListener((obs, old, selected) ->
+                    area.setText(selected ? CellValue.base64(text) : text));
+            bar.getChildren().addAll(hex, base64);
+        } else {
+            bar.getChildren().add(new Label(text == null ? "Null value" : text.isEmpty() ? "Empty string" : "Value"));
+        }
+        var copy = action("Copy value", ViewerIcon.COPY, () -> copy(area.getText()));
+        bar.getChildren().addAll(spacer(), copy);
+        return new VBox(bar, area);
+    }
+
+    private static VBox nested(CellValue value) {
+        var tree = new TreeView<CellValue>();
+        tree.setAccessibleText("Cell values");
+        tree.setCellFactory(view -> new ValueCell());
+        var root = branch(value, "");
+        root.setExpanded(true);
+        tree.setRoot(root);
+        var empty = new Label("No matching fields or values");
+        empty.visibleProperty().bind(tree.rootProperty().isNull());
+        var results = new StackPane(tree, empty);
+        results.setMinSize(0, 0);
+        VBox.setVgrow(results, Priority.ALWAYS);
+        var path = new Label();
+        path.getStyleClass().add("field-path");
+        path.setMaxWidth(Double.MAX_VALUE);
+        var selection = tree.getSelectionModel();
+        selection.selectedItemProperty().addListener((obs, old, item) -> {
+            String key = item == null ? "" : item.getValue().path();
+            path.setText(key);
+            path.setTooltip(new Tooltip(key));
+        });
+        selection.select(root);
+        var search = new TextField();
+        search.setPromptText("Search fields or values");
+        search.setAccessibleText(search.getPromptText());
+        VBox.setMargin(search, new Insets(0, 9, 6, 9));
+        search.textProperty().addListener((obs, old, query) -> {
+            String term = query.strip().toLowerCase(Locale.ROOT);
+            var filtered = term.isEmpty() ? root : branch(value, term);
+            selection.clearSelection();
+            tree.setRoot(filtered);
+            if (filtered != null) {
+                filtered.setExpanded(true);
+                tree.scrollTo(0);
+                selection.select(filtered);
+            }
+        });
+        search.setOnAction(event -> {
+            String term = search.getText().strip().toLowerCase(Locale.ROOT);
+            for (int i = 0; i < tree.getExpandedItemCount(); i++) {
+                if (tree.getTreeItem(i).getValue().matches(term)) {
+                    selection.select(i);
+                    tree.scrollTo(i);
+                    tree.requestFocus();
+                    break;
+                }
+            }
+        });
+        var copyValue = new Button("Copy Value");
+        var copyPath = new Button("Copy Path");
+        copyValue.setOnAction(e -> copy(selection.getSelectedItem().getValue().copyValue()));
+        copyPath.setOnAction(e -> copy(selection.getSelectedItem().getValue().path()));
+        copyValue.disableProperty().bind(selection.selectedItemProperty().isNull());
+        copyPath.disableProperty().bind(selection.selectedItemProperty().isNull());
+        tree.setOnKeyPressed(e -> {
+            if (e.isShortcutDown() && e.getCode() == KeyCode.C) {
+                copyValue.fire();
+                e.consume();
+            }
+        });
+        HBox footer = controls(path, copyPath, copyValue);
+        HBox.setHgrow(path, Priority.ALWAYS);
+        var browser = new VBox(search, results, footer);
+        var fields = new ToggleButton("Tree");
+        var source = new ToggleButton("JSON");
+        modes(fields, source);
+        var expand = action("Expand all", ViewerIcon.EXPAND, () -> {
+            if (tree.getRoot() != null) {
+                tree.getRoot().setExpanded(true);
+                expandAll(tree.getRoot(), true);
+            }
+        });
+        var collapse = action("Collapse all", ViewerIcon.COLLAPSE, () -> expandAll(tree.getRoot(), false));
+        var copyJson = action("Copy JSON", ViewerIcon.COPY, () -> copy(value.json()));
+        var bar = controls(fields, source, spacer(), expand, collapse, copyJson);
+        for (Node node : new Node[]{expand, collapse}) {
+            node.visibleProperty().bind(fields.selectedProperty());
+            node.managedProperty().bind(node.visibleProperty());
+        }
+        var body = new BorderPane(browser);
+        body.setMinSize(0, 0);
+        VBox.setVgrow(body, Priority.ALWAYS);
+        var json = jsonArea("Cell JSON");
+        json.setWrapText(true);
+        var scroll = new VirtualizedScrollPane<>(json);
+        source.selectedProperty().addListener((obs, old, selected) -> {
+            if (selected && json.getLength() == 0) renderJson(json, value.json());
+            body.setCenter(selected ? scroll : browser);
+        });
+        return new VBox(bar, body);
+    }
+
+    private static TreeItem<CellValue> branch(CellValue value, String term) {
+        var item = new TreeItem<>(value);
+        boolean matched = term.isEmpty() || value.matches(term);
+        for (var child : value.children()) {
+            var nested = branch(child, matched ? "" : term);
+            if (nested != null) item.getChildren().add(nested);
+        }
+        if (!matched && item.isLeaf()) return null;
+        item.setExpanded(!term.isEmpty());
+        return item;
+    }
+
+    private static final class ValueCell extends TreeCell<CellValue> {
+        private final Label summary = new Label();
+
+        ValueCell() {
+            summary.getStyleClass().add("cell-summary");
+            setContentDisplay(ContentDisplay.RIGHT);
+            setGraphicTextGap(14);
+        }
+
+        @Override protected void updateItem(CellValue value, boolean empty) {
+            super.updateItem(value, empty);
+            boolean blank = empty || value == null;
+            setText(blank ? null : value.name());
+            summary.setText(blank ? null : value.summary());
+            setGraphic(blank ? null : summary);
+        }
+    }
+}

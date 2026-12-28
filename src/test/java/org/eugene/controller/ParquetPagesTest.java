@@ -30,6 +30,20 @@ public class ParquetPagesTest {
     }
 
     @Test
+    public void gridDistinguishesMissingValuesFromLiteralNullText() throws IOException {
+        var schema = MessageTypeParser.parseMessageType("message orders { optional binary note (UTF8); }");
+        var factory = new SimpleGroupFactory(schema);
+        var file = new Path(folder.getRoot().toURI().resolve("notes.parquet"));
+        try (var writer = ExampleParquetWriter.builder(file).withType(schema).build()) {
+            writer.write(factory.newGroup());
+            writer.write(factory.newGroup().append("note", "NULL"));
+        }
+        var rows = ViewerRows.paged(new ParquetPages(file)).read(0, 2);
+        assertNull(rows.get(0).get(0));
+        assertEquals("NULL", rows.get(1).get(0));
+    }
+
+    @Test
     public void skipsEmptyGroupsAndUsesLongOffsets() {
         long[] ends = {0, 10, 10, 3_000_000_000L, 4_000_000_000L};
         assertEquals(1, ParquetPages.groupAt(ends, 0));

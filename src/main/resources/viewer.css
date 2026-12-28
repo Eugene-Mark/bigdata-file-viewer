@@ -279,3 +279,17 @@
 .viewer-dialog .list-cell .check-box { -fx-text-fill: -ink; }
 .viewer-dialog .list-cell .label { -fx-font-weight: normal; }
 .viewer-dialog .hyperlink { -fx-text-fill: -accent-hover; }
+
+/* Cell inspector */
+.cell-inspector .cell-name { -fx-font-size: 16px; -fx-font-weight: bold; }
+.cell-inspector .explorer { -fx-border-color: -line; }
+.cell-inspector .schema-controls .button {
+    -fx-padding: 5 8;
+    -fx-background-color: transparent;
+    -fx-text-fill: -accent-hover;
+}
+.cell-inspector .schema-controls .button:hover,
+.cell-inspector .schema-controls .button:focused { -fx-background-color: -selection; }
+.cell-inspector .cell-summary { -fx-text-fill: -accent-hover; }
+.cell-inspector .field-path { -fx-border-width: 0; -fx-padding: 0 6; }
+.cell-inspector .text-area .content { -fx-background-color: -surface; }

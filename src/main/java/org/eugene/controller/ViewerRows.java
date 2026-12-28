@@ -3,6 +3,7 @@ package org.eugene.controller;
 import org.apache.hadoop.fs.Path;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +40,12 @@ public final class ViewerRows {
     }
 
     public List<List<String>> read(long offset, int limit) throws IOException {
-        if (pages != null) return pages.read(offset, limit);
+        if (pages != null) {
+            // Only the grid needs to distinguish missing values from literal "NULL".
+            var rows = new ArrayList<List<String>>();
+            pages.scan(offset, limit, record -> rows.add(ParquetDisplay.row(record, null)));
+            return rows;
+        }
         int from = Math.toIntExact(offset);
         return memory.subList(from, from + Math.min(limit, memory.size() - from));
     }

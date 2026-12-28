@@ -39,6 +39,8 @@ Try the demo with built-in samples, or install the desktop app to open your own 
 4. Change **Rows per page** below the grid or choose **View → Rows per Page…** for a custom size. The new page includes the first row of the previous page.
 5. Choose **File → Export…** (Ctrl+E or ⌘E) or click **Export** on the toolbar. **Close File** (Ctrl+W or ⌘W) leaves the viewer open.
 
+Double-click a data cell to open **Cell Inspector**. Search nested fields and values in **Tree**, copy a path such as `items[1].options.color`, or switch to **JSON** to select formatted text. Press Esc to return to the grid.
+
 [Watch the desktop walkthrough (GIF)][2]
 
 ### Export

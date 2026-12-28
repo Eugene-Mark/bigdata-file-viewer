@@ -3,8 +3,6 @@ package org.eugene.ui;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParser;
 import javafx.scene.control.*;
-import javafx.scene.input.Clipboard;
-import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -12,16 +10,17 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.StackPane;
 import org.fxmisc.flowless.VirtualizedScrollPane;
-import org.fxmisc.richtext.Caret;
 import org.fxmisc.richtext.StyleClassedTextArea;
 
 import java.util.List;
 import java.util.function.Predicate;
 
+import static org.eugene.ui.ExplorerSupport.*;
+
 final class SchemaExplorer extends VBox {
     private final TreeView<SchemaField> tree = new TreeView<>();
     private final TextField search = new TextField();
-    private final StyleClassedTextArea json = new StyleClassedTextArea();
+    private final StyleClassedTextArea json = jsonArea("JSON schema");
     private final Label empty = new Label("Open a file to view its schema");
     private final Label path = new Label();
     private final ToggleButton fields = new ToggleButton("Tree");
@@ -83,18 +82,7 @@ final class SchemaExplorer extends VBox {
                 copy(tree.getSelectionModel().getSelectedItem().getValue().path());
         });
 
-        json.getStyleClass().add("schema");
-        json.setAccessibleText("JSON schema");
         json.setPlaceholder(new Label("Open a file to view its schema"));
-        json.setEditable(false);
-        json.setShowCaret(Caret.CaretVisibility.OFF);
-        MenuItem copySelection = new MenuItem("Copy");
-        copySelection.setOnAction(event -> json.copy());
-        copySelection.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
-                () -> json.getSelection().getLength() == 0, json.selectionProperty()));
-        MenuItem selectAll = new MenuItem("Select all");
-        selectAll.setOnAction(event -> json.selectAll());
-        json.setContextMenu(new ContextMenu(copySelection, selectAll));
         var jsonPane = new VirtualizedScrollPane<>(json);
         jsonPane.setMinSize(0, 0);
         StackPane results = new StackPane(tree, empty);
@@ -122,14 +110,6 @@ final class SchemaExplorer extends VBox {
         path.setTooltip(field == null ? null : new Tooltip(text));
     }
 
-    private static Button action(String label, ViewerIcon icon, Runnable action) {
-        Button button = new Button(null, icon.create());
-        button.setAccessibleText(label);
-        button.setTooltip(new Tooltip(label));
-        button.setOnAction(e -> action.run());
-        return button;
-    }
-
     void clear() {
         formatted = "";
         json.clear();
@@ -143,11 +123,7 @@ final class SchemaExplorer extends VBox {
     void load(String raw) {
         var parsed = JsonParser.parseString(raw);
         formatted = new GsonBuilder().setPrettyPrinting().serializeNulls().disableHtmlEscaping().create().toJson(parsed);
-        json.replaceText(formatted);
-        json.setStyleSpans(0, JsonStyles.highlight(formatted));
-        json.getUndoManager().forgetHistory();
-        json.moveTo(0);
-        json.requestFollowCaret();
+        renderJson(json, formatted);
         roots = SchemaField.fields(parsed);
         original = build(roots);
         if (search.getText().isEmpty()) filter("");
@@ -172,21 +148,6 @@ final class SchemaExplorer extends VBox {
             root.getChildren().add(item);
         }
         return root;
-    }
-
-    private static void expandAll(TreeItem<SchemaField> root, boolean expanded) {
-        if (root == null) return;
-        for (var child : root.getChildren()) {
-            child.setExpanded(expanded);
-            expandAll(child, expanded);
-        }
-    }
-
-    private static void copy(String value) {
-        if (value.isEmpty()) return;
-        ClipboardContent content = new ClipboardContent();
-        content.putString(value);
-        Clipboard.getSystemClipboard().setContent(content);
     }
 
     private static final class FieldCell extends TreeCell<SchemaField> {
