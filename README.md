@@ -89,7 +89,7 @@ Install **JDK 17** and Maven. Maven resolves the JavaFX dependencies for your pl
 ```sh
 mvn -v
 mvn clean verify
-java -jar target/BigdataFileViewer-1.3-SNAPSHOT-jar-with-dependencies.jar
+java -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar
 ```
 
 **Upgrading from Java 8 or 11?** New builds and standalone JARs require Java 17 or later. Set `JAVA_HOME` to your JDK 17 directory and update `PATH` so `java -version` and `mvn -v` both report Java 17. Remove `-Pjava11` and `-Pjava17` from existing build commands.
