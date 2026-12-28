@@ -60,11 +60,15 @@ final class ParquetDisplay {
     }
 
     static List<String> row(Group row) {
+        return row(row, Constants.NULL);
+    }
+
+    static List<String> row(Group row, String nullValue) {
         int count = row.getType().getFieldCount();
         List<String> cells = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             Object value = ParquetValues.DISPLAY.field(row, i);
-            if (value == null) cells.add(Constants.NULL);
+            if (value == null) cells.add(nullValue);
             else if (value instanceof List || value instanceof Map) cells.add(JSON.toJson(value));
             else cells.add(value.toString());
         }
