@@ -105,7 +105,10 @@ public class Renderer {
     }
 
     public boolean loadAndShow() {
-        File selected = chooseLocalFile(initialDirectory());
+        return openLocalFile(chooseLocalFile(initialDirectory()));
+    }
+
+    public boolean openLocalFile(File selected) {
         if (selected == null) return false;
 
         String path = selected.getAbsolutePath();

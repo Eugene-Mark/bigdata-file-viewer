@@ -143,7 +143,7 @@ public class Table {
         initTable();
         rows = null;
         start = page = requested = 0;
-        grid.setPlaceholder(new Label("Use File → Open File… to view a Parquet, ORC or Avro file."));
+        grid.setPlaceholder(new Label("Drop a Parquet, ORC or Avro file here, or choose File → Open File…"));
     }
 
     void choosePageSize(Window owner) {

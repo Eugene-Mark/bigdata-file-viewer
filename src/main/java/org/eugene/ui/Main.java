@@ -50,6 +50,7 @@ public class Main {
         var toolbar = menu.createToolbar(workspace.shortcut, inspector.shortcut,
                 analytics == null ? null : analytics.shortcut);
         root.getChildren().addAll(menu, toolbar, workspace, dashboard.statusBar());
+        FileDrop.install(root, renderer::openLocalFile);
     }
 
     /** Keep the same controls and divider position across collapse/expand cycles. */
