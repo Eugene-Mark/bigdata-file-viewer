@@ -11,6 +11,14 @@ import static org.junit.Assert.*;
 
 public class ViewerTest {
     @Test
+    public void acceptsOnlyPositivePageSizesThatFitInAnInteger() {
+        assertEquals(500, Table.parseSize(" 500 "));
+        for (String input : new String[]{"", "0", "-1", "1.5", "2147483648", "abc"}) {
+            assertEquals(input, 0, Table.parseSize(input));
+        }
+    }
+
+    @Test
     public void handlesEmptyExactAndPartialPages() {
         assertEquals(new Table.Page(0, 0), Table.Page.at(0, 0, 10));
         assertEquals(1, Table.Page.lastIndex(20, 10));

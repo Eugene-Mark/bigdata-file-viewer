@@ -35,7 +35,6 @@ public class Renderer {
     private TableRenderer tableRenderer;
     private DashboardRenderer dashboardRenderer;
 
-    private List<String> showingList;
     private ViewerRows rows;
 
     public Renderer(Stage stage) {
@@ -89,9 +88,8 @@ public class Renderer {
     private boolean display(Path path, ViewerRows source) {
         rows = source;
         CommonData data = VirtualDB.getInstance().getCommonData();
-        showingList = new ArrayList<>(data.getColumnToType().keySet());
         dashboardRenderer.refreshMetaInfo(data.getSchema(), path.toString(), VirtualDB.getInstance().getTableMeta());
-        refreshTable();
+        tableRenderer.refresh(columns(), rows);
         return true;
     }
 
@@ -161,21 +159,20 @@ public class Renderer {
         return input;
     }
 
+    public void closeFile() {
+        tableRenderer.clear();
+        dashboardRenderer.clear();
+        rows = null;
+        VirtualDB.getInstance().setCommonData(null);
+        VirtualDB.getInstance().setTableMeta(null);
+    }
+
     public ViewerRows rows() {
         return rows;
     }
 
     public List<String> columns() {
         return List.copyOf(VirtualDB.getInstance().getCommonData().getColumnToType().keySet());
-    }
-
-    public void refreshTable() {
-        refreshTable(showingList);
-    }
-
-    public void refreshTable(List<String> showingList) {
-        this.showingList = showingList;
-        tableRenderer.refresh(showingList, columns(), rows);
     }
 
     public void refreshAggregationPane(String columnName) {

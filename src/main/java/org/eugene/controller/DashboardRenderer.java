@@ -8,6 +8,8 @@ import java.util.Map;
 public class DashboardRenderer {
     private Dashboard dashboard;
 
+    public void clear() { dashboard.clear(); }
+
     public void setDashboard(Dashboard dashboard){
         this.dashboard = dashboard;
     }

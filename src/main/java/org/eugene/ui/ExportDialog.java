@@ -1,7 +1,7 @@
 package org.eugene.ui;
 
 import javafx.concurrent.Task;
-import javafx.css.PseudoClass;
+import java.util.prefs.Preferences;
 import javafx.beans.binding.Bindings;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
@@ -22,7 +22,9 @@ import java.util.Locale;
 final class ExportDialog {
     private ExportDialog() {}
 
-    static void show(Stage stage, Renderer renderer, Table table, String delimiter) {
+    static void show(Stage stage, Renderer renderer, Table table) {
+        var preferences = Preferences.userNodeForPackage(Main.class);
+        String delimiter = preferences.get("csvDelimiter", ",");
         var source = renderer.rows();
         var columns = renderer.columns();
         var options = choose(stage, source.supportsTypedExport(), source.size(), columns,
@@ -40,26 +42,24 @@ final class ExportDialog {
                     "Replace " + file + "?").showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
         }
         var target = file.toPath();
-        FileProgress.run(stage, "Export " + format.label, new Task<Void>() {
-            @Override protected Void call() throws Exception {
+        Boolean saved = FileProgress.run(stage, "Export " + format.label, new Task<Boolean>() {
+            @Override protected Boolean call() throws Exception {
                 RowExporter.write(target, source, columns, options,
                         n -> updateProgress(n, Math.max(1, options.count())));
-                return null;
+                return true;
             }
         });
+        if (Boolean.TRUE.equals(saved) && format == Format.CSV
+                && options.delimiter().length() <= Preferences.MAX_VALUE_LENGTH) {
+            preferences.put("csvDelimiter", options.delimiter());
+        }
     }
 
     // Snapshot the displayed rows before opening the dialog, even if another page is loading.
     static Options choose(Stage stage, boolean typed, long size, List<String> columns,
                           Table.Page page, List<String> visible, String delimiter) {
-        var dialog = new Dialog<Options>();
-        dialog.initOwner(stage);
-        dialog.setTitle("Export data");
+        var dialog = new ViewerDialog<Options>(stage, "Export data");
         var pane = dialog.getDialogPane();
-        pane.getStyleClass().add("export-dialog");
-        pane.getStylesheets().addAll(stage.getScene().getStylesheets());
-        var dark = PseudoClass.getPseudoClass("dark");
-        pane.pseudoClassStateChanged(dark, stage.getScene().getRoot().getPseudoClassStates().contains(dark));
 
         var format = new ComboBox<Format>();
         format.getItems().add(Format.CSV);
@@ -73,7 +73,10 @@ final class ExportDialog {
         rows.getSelectionModel().selectFirst();
         var fields = new ComboBox<String>();
         fields.getItems().add("All columns (" + columns.size() + ")");
-        if (!visible.isEmpty()) fields.getItems().add("Visible columns (" + visible.size() + ")");
+        if (!visible.isEmpty() && !visible.equals(columns)) {
+            fields.getItems().add("Selected columns (" + visible.size() + ")");
+        }
+        fields.setDisable(fields.getItems().size() == 1);
         fields.getSelectionModel().selectFirst();
 
         var separator = new TextField(delimiter);

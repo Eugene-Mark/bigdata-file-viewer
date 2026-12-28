@@ -2,7 +2,6 @@ package org.eugene.ui;
 
 import javafx.concurrent.Task;
 import javafx.scene.control.ButtonType;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.ProgressBar;
 import javafx.stage.Stage;
 
@@ -11,9 +10,7 @@ public final class FileProgress {
     private FileProgress() {}
 
     public static <T> T run(Stage owner, String title, Task<T> work) {
-        var dialog = new Dialog<Void>();
-        dialog.initOwner(owner);
-        dialog.setTitle(title);
+        var dialog = new ViewerDialog<Void>(owner, title);
         dialog.setHeaderText(title);
         var bar = new ProgressBar();
         bar.setPrefWidth(320);

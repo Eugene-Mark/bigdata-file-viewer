@@ -1,50 +1,41 @@
 package org.eugene.ui;
 
-import javafx.geometry.Insets;
 import javafx.scene.control.ButtonType;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
 
-import java.awt.*;
+import java.awt.Desktop;
 import java.net.URI;
+import java.util.Properties;
 
-public class AboutDialog {
-    Dialog dialog = new Dialog();
-
-    public void init(){
-        Label intro = new Label();
-        intro.setText("   Currently supported format: ");
-        Label parquet = new Label("      - Parquet");
-        Label orc = new Label("      - ORC");
-        Label avro = new Label("      - AVRO");
-        avro.setPadding(new Insets(0,0,5, 0));
-        Label author = new Label();
-        author.setText("   Author: " );
-        Hyperlink github = new Hyperlink();
-        github.setText("      github: Eugene");
-        github.setOnAction(event -> {
-            try {
-                Desktop.getDesktop().browse(new URI("https://github.com/Eugene-Mark/"));
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        });
-        Hyperlink so = new Hyperlink();
-        so.setText("      stack overflow: Eugene");
-        so.setOnAction(event -> {
-            try {
-                Desktop.getDesktop().browse(new URI("https://stackoverflow.com/users/3378204/eugene"));
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        });
-        dialog.getDialogPane().setContent(new VBox(intro, parquet, orc, avro, author, github, so));
-        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CLOSE);
+final class AboutDialog {
+    static void show(Stage stage) {
+        var dialog = new ViewerDialog<Void>(stage, "About Bigdata File Viewer");
+        var author = new Hyperlink("Eugene-Mark on GitHub");
+        author.setOnAction(event -> browse("https://github.com/Eugene-Mark"));
+        dialog.getDialogPane().setContent(new VBox(10, new Label("Bigdata File Viewer · " + version()),
+                new Label("Open and explore Parquet, ORC and Avro files."), author));
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dialog.showAndWait();
     }
 
-    public Dialog getDialog(){
-        return dialog;
+    private static String version() {
+        var properties = new Properties();
+        try (var in = Main.class.getResourceAsStream("/META-INF/maven/org.eugene/BigdataFileViewer/pom.properties")) {
+            if (in != null) properties.load(in);
+        } catch (java.io.IOException ignored) {
+            // Running from an IDE may omit Maven metadata.
+        }
+        return properties.getProperty("version", "Development build");
+    }
+
+    static void browse(String url) {
+        try {
+            Desktop.getDesktop().browse(URI.create(url));
+        } catch (Exception ex) {
+            Notifier.error("Could not launch the browser. Open " + url);
+        }
     }
 }
