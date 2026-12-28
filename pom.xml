@@ -13,7 +13,7 @@
 
   <groupId>org.eugene</groupId>
   <artifactId>BigdataFileViewer</artifactId>
-  <version>1.3-SNAPSHOT</version>
+  <version>1.5</version>
 
   <name>BigdataFileViewer</name>
   <!-- FIXME change it to the project's website -->
