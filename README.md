@@ -33,18 +33,19 @@ Try the demo with built-in samples, or install the desktop app to open your own 
 
 ## Usage
 
-1. Choose **File → Open** and select a Parquet, ORC or Avro file. For files without an extension, the viewer tries Parquet.
-2. Expand **Schema Information** to inspect field names and types.
-3. Under **View**, choose **Add/Remove Properties** to select columns. To change the page size, enter the maximum row count and select **Go**.
-4. Choose **File → Export** or click **Export** on the toolbar.
+1. Choose **File → Open File…** (Ctrl+O or ⌘O) for local files or **File → Open Remote** for HDFS and Amazon S3. Files without an extension are treated as Parquet.
+2. Use **View** or the toolbar to toggle **Schema Explorer** and **Parquet Inspector**. The inspector is available for Parquet files. **Analytics** appears when launched with `-a`. Switch between light and dark under **View → Theme**.
+3. Choose **Select Columns** (Ctrl+Shift+C or ⌘⇧C). Search by name to select or deselect just the matches. **Apply** updates the grid. Opening another file restores all columns.
+4. Change **Rows per page** below the grid or choose **View → Rows per Page…** for a custom size. The new page includes the first row of the previous page.
+5. Choose **File → Export…** (Ctrl+E or ⌘E) or click **Export** on the toolbar. **Close File** (Ctrl+W or ⌘W) leaves the viewer open.
 
 [Watch the desktop walkthrough (GIF)][2]
 
 ### Export
 
-Choose **All rows** or **Current page**, then **All columns** or **Visible columns**. The current page uses the rows on screen when the dialog opens. Export preserves source row order and writes incrementally. Text formats use UTF-8.
+Choose **All rows** or **Current page**, then **All columns** or **Selected columns**. Selected columns follow the grid order. This option appears only when the selection or order differs from the file. The current page uses the rows on screen when the dialog opens. Export preserves source row order and writes incrementally. Text formats use UTF-8.
 
-- **CSV** supports a custom delimiter and an optional header. The delimiter defaults to the value in Settings.
+- **CSV** supports a custom delimiter and an optional header. The viewer remembers the delimiter after a successful CSV export.
 - **JSON** writes an array of records with optional pretty printing. An empty file produces `[]`.
 - **JSON Lines** writes one compact record per line. An empty file produces zero lines.
 - **Excel** writes an `.xlsx` workbook. The dialog shows how many sheets the selected rows will need.
@@ -95,7 +96,7 @@ java -jar target/BigdataFileViewer-1.3-SNAPSHOT-jar-with-dependencies.jar
 
 The Parquet viewer reads the native Parquet schema and preserves column names such as `order-id` and `First Name`. The grid and CSV export interpret legacy [INT96][9] values as Julian day numbers and nanoseconds since midnight. Timestamps use the proleptic Gregorian calendar with up to nine fractional digits and no time zone conversion. Values outside years 0001–9999 or with invalid times of day appear as hexadecimal bytes, as do raw binary values.
 
-Opening a file still loads all display rows into memory. The page size only controls how many rows are shown at once.
+Local Parquet files use on-demand paging in viewer mode. ORC, Avro, remote reads and analytics mode can still load the full dataset into memory.
 
 ## Contributing
 

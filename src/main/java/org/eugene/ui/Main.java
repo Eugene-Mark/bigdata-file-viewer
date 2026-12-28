@@ -45,7 +45,7 @@ public class Main {
                 ? new Dock(grid, dashboard.analysis(), "Analytics", Side.BOTTOM, .68, ViewerIcon.ANALYTICS) : null;
         Dock inspector = new Dock(analytics == null ? grid : analytics, dashboard.inspector(),
                 "Parquet Inspector", Side.RIGHT, .68, ViewerIcon.INSPECTOR);
-        Dock workspace = new Dock(inspector, dashboard.schema(), "Schema", Side.LEFT, .26, ViewerIcon.SCHEMA);
+        Dock workspace = new Dock(inspector, dashboard.schema(), "Schema Explorer", Side.LEFT, .26, ViewerIcon.SCHEMA);
         VBox.setVgrow(workspace, Priority.ALWAYS);
         var toolbar = menu.createToolbar(workspace.shortcut, inspector.shortcut,
                 analytics == null ? null : analytics.shortcut);
@@ -62,13 +62,12 @@ public class Main {
         private final Side side;
         private final String name;
         private double position;
-        private boolean expanded;
 
         Dock(Node content, Node tool, String name, Side side, double position, ViewerIcon icon) {
             this.side = side;
             this.name = name;
             this.position = position;
-            expanded = side != Side.RIGHT;
+            shortcut.setSelected(side != Side.RIGHT);
             split.setOrientation(side == Side.BOTTOM ? Orientation.VERTICAL : Orientation.HORIZONTAL);
             split.getItems().add(content);
             setCenter(split);
@@ -79,13 +78,10 @@ public class Main {
             heading.getStyleClass().add("heading");
             shortcut.setGraphic(icon.create());
             shortcut.setAccessibleText("Toggle " + name);
-            shortcut.setOnAction(event -> toggle.fire());
+            shortcut.selectedProperty().addListener((observable, old, selected) -> update());
             shortcut.visibleProperty().bind(tool.visibleProperty());
             shortcut.managedProperty().bind(shortcut.visibleProperty());
-            toggle.setOnAction(event -> {
-                expanded = !expanded;
-                update();
-            });
+            toggle.setOnAction(event -> shortcut.fire());
             shortcut.visibleProperty().addListener((observable, old, visible) -> update());
             update();
         }
@@ -100,6 +96,7 @@ public class Main {
             setBottom(null);
             if (!shortcut.isVisible()) return;
 
+            boolean expanded = shortcut.isSelected();
             if (expanded) {
                 heading.setRight(toggle);
                 panel.setTop(heading);
@@ -121,7 +118,6 @@ public class Main {
             };
             toggle.setGraphic(arrow.create());
             String action = (expanded ? "Collapse " : "Expand ") + name;
-            shortcut.setSelected(expanded);
             shortcut.setTooltip(new Tooltip(action));
             toggle.setAccessibleText(action);
             toggle.setTooltip(new Tooltip(action));

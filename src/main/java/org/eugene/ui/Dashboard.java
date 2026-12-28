@@ -48,6 +48,16 @@ public class Dashboard {
         return bar;
     }
 
+    public void clear() {
+        rows = 0;
+        inspector.load(null);
+        schema.clear();
+        stage.setTitle("Bigdata File Viewer");
+        summary.setTooltip(null);
+        summary.setText("Ready");
+        analysis.getChildren().setAll(new Label("Open a file and select a cell to analyze its column"));
+    }
+
     public void refresh(String json, String path, TableMeta meta) {
         rows = meta.getRow();
         inspector.load(meta.getParquetLayout());

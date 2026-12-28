@@ -3,6 +3,11 @@ package org.eugene.ui;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Pos;
 import javafx.concurrent.Task;
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextField;
 import javafx.stage.WindowEvent;
 import org.eugene.controller.ViewerRows;
@@ -18,9 +23,11 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import javafx.stage.Window;
 import org.eugene.controller.Renderer;
 import org.eugene.persistent.VirtualDB;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 
@@ -43,7 +50,8 @@ public class Table {
     private ViewerRows rows;
     private long page;
     private long requested;
-    private int pageSize;
+    private int pageSize = 1000;
+    private final MenuButton sizeButton = new MenuButton("1,000");
     private long start;
 
     public Table(Stage stage, Renderer renderer) {
@@ -91,7 +99,23 @@ public class Table {
             cancelRead();
             updatePager();
         });
-        HBox pager = new HBox(6, range, cancel, spacer, first, previous, current, total, next, last);
+        for (int size : List.of(100, 500, 1000, 5000, 10000)) {
+            var option = new MenuItem(String.format(Locale.US, "%,d", size));
+            option.setOnAction(event -> changePageSize(size));
+            sizeButton.getItems().add(option);
+        }
+        var custom = new MenuItem("Custom…");
+        custom.setOnAction(event -> choosePageSize(grid.getScene().getWindow()));
+        sizeButton.getItems().add(custom);
+        sizeButton.setAccessibleText("Rows per page");
+        var caption = new Label("Rows per page");
+        caption.setLabelFor(sizeButton);
+        HBox pager = new HBox(6, range, cancel, spacer, caption, sizeButton, first, previous, current, total, next, last);
+        caption.visibleProperty().bind(pager.widthProperty().greaterThan(660));
+        caption.managedProperty().bind(caption.visibleProperty());
+        sizeButton.visibleProperty().bind(pager.widthProperty().greaterThan(480));
+        sizeButton.managedProperty().bind(sizeButton.visibleProperty());
+        range.setMinWidth(0);
         pager.getStyleClass().add("pager");
         first.setAccessibleText("First page");
         previous.setAccessibleText("Previous page");
@@ -102,9 +126,48 @@ public class Table {
         next.setOnAction(event -> showPage(requested + 1));
         last.setOnAction(event -> showPage(lastPage()));
         box.getChildren().setAll(grid, pager);
-        grid.setPlaceholder(new Label("Use File → Open to view a Parquet, ORC or Avro file."));
+        clear();
         pager.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(grid.getColumns()));
         pager.managedProperty().bind(pager.visibleProperty());
+    }
+
+    BooleanBinding noFile() {
+        return Bindings.isEmpty(grid.getColumns());
+    }
+
+    public void clear() {
+        cancelRead();
+        grid.getItems().clear();
+        initTable();
+        rows = null;
+        start = page = requested = 0;
+        grid.setPlaceholder(new Label("Use File → Open File… to view a Parquet, ORC or Avro file."));
+    }
+
+    void choosePageSize(Window owner) {
+        var dialog = new ViewerDialog<Integer>(owner, "Rows per Page");
+        var input = new TextField(Integer.toString(pageSize));
+        input.setAccessibleText("Rows per page");
+        var pane = dialog.getDialogPane();
+        pane.setContent(new VBox(10, new Label("Rows per page"), input));
+        var apply = new ButtonType("Apply", javafx.scene.control.ButtonBar.ButtonData.OK_DONE);
+        pane.getButtonTypes().addAll(apply, ButtonType.CANCEL);
+        pane.lookupButton(apply).disableProperty().bind(Bindings.createBooleanBinding(
+                () -> parseSize(input.getText()) == 0, input.textProperty()));
+        dialog.setResultConverter(button -> button == apply ? parseSize(input.getText()) : null);
+        dialog.showAndWait().ifPresent(this::changePageSize);
+    }
+
+    static int parseSize(String text) {
+        try {
+            return Math.max(0, Integer.parseInt(text.strip()));
+        } catch (NumberFormatException invalid) {
+            return 0;
+        }
+    }
+
+    private void changePageSize(int size) {
+        if (size != pageSize) showPage(start / size, size);
     }
 
     private Runnable onColumnsChanged = () -> {};
@@ -117,7 +180,7 @@ public class Table {
         TableColumn<List<String>, ?> match = null;
         for (var column : grid.getColumns()) {
             column.getStyleClass().remove("schema-match");
-            if (name != null && name.equals(column.getUserData())) match = column;
+            if (column.isVisible() && name != null && name.equals(column.getUserData())) match = column;
         }
         if (match == null) return false;
         match.getStyleClass().add("schema-match");
@@ -125,20 +188,28 @@ public class Table {
         return true;
     }
 
-    public void initTable() {
+    private void initTable() {
         grid.getSelectionModel().clearSelection();
         grid.getColumns().clear();
         grid.setPlaceholder(new Label("No rows"));
     }
 
-    public void refresh(List<String> showing, List<String> properties, ViewerRows data) {
-        long offset = rows == data ? start : 0;
+    void selectColumns(List<String> names) {
+        var selected = new HashSet<>(names);
+        if (selected.isEmpty()) return;
+        grid.getSelectionModel().clearSelection();
+        for (var column : grid.getColumns()) {
+            if (column.getUserData() instanceof String name) column.setVisible(selected.contains(name));
+        }
+        onColumnsChanged.run();
+    }
+
+    public void refresh(List<String> names, ViewerRows data) {
         cancelRead();
         grid.getItems().clear();
         start = page = 0;
         initTable();
         rows = data;
-        pageSize = Constants.MAX_ROW_NUM;
         TableColumn<List<String>, String> numbers = new TableColumn<>("#");
         numbers.setSortable(false);
         numbers.setReorderable(false);
@@ -154,9 +225,8 @@ public class Table {
         grid.getColumns().add(numbers);
 
         var types = VirtualDB.getInstance().getCommonData().getColumnToType();
-        for (int i = 0; i < properties.size(); i++) {
-            String name = properties.get(i);
-            if (!showing.contains(name)) continue;
+        for (int i = 0; i < names.size(); i++) {
+            String name = names.get(i);
             int index = i;
             var column = new TableColumn<List<String>, String>();
             column.setUserData(name);
@@ -176,7 +246,7 @@ public class Table {
             });
             grid.getColumns().add(column);
         }
-        showPage(offset / pageSize);
+        showPage(0);
         onColumnsChanged.run();
     }
 
@@ -213,22 +283,29 @@ public class Table {
     }
 
     private void showPage(long index) {
-        Page window = Page.at(index, rows.size(), pageSize);
+        showPage(index, pageSize);
+    }
+
+    private void showPage(long index, int limit) {
+        Page window = Page.at(index, rows.size(), limit);
         cancelRead();
         ViewerRows source = rows;
-        int limit = pageSize;
         var task = new Task<List<List<String>>>() {
             @Override protected List<List<String>> call() throws Exception {
                 return source.read(window.from(), limit);
             }
         };
         pending = task;
-        requested = index;
+        requested = limit == pageSize ? index : page;
         updatePager();
+        if (limit != pageSize) range.setText("Updating page size…");
         task.setOnSucceeded(event -> {
             // A newer page or file may have superseded an already completed task.
             if (pending != task) return;
             pending = null;
+            // Commit size and page together so cancellation leaves the previous page usable.
+            pageSize = limit;
+            sizeButton.setText(String.format(Locale.US, "%,d", limit));
             page = index;
             start = window.from();
             grid.getSelectionModel().clearSelection();

@@ -1,167 +1,94 @@
 package org.eugene.ui;
 
-import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
+import javafx.scene.control.*;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
-import javafx.scene.control.*;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
+import org.apache.commons.lang3.SystemUtils;
 import org.apache.hadoop.fs.Path;
 import org.eugene.controller.Renderer;
+import org.eugene.persistent.VirtualDB;
 
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+
+import static javafx.scene.input.KeyCombination.*;
 
 public class CustomizedMenuBar extends MenuBar {
-    private final MenuItem localFileSystemItem = new MenuItem("Local File System");
     private final RadioMenuItem light = new RadioMenuItem("Light");
     private final RadioMenuItem dark = new RadioMenuItem("Dark");
+    private final Menu view = new Menu("View");
+    private final Menu themeMenu;
+    private final MenuItem open;
     private final MenuItem export;
-    private final TextField textField;
-    private final Button goButton;
-    private final MenuItem selectPropertiesMenuItem;
-    private final TextField csvDelimiterField = new TextField();
-    private final Button setDelimiterButton;
+    private final MenuItem columns;
 
-    public CustomizedMenuBar(Stage stage, Renderer renderer, Table table){
-        //File menu
-        Menu file = new Menu();
-        file.setText("File");
-        Menu open = new Menu("Open");
-        localFileSystemItem.setOnAction(event -> {
-            boolean status = renderer.loadAndShow();
-            if (status){
-                enableAll();
-            }
-        });
+    public CustomizedMenuBar(Stage stage, Renderer renderer, Table table) {
+        open = action("Open File…", renderer::loadAndShow, KeyCode.O);
+        Menu remote = new Menu("Open Remote");
+        remote.getItems().addAll(action("HDFS…", () -> {
+            var dialog = new SetHDFSDialog();
+            dialog.init(stage, renderer);
+            dialog.getDialog().showAndWait().map(Path::new).ifPresent(renderer::loadAndShow);
+        }), action("Amazon S3…", () -> {
+            var dialog = new SetAWSDialog();
+            dialog.init(stage, renderer);
+            dialog.getDialog().showAndWait().ifPresent(renderer::loadAndShow);
+        }));
+        export = action("Export…", () -> ExportDialog.show(stage, renderer, table), KeyCode.E);
+        var close = action("Close File", renderer::closeFile, KeyCode.W);
+        var exit = action("Exit", stage::close, KeyCode.Q);
+        if (SystemUtils.IS_OS_WINDOWS) exit.setAccelerator(new KeyCodeCombination(KeyCode.F4, ALT_DOWN));
+        Menu file = new Menu("File");
+        file.getItems().addAll(open, remote, new SeparatorMenuItem(), export, close, new SeparatorMenuItem(), exit);
 
-        MenuItem HDFSItem = new MenuItem("HDFS");
-        SetHDFSDialog setHDFSDialog = new SetHDFSDialog();
-        HDFSItem.setOnAction(event -> {
-            boolean status = false;
-            setHDFSDialog.init(stage, renderer);
-            Optional<String> result = setHDFSDialog.getDialog().showAndWait();
-            if(result.isPresent()){
-                Path path = new Path(result.get());
-                status = renderer.loadAndShow(path);
-            }
-            if (status){
-                enableAll();
-            }
-        });
+        columns = action("Select Columns…", () -> ColumnDialog.show(stage,
+                VirtualDB.getInstance().getCommonData().getColumnToType(), table.visibleColumns())
+                .ifPresent(table::selectColumns));
+        columns.setAccelerator(new KeyCodeCombination(KeyCode.C, SHORTCUT_DOWN, SHIFT_DOWN));
+        var pageSize = action("Rows per Page…", () -> table.choosePageSize(stage));
+        var noFile = table.noFile();
+        for (var item : List.of(export, close, columns, pageSize)) item.disableProperty().bind(noFile);
+        view.getItems().addAll(columns, pageSize);
+        themeMenu = appearance(stage);
 
-        MenuItem AWSItem = new MenuItem("AWS");
-        SetAWSDialog setAWSDialog = new SetAWSDialog();
-        AWSItem.setOnAction(event -> {
-            boolean status = false;
-            setAWSDialog.init(stage, renderer);
-            Optional<Map<String, String>> result = setAWSDialog.getDialog().showAndWait();
-            if(result.isPresent()){
-                status = renderer.loadAndShow(result.get());
-            }
-            if (status){
-                enableAll();
-            }
-        });
+        Menu help = new Menu("Help");
+        String repo = "https://github.com/Eugene-Mark/bigdata-file-viewer";
+        help.getItems().addAll(link("Documentation", repo + "#usage"),
+                link("Project Website", "https://eugene-mark.github.io/bigdata-file-viewer/"),
+                link("GitHub Repository", repo), link("Report an Issue", repo + "/issues/new"),
+                new SeparatorMenuItem(), action("About Bigdata File Viewer", () -> AboutDialog.show(stage)));
+        getMenus().addAll(file, view, help);
+    }
 
-        open.getItems().add(localFileSystemItem);
-        open.getItems().add(HDFSItem);
-        open.getItems().add(AWSItem);
+    private static MenuItem action(String text, Runnable run) {
+        var item = new MenuItem(text);
+        item.setOnAction(event -> run.run());
+        return item;
+    }
 
-        export = new MenuItem("Export…");
-        export.setOnAction(event -> ExportDialog.show(stage, renderer, table, csvDelimiterField.getText()));
-        MenuItem close = new MenuItem("Close");
-        close.setOnAction(event -> {
-            stage.close();
-        });
-        file.getItems().add(open);
-        file.getItems().add(export);
-        file.getItems().add(close);
+    private static MenuItem action(String text, Runnable run, KeyCode key) {
+        var item = action(text, run);
+        item.setAccelerator(new KeyCodeCombination(key, SHORTCUT_DOWN));
+        return item;
+    }
 
-        //View menu
-        Menu view = new Menu();
-        view.setText("View");
-        CustomMenuItem pageRowNumItem = new CustomMenuItem();
-        Label label = new Label("  Maximum Row Number per Page");
-        label.setPadding(new Insets(5,0,5,0));
-        textField = new TextField();
-        textField.setText(String.valueOf(Constants.MAX_ROW_NUM));
-        goButton = new Button("Go");
-        goButton.setOnAction(event -> {
-            try {
-                int pageRowNum = Integer.parseInt(textField.getText());
-                if (pageRowNum <= 0){
-                    Notifier.error("Positive Integer required");
-                    textField.clear();
-                    return;
-                }
-                Constants.MAX_ROW_NUM = pageRowNum;
-                renderer.refreshTable();
-            }catch(Exception e){
-                Notifier.error("Positive Integer required");
-                textField.clear();
-                return;
-            }
-        });
-        HBox hbox = new HBox(textField, goButton);
-        VBox vbox = new VBox(label, hbox);
-        pageRowNumItem.setContent(vbox);
-        view.getItems().addAll(appearance(stage), new SeparatorMenuItem(), pageRowNumItem);
+    private static MenuItem link(String text, String url) {
+        return action(text, () -> AboutDialog.browse(url));
+    }
 
-        selectPropertiesMenuItem = new MenuItem();
-        selectPropertiesMenuItem.setText("Add/Remove Properties");
-        SelectPropertyDialog selectPropertyDialog = new SelectPropertyDialog();
-        selectPropertiesMenuItem.setOnAction(event -> {
-            selectPropertyDialog.init(stage, renderer);
-            Optional<List<String>> result = selectPropertyDialog.getDialog().showAndWait();
-            result.ifPresent(renderer::refreshTable);
-        });
-        view.getItems().add(selectPropertiesMenuItem);
-
-        this.getMenus().add(file);
-        this.getMenus().add(view);
-
-        //Settings menu
-        Menu settings = new Menu();
-        settings.setText("Settings");
-        CustomMenuItem csvDelimiterItem = new CustomMenuItem();
-        Label delimiterLabel = new Label("  Output CSV's delimiter");
-        delimiterLabel.setPadding(new Insets(5,0,5,0));
-        csvDelimiterField.setText(",");
-        setDelimiterButton = new Button("Set");
-        setDelimiterButton.setOnAction(event -> {
-            if (csvDelimiterField.getText().isEmpty()) {
-                Notifier.error("No delimiter provided, comma is used by default");
-                csvDelimiterField.setText(",");
-            }
-        });
-        HBox settingsHBox = new HBox(csvDelimiterField, setDelimiterButton);
-        VBox settingsVBox = new VBox(delimiterLabel, settingsHBox);
-        csvDelimiterItem.setContent(settingsVBox);
-        settings.getItems().add(csvDelimiterItem);
-        this.getMenus().add(settings);
-
-        //About menu
-        Menu about = new Menu();
-        about.setText("About");
-        MenuItem aboutItem = new MenuItem();
-        aboutItem.setText("About");
-        aboutItem.setOnAction(event -> {
-            AboutDialog aboutDialog = new AboutDialog();
-            aboutDialog.init();
-            aboutDialog.getDialog().show();
-        });
-        about.getItems().add(aboutItem);
-        this.getMenus().add(about);
-
-        disableAll();
+    private static CheckMenuItem panel(String name, ToggleButton button) {
+        var item = new CheckMenuItem(name);
+        item.selectedProperty().bindBidirectional(button.selectedProperty());
+        item.disableProperty().bind(button.visibleProperty().not());
+        return item;
     }
 
     private Menu appearance(Stage stage) {
-        Menu appearance = new Menu("Appearance");
+        Menu appearance = new Menu("Theme");
         ToggleGroup group = new ToggleGroup();
         var preferences = java.util.prefs.Preferences.userNodeForPackage(Main.class);
         var root = stage.getScene().getRoot();
@@ -183,13 +110,18 @@ public class CustomizedMenuBar extends MenuBar {
     }
 
     HBox createToolbar(ToggleButton schema, ToggleButton inspector, ToggleButton analytics) {
+        view.getItems().addAll(new SeparatorMenuItem(), panel("Schema Explorer", schema),
+                panel("Parquet Inspector", inspector));
+        if (analytics != null) view.getItems().add(panel("Analytics", analytics));
+        view.getItems().addAll(new SeparatorMenuItem(), themeMenu);
+
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         HBox bar = new HBox(5,
-                shortcut("Open", "Open local file", ViewerIcon.OPEN, localFileSystemItem),
+                shortcut("Open", "Open local file", ViewerIcon.OPEN, open),
                 shortcut("Export", "Export data", ViewerIcon.EXPORT, export),
                 new Separator(Orientation.VERTICAL),
-                shortcut("Columns", "Select columns", ViewerIcon.COLUMNS, selectPropertiesMenuItem),
+                shortcut("Select Columns", "Select columns", ViewerIcon.COLUMNS, columns),
                 spacer, schema, inspector);
         bar.getStyleClass().add("viewer-toolbar");
         if (analytics != null) bar.getChildren().add(analytics);
@@ -218,21 +150,4 @@ public class CustomizedMenuBar extends MenuBar {
         return button;
     }
 
-    private void disableAll(){
-        export.setDisable(true);
-        textField.setDisable(true);
-        goButton.setDisable(true);
-        csvDelimiterField.setDisable(true);
-        setDelimiterButton.setDisable(true);
-        selectPropertiesMenuItem.setDisable(true);
-    }
-
-    private void enableAll(){
-        export.setDisable(false);
-        textField.setDisable(false);
-        goButton.setDisable(false);
-        csvDelimiterField.setDisable(false);
-        setDelimiterButton.setDisable(false);
-        selectPropertiesMenuItem.setDisable(false);
-    }
 }

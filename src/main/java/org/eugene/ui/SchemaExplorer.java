@@ -130,6 +130,16 @@ final class SchemaExplorer extends VBox {
         return button;
     }
 
+    void clear() {
+        formatted = "";
+        json.clear();
+        json.getUndoManager().forgetHistory();
+        roots = List.of();
+        original = null;
+        search.clear();
+        filter("");
+    }
+
     void load(String raw) {
         var parsed = JsonParser.parseString(raw);
         formatted = new GsonBuilder().setPrettyPrinting().serializeNulls().disableHtmlEscaping().create().toJson(parsed);

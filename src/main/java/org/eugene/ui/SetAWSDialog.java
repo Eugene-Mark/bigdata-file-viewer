@@ -5,18 +5,15 @@ import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import org.eugene.controller.Renderer;
-import org.springframework.beans.factory.annotation.Value;
 
 import java.util.HashMap;
 import java.util.Map;
 
 public class SetAWSDialog {
     private Dialog<Map<String, String>> dialog;
-    @Value("${aws-dialog-width}")
-    private int dialogWidth;
     public void init(Stage stage, Renderer renderer) {
-        dialog = new Dialog<>();
-        dialog.setWidth(dialogWidth);
+        dialog = new ViewerDialog<>(stage, "Open from Amazon S3");
+        dialog.getDialogPane().setPrefWidth(420);
         VBox vBox = new VBox();
         Label bucketNameLabel = new Label();
         bucketNameLabel.setText("Bucket Name:  ");
@@ -39,7 +36,7 @@ public class SetAWSDialog {
         Label secretKeyLabel = new Label();
         secretKeyLabel.setText("Secret Key:  ");
         secretKeyLabel.setPadding(new Insets(5,0,5,5));
-        TextField secretKeyTF = new TextField();
+        TextField secretKeyTF = new PasswordField();
         secretKeyTF.setPromptText("secret key");
 
         Label regionLabel = new Label();
@@ -59,8 +56,8 @@ public class SetAWSDialog {
         vBox.getChildren().add(regionLabel);
         vBox.getChildren().add(regionTF);
 
-        ButtonType okButtonType = new ButtonType("OK", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().add(okButtonType);
+        ButtonType okButtonType = new ButtonType("Open", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(okButtonType, ButtonType.CANCEL);
         dialog.setResultConverter(dialogButton -> {
             if (dialogButton == okButtonType) {
                 Map<String, String > result = new HashMap<>();
@@ -79,7 +76,6 @@ public class SetAWSDialog {
             return null;
         });
         dialog.getDialogPane().setContent(vBox);
-        dialog.setTitle("Set AWS Credential");
     }
 
     public Dialog<Map<String, String>> getDialog() {
