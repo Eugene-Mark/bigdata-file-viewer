@@ -113,3 +113,17 @@ button{padding:10px 14px}
   .steps button[aria-pressed=false] span{display:none}
   .steps button{padding:10px 12px}
 }
+.proof{display:grid;grid-template-columns:repeat(3,1fr) auto;align-items:center;gap:20px;border-block:var(--line);padding:22px 0;margin-bottom:32px}
+.proof div{color:#37594c;font-size:15px;line-height:1.5}
+.proof strong{display:block;font-size:clamp(26px,2.6vw,38px);line-height:1.2;letter-spacing:-.055em;color:var(--ink);margin-bottom:4px}
+.proof a{color:#075a42;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+@media(max-width:800px){
+  .proof{grid-template-columns:repeat(3,1fr);gap:14px}
+  .proof a{grid-column:1/-1}
+}
+@media(max-width:560px){
+  .proof{grid-template-columns:1fr;gap:10px;padding:16px 0;margin-bottom:20px}
+  .proof div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px}
+  .proof strong{font-size:22px}
+  .proof a{margin-top:4px}
+}

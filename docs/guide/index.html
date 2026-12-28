@@ -33,13 +33,12 @@
 </div>
 <article>
 <h1 id="start">Your first Parquet file</h1>
-<p class="intro">What color was the second item in order 71001? Find the answer in a small file with nested products, shipping addresses and optional fields.</p>
+<p class="intro">Open the sample file, view the full contents of a cell and export the orders to Excel.</p>
 <p class="callout">This guide covers the <strong>v1.5 preview</strong>. The v1.4 installers have an older interface. <a href="#install">Choose a build</a> before following along.</p>
 <a class="button" href="../samples/orders-nested.parquet" download>Download orders-nested.parquet ↓</a>
 <ol>
 <li>Drop the sample onto the desktop window or choose <strong>File → Open File…</strong>. Check the status bar for 24 rows and 7 columns.</li>
-<li>Double-click the first row’s <strong>items</strong> cell. In <strong>Tree</strong>, search for <code>mint</code> and press Enter.</li>
-<li>Choose <strong>Copy Path</strong>. You should get <code>items[1].options.color</code>. Array positions start at zero, so <code>[1]</code> is the second product.</li>
+<li>Double-click the first cell in the <strong>items</strong> column. In <strong>Cell Inspector</strong>, switch to <strong>JSON</strong> to see the full list of products.</li>
 <li>Press Esc. Choose <strong>File → Export…</strong>, select <strong>Excel (.xlsx)</strong> and click <strong>Save as…</strong> to save all 24 orders.</li>
 </ol>
 <a href="../images/viewer.png"><img src="../images/viewer.png" alt="The items cell selected in order 71001, with the schema tree on the left"></a>
@@ -54,26 +53,36 @@ java -jar target/BigdataFileViewer-1.3-SNAPSHOT-jar-with-dependencies.jar</code>
 <p>Check that Maven reports Java 17. The snapshot filename reflects the current Maven build version. Maven resolves JavaFX for your platform.</p>
 <h2 id="browse">Browse large Parquet files</h2>
 <p>Drop one local file onto the grid, even when a different file is open. The viewer accepts Parquet, ORC and Avro and treats an extensionless file as Parquet. The file chooser remembers the directory of the last successful local open.</p>
-<p>For local Parquet in viewer mode, the app reads the footer to locate row groups. It loads the requested page on demand. Large row groups and wide records can still require substantial memory.</p>
+<p><strong>Lazy loading</strong> lets you browse local Parquet files larger than the Java heap. In viewer mode, the app reads row counts from the footer and uses them to find the row groups containing your page. It skips earlier groups and keeps just the requested rows in the grid.</p>
+<p>In a v1.5 preview test, we opened a <strong>2.05 GB file with 100 million orders</strong> using a <strong>1 GiB Java heap limit</strong>. With 1,000 rows per page, we checked pages 1, 50,001 and 100,000. The last page ran from order 99,999,001 to 100,000,000.</p>
+<a href="../images/large.png"><img loading="lazy" src="../images/large.png" alt="The final 1,000 rows of a 100-million-row local Parquet file"></a>
+<details><summary>Reproduce the lazy loading test</summary>
+<p>Use the <a href="#install">source build</a> and run these commands from the repository root. Allow several gigabytes of free disk space. The generator writes a new file in your working directory.</p>
+<pre><code>mvn -f tools/data-generator/pom.xml clean verify
+java -jar tools/data-generator/target/data-generator.jar --template order --format parquet --rows 100000000
+java -Xmx1g -jar target/BigdataFileViewer-1.3-SNAPSHOT-jar-with-dependencies.jar</code></pre>
+<p>Open <code>order-100000000-rows.parquet</code> in the app. The test used seven columns, Snappy compression and an 8 MiB row group target. Our file occupied 2,053,741,125 bytes.</p>
+<p><code>-Xmx1g</code> caps the Java heap. The process also uses native memory. The reader can decode earlier rows within a matching group, so unusually large groups or wide records may still need more heap.</p>
+</details>
 <ul>
 <li><strong>Jump to a page.</strong> Enter the page number below the grid and press Enter. Use the arrows for first, previous, next and last.</li>
 <li><strong>Adjust page size.</strong> Use the dropdown or <strong>View → Rows per Page…</strong>. The new page includes the first row you were viewing.</li>
-<li><strong>Choose columns.</strong> Open <strong>View → Select Columns…</strong>. Search, check the fields you need and choose <strong>Apply</strong>. Select All and Deselect All affect the matches. Drag a column header to reorder it. Opening another file restores all columns.</li>
+<li><strong>Choose columns.</strong> Open <strong>View → Select Columns…</strong>. Search by column name, check the fields you need and choose <strong>Apply</strong>. Select All and Deselect All affect the matches. Drag a column header to reorder it. Opening another file restores all columns.</li>
 </ul>
 <p class="callout">ORC, Avro, remote files and analytics mode can load the entire dataset into memory. For a large remote Parquet file, download a local copy and open it without <code>-a</code>.</p>
 <h2 id="copy">Copy cells and rows</h2>
 <p>Select a cell and press <strong>Ctrl+C</strong> or <strong>⌘C</strong> to copy its complete text, including anything hidden by an ellipsis. Shift-click the opposite corner to select a rectangle. Click a row number to select the entire visible row.</p>
 <p>Right-click the selection and choose <strong>Copy with Headers</strong> to paste column names and tab-separated data into a spreadsheet. The selection follows the visible column order and excludes the row numbers. Use Export for multiple pages.</p>
 <h2 id="schema">Schema Explorer</h2>
-<p>Choose <strong>View → Schema Explorer</strong> to see the fields a record can contain. Search for <code>sku</code> in Tree and press Enter. Use the arrows to expand individual branches or the toolbar to expand or collapse all. Copy a selected field path with Ctrl+C or ⌘C.</p>
+<p>Choose <strong>View → Schema Explorer</strong> to see the fields a record can contain. In <strong>Tree</strong>, type <code>sku</code> to find that field in the schema. Use the arrows to expand individual branches or the toolbar to expand or collapse all. Copy a selected field path with Ctrl+C or ⌘C.</p>
 <p>Switch to <strong>JSON</strong> to select a fragment with the mouse. The copy icon copies the complete formatted schema. To see the actual products in a specific order, open Cell Inspector.</p>
 <h2 id="cell">Cell Inspector</h2>
-<p>Double-click a data cell. Long text wraps in the resizable dialog. For nested objects and arrays, switch between a searchable tree and formatted JSON. In the sample, compare row 6’s empty array <code>[]</code> with row 7’s missing <code>NULL</code> value.</p>
+<p>Double-click a data cell. Long text wraps in the resizable dialog. For nested objects and arrays, switch between <strong>Tree</strong> and formatted <strong>JSON</strong>. The search box in Tree looks only inside the open cell. It leaves the grid unchanged. In the sample, compare row 6’s empty array <code>[]</code> with row 7’s missing <code>NULL</code> value.</p>
 <div class="shots">
 <a href="../images/cell.png"><img loading="lazy" src="../images/cell.png" alt="Tree showing navy and mint under the two products"></a>
 <a href="../images/json.png"><img loading="lazy" src="../images/json.png" alt="The same items array displayed as formatted JSON"></a>
 </div>
-<p><strong>Copy Value</strong> copies the selected value. <strong>Copy Path</strong> keeps the original array index even when you filter the tree. The copy icon copies the entire JSON value. In the JSON view you can also select just part of the text. For raw byte columns in paged Parquet files, switch between <strong>Hex</strong> and <strong>Base64</strong>.</p>
+<p><strong>Copy Value</strong> copies the selected value. <strong>Copy Path</strong> keeps the original array index even when you search within the cell. The copy icon copies the entire JSON value. In the JSON view you can also select just part of the text. For raw byte columns in paged Parquet files, switch between <strong>Hex</strong> and <strong>Base64</strong>.</p>
 <h2 id="layout">Parquet Inspector</h2>
 <p>Open a Parquet file and choose <strong>View → Parquet Inspector</strong>. The right panel starts closed. Click a row to expand it and click again to collapse it.</p>
 <a href="../images/layout.png"><img loading="lazy" src="../images/layout.png" alt="The sample has one row group covering rows 1–24, 13 column chunks and one metadata entry"></a>

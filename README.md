@@ -11,6 +11,8 @@ Open **Parquet, ORC and Avro** files on macOS, Windows and Linux. Browse records
 
 > **Version note** — The installers are for v1.4. The screenshots and instructions below cover the upcoming **v1.5**. [Build from source](#build) to try these features now.
 
+**Lazy loading for local Parquet** lets you browse files larger than the Java heap. In the [v1.5 preview test][browse], we opened a 2.05 GB file with 100 million orders and jumped to page 100,000 with a 1 GiB heap limit.
+
 [![Nested orders in the desktop app with Schema Explorer, the data grid and Parquet Inspector](docs/images/layout.png)][guide]
 
 ## Features
@@ -45,9 +47,8 @@ Open **Parquet, ORC and Avro** files on macOS, Windows and Linux. Browse records
 Try the [nested orders sample](docs/samples/orders-nested.parquet) with a v1.5 build.
 
 1. Drop the downloaded file onto the viewer. Look for 24 rows and seven columns.
-2. Double-click **items** in the first row. Search for `mint` and press Enter.
-3. Choose **Copy Path** to get `items[1].options.color`. Press Esc to return to the grid.
-4. Choose **File → Export…** and select Excel to save the orders as a workbook.
+2. Double-click the first cell in **items**. Switch to **JSON** in **Cell Inspector** to see the full list of products.
+3. Press Esc. Choose **File → Export…** and select Excel to save the orders as a workbook.
 
 [Read the full user guide][guide] · [Export options and type mappings][export] · [Troubleshooting][help]
 
