@@ -57,7 +57,7 @@ public class CustomizedMenuBar extends MenuBar {
 
         Menu help = new Menu("Help");
         String repo = "https://github.com/Eugene-Mark/bigdata-file-viewer";
-        help.getItems().addAll(link("Documentation", repo + "#usage"),
+        help.getItems().addAll(link("Documentation", "https://eugene-mark.github.io/bigdata-file-viewer/guide/"),
                 link("Project Website", "https://eugene-mark.github.io/bigdata-file-viewer/"),
                 link("GitHub Repository", repo), link("Report an Issue", repo + "/issues/new"),
                 new SeparatorMenuItem(), action("About Bigdata File Viewer", () -> AboutDialog.show(stage)));

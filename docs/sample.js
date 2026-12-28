@@ -43,3 +43,13 @@ function show(index) {
 }
 buttons.forEach((button,i) => button.onclick = () => show(i));
 show(0);
+
+const previews = document.querySelectorAll('[data-preview]');
+for (const button of previews) {
+  button.addEventListener('click', () => {
+    for (const entry of previews) {
+      entry.setAttribute('aria-pressed', entry === button);
+      document.getElementById(entry.dataset.preview).hidden = entry !== button;
+    }
+  });
+}
