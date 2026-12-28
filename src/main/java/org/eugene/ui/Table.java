@@ -61,9 +61,10 @@ public class Table {
         });
         grid.setMinSize(0, 0);
         grid.getSelectionModel().setCellSelectionEnabled(true);
+        GridCopy.install(grid);
         grid.getSelectionModel().getSelectedCells().addListener((javafx.beans.InvalidationListener) change -> {
             var cells = grid.getSelectionModel().getSelectedCells();
-            if (cells.isEmpty()) return;
+            if (cells.size() != 1) return;
             var column = cells.get(0).getTableColumn();
             if (column == null || column.getUserData() == null) return;
             String name = (String) column.getUserData();
