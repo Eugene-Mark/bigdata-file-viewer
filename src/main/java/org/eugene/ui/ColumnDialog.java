@@ -6,7 +6,6 @@ import javafx.beans.property.SimpleIntegerProperty;
 import javafx.collections.FXCollections;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
-import javafx.scene.control.cell.CheckBoxListCell;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -38,24 +37,8 @@ final class ColumnDialog {
         list.setPlaceholder(new Label("No matching columns"));
         list.setPrefSize(420, 300);
         list.setFixedCellSize(34);
-        list.setCellFactory(view -> new CheckBoxListCell<Field>(Field::checked) {
-            @Override public void updateItem(Field field, boolean empty) {
-                super.updateItem(field, empty);
-                if (!empty) {
-                    var check = (CheckBox) getGraphic();
-                    check.setText(field.name());
-                    check.setMaxWidth(Double.MAX_VALUE);
-                    HBox.setHgrow(check, Priority.ALWAYS);
-                    var type = new Label(field.type());
-                    type.getStyleClass().add("format-hint");
-                    type.setMinWidth(Region.USE_PREF_SIZE);
-                    var line = new HBox(12, check, type);
-                    line.setAlignment(Pos.CENTER_LEFT);
-                    setText(null);
-                    setGraphic(line);
-                }
-            }
-        });
+        list.setCellFactory(view -> new FieldCell());
+
         var all = new Button("Select All");
         var none = new Button("Deselect All");
         all.setOnAction(event -> matches.forEach(field -> field.checked().set(true)));
@@ -82,5 +65,36 @@ final class ColumnDialog {
         dialog.setResultConverter(button -> button != apply ? null : fields.stream()
                 .filter(field -> field.checked().get()).map(Field::name).toList());
         return dialog.showAndWait();
+    }
+
+    // ListView reuses cells during selection and filtering. Keep the graphic owned
+    // by the cell and only change the field it is bound to.
+    private static final class FieldCell extends ListCell<Field> {
+        private final CheckBox check = new CheckBox();
+        private final Label type = new Label();
+        private final HBox line = new HBox(12, check, type);
+
+        FieldCell() {
+            check.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(check, Priority.ALWAYS);
+            type.getStyleClass().add("format-hint");
+            type.setMinWidth(Region.USE_PREF_SIZE);
+            line.setAlignment(Pos.CENTER_LEFT);
+        }
+
+        @Override
+        protected void updateItem(Field field, boolean empty) {
+            Field previous = getItem();
+            if (previous != null) check.selectedProperty().unbindBidirectional(previous.checked());
+            super.updateItem(field, empty);
+            if (empty || field == null) {
+                setGraphic(null);
+                return;
+            }
+            check.setText(field.name());
+            type.setText(field.type());
+            check.selectedProperty().bindBidirectional(field.checked());
+            setGraphic(line);
+        }
     }
 }
