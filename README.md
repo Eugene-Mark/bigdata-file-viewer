@@ -17,7 +17,7 @@ Open **Parquet, ORC and Avro** files on macOS, Windows and Linux. Browse records
 
 | Task | What you can do in v1.5 |
 | --- | --- |
-| [Open a file][guide] | Drop a local file onto the window or open a file from HDFS or Amazon S3. |
+| [Open a file][guide] | Drop a local file onto the window or open a file from HDFS or Amazon S3. [Source builds][advanced] also support custom S3 endpoints and path-style access. |
 | [Browse large Parquet files][browse] | Jump between pages without loading every row. Adjust the page size and select or reorder columns. |
 | [Copy data][copy] | Copy a cell, range or row. Include headers when pasting into a spreadsheet. |
 | [Explore a schema][schema] | Search the field tree or select part of the formatted JSON schema. |

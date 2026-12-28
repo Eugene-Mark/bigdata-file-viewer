@@ -17,7 +17,6 @@ import org.eugene.core.common.AWSS3Reader;
 import org.eugene.model.CommonData;
 import org.eugene.persistent.PhysicalDB;
 import org.eugene.persistent.VirtualDB;
-import org.eugene.ui.Constants;
 import org.eugene.ui.Dashboard;
 import org.eugene.ui.Main;
 import org.eugene.ui.Table;
@@ -93,11 +92,13 @@ public class Renderer {
         return true;
     }
 
-    public boolean loadAndShow(Map<String, String> map) {
-        AWSS3Reader awss3Reader = new AWSS3Reader();
-        Path path = awss3Reader.read(map.get(Constants.BUCKET), map.get(Constants.FILE), map.get(Constants.REGION),
-                map.get(Constants.ACCESSKEY), map.get(Constants.SECRETKEY));
-        return load(path);
+    public void openS3(AWSS3Reader.Request request) {
+        Path path = FileProgress.run(stage, "Download from S3", new Task<Path>() {
+            @Override protected Path call() throws Exception {
+                return AWSS3Reader.read(request);
+            }
+        });
+        if (path != null) load(path);
     }
 
     public boolean loadAndShow(Path path) {

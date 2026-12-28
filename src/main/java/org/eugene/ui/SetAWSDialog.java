@@ -1,84 +1,52 @@
 package org.eugene.ui;
 
-import javafx.geometry.Insets;
+import com.amazonaws.auth.BasicAWSCredentials;
+import javafx.beans.binding.Bindings;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
-import org.eugene.controller.Renderer;
+import org.eugene.core.common.AWSS3Reader;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.Optional;
 
-public class SetAWSDialog {
-    private Dialog<Map<String, String>> dialog;
-    public void init(Stage stage, Renderer renderer) {
-        dialog = new ViewerDialog<>(stage, "Open from Amazon S3");
-        dialog.getDialogPane().setPrefWidth(420);
-        VBox vBox = new VBox();
-        Label bucketNameLabel = new Label();
-        bucketNameLabel.setText("Bucket Name:  ");
-        bucketNameLabel.setPadding(new Insets(5,150,5,5));
-        TextField bucketNameTF  = new TextField();
-        bucketNameTF.setPromptText("bucket name");
-
-        Label fileNameLabel = new Label();
-        fileNameLabel.setText("File Name:  ");
-        fileNameLabel.setPadding(new Insets(5,0,5,5));
-        TextField fileNameTF  = new TextField();
-        fileNameTF.setPromptText("file name");
-
-        Label accessKeyLabel = new Label();
-        accessKeyLabel.setText("Access Key:  ");
-        accessKeyLabel.setPadding(new Insets(5,0,5,5));
-        TextField accessKeyTF = new TextField();
-        accessKeyTF.setPromptText("access key");
-
-        Label secretKeyLabel = new Label();
-        secretKeyLabel.setText("Secret Key:  ");
-        secretKeyLabel.setPadding(new Insets(5,0,5,5));
-        TextField secretKeyTF = new PasswordField();
-        secretKeyTF.setPromptText("secret key");
-
-        Label regionLabel = new Label();
-        regionLabel.setText("Region:  ");
-        regionLabel.setPadding(new Insets(5,0,5,5));
-        TextField regionTF = new TextField();
-        regionTF.setPromptText("region");
-
-        vBox.getChildren().add(bucketNameLabel);
-        vBox.getChildren().add(bucketNameTF);
-        vBox.getChildren().add(fileNameLabel);
-        vBox.getChildren().add(fileNameTF);
-        vBox.getChildren().add(accessKeyLabel);
-        vBox.getChildren().add(accessKeyTF);
-        vBox.getChildren().add(secretKeyLabel);
-        vBox.getChildren().add(secretKeyTF);
-        vBox.getChildren().add(regionLabel);
-        vBox.getChildren().add(regionTF);
-
-        ButtonType okButtonType = new ButtonType("Open", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(okButtonType, ButtonType.CANCEL);
-        dialog.setResultConverter(dialogButton -> {
-            if (dialogButton == okButtonType) {
-                Map<String, String > result = new HashMap<>();
-                String bucketName = bucketNameTF.getText();
-                result.put(Constants.BUCKET, bucketName);
-                String fileName = fileNameTF.getText();
-                result.put(Constants.FILE, fileName);
-                String accessKey = accessKeyTF.getText();
-                result.put(Constants.ACCESSKEY, accessKey);
-                String secretKey = secretKeyTF.getText();
-                result.put(Constants.SECRETKEY, secretKey);
-                String region = regionTF.getText();
-                result.put(Constants.REGION, region);
-                return result;
-            }
-            return null;
-        });
-        dialog.getDialogPane().setContent(vBox);
-    }
-
-    public Dialog<Map<String, String>> getDialog() {
-        return dialog;
+final class SetAWSDialog {
+    static Optional<AWSS3Reader.Request> show(Stage stage) {
+        var dialog = new ViewerDialog<AWSS3Reader.Request>(stage, "Open from S3");
+        var pane = dialog.getDialogPane();
+        pane.setPrefWidth(450);
+        var endpoint = new TextField();
+        endpoint.setPromptText("Leave blank for AWS or enter https://s3.example.com");
+        var pathStyle = new CheckBox("Use path-style access");
+        pathStyle.setTooltip(new Tooltip("Send the bucket in the URL path, e.g. https://host/bucket/key"));
+        var region = new TextField();
+        region.setPromptText("Signing region, e.g. us-east-1");
+        var bucket = new TextField();
+        bucket.setPromptText("my-bucket");
+        var key = new TextField();
+        key.setPromptText("data/orders.parquet");
+        var access = new TextField();
+        var secret = new PasswordField();
+        var invalid = Bindings.createBooleanBinding(
+                () -> !AWSS3Reader.validEndpoint(endpoint.getText()), endpoint.textProperty());
+        var hint = new Label("Use http:// or https:// and omit the bucket and path.");
+        hint.setWrapText(true);
+        hint.visibleProperty().bind(invalid);
+        pane.setContent(new VBox(6, new Label("Endpoint (optional)"), endpoint, hint, pathStyle,
+                new Label("Region"), region, new Label("Bucket"), bucket,
+                new Label("Object key"), key, new Label("Access key"), access,
+                new Label("Secret key"), secret));
+        var open = new ButtonType("Open", ButtonBar.ButtonData.OK_DONE);
+        pane.getButtonTypes().addAll(open, ButtonType.CANCEL);
+        pane.lookupButton(open).disableProperty().bind(invalid.or(Bindings.createBooleanBinding(
+                () -> region.getText().isBlank() || bucket.getText().isBlank() || key.getText().isBlank()
+                        || access.getText().isBlank() || secret.getText().isBlank(),
+                region.textProperty(), bucket.textProperty(), key.textProperty(),
+                access.textProperty(), secret.textProperty())));
+        dialog.setResultConverter(button -> button == open
+                ? new AWSS3Reader.Request(bucket.getText().strip(), key.getText(), region.getText().strip(),
+                    endpoint.getText().strip(), pathStyle.isSelected(),
+                    new BasicAWSCredentials(access.getText().strip(), secret.getText()))
+                : null);
+        return dialog.showAndWait();
     }
 }
