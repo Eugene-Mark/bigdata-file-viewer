@@ -64,6 +64,16 @@ java -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar
 
 To test Excel sheet rollover separately, run `mvn -Dtest=ExcelRolloverIT -DargLine=-Xmx1g test`.
 
+### Test a local MinIO connection
+
+With a disposable MinIO server on your machine, set `MINIO_ROOT_USER` and `MINIO_ROOT_PASSWORD` in the test shell to match that instance. Run the following command from the repository root, replacing 9000 with the S3 API port if needed.
+
+```sh
+mvn -Dtest=MinioIT -Dminio.port=9000 test
+```
+
+The test connects only to loopback. It creates a unique bucket, uploads the nested orders sample, checks path-style reads and authentication errors, then removes its object and bucket. The default build does not require MinIO.
+
 ## Parquet compatibility
 
 The Parquet viewer reads the native Parquet schema and preserves column names such as `order-id` and `First Name`. The grid and CSV export interpret legacy [INT96][9] values as Julian day numbers and nanoseconds since midnight. Timestamps use the proleptic Gregorian calendar with up to nine fractional digits and no time zone conversion. Values outside years 0001–9999 or with invalid times of day appear as hexadecimal bytes, as do raw binary values.
