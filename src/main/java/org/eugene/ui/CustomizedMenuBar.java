@@ -33,11 +33,8 @@ public class CustomizedMenuBar extends MenuBar {
             var dialog = new SetHDFSDialog();
             dialog.init(stage, renderer);
             dialog.getDialog().showAndWait().map(Path::new).ifPresent(renderer::loadAndShow);
-        }), action("Amazon S3…", () -> {
-            var dialog = new SetAWSDialog();
-            dialog.init(stage, renderer);
-            dialog.getDialog().showAndWait().ifPresent(renderer::loadAndShow);
-        }));
+        }), action("S3-Compatible Storage…", () ->
+                SetAWSDialog.show(stage).ifPresent(renderer::openS3)));
         export = action("Export…", () -> ExportDialog.show(stage, renderer, table), KeyCode.E);
         var close = action("Close File", renderer::closeFile, KeyCode.W);
         var exit = action("Exit", stage::close, KeyCode.Q);

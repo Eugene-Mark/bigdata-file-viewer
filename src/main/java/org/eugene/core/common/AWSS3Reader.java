@@ -1,52 +1,66 @@
 package org.eugene.core.common;
 
-import com.amazonaws.AmazonServiceException;
 import com.amazonaws.auth.AWSStaticCredentialsProvider;
 import com.amazonaws.auth.BasicAWSCredentials;
+import com.amazonaws.client.builder.AwsClientBuilder.EndpointConfiguration;
 import com.amazonaws.services.s3.AmazonS3;
 import com.amazonaws.services.s3.AmazonS3ClientBuilder;
-import com.amazonaws.services.s3.model.S3Object;
 import org.apache.hadoop.fs.Path;
 
-import java.io.*;
+import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.Locale;
 
-import org.eugene.ui.Notifier;
+public final class AWSS3Reader {
+    public record Request(String bucket, String key, String region, String endpoint,
+                          boolean pathStyle, BasicAWSCredentials credentials) {}
 
-public class AWSS3Reader {
-    public Path read(String bucketName, String keyName, String region, String accessKey, String secretKey){
-        BasicAWSCredentials basicAWSCredentials = new BasicAWSCredentials(accessKey, secretKey);
-        final AmazonS3 s3 = AmazonS3ClientBuilder.standard().
-                withRegion(region).
-                withCredentials(new AWSStaticCredentialsProvider(basicAWSCredentials)).
-                build();
+    public static boolean validEndpoint(String endpoint) {
+        if (endpoint.isBlank()) return true;
         try {
-            S3Object object = s3.getObject(bucketName, keyName);
-            InputStream inputStream = object.getObjectContent();
-            String suffix = ".parquet";
-            if (keyName.toLowerCase().endsWith(".orc")){
-                suffix = ".orc";
-            }else if (keyName.toLowerCase().endsWith(".avro")){
-                suffix = ".avro";
-            }
-            File tmp = File.createTempFile("viewer-temp-", suffix);
-            Files.copy(inputStream, tmp.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            inputStream.close();
-            return new Path(tmp.toPath().toString());
-        } catch (AmazonServiceException e) {
-            e.printStackTrace();
-            Notifier.errorWithException(e);
-            return null;
-        } catch (FileNotFoundException e) {
-            e.printStackTrace();
-            Notifier.errorWithException(e);
-            return null;
-        } catch (IOException e) {
-            e.printStackTrace();
-            Notifier.errorWithException(e);
-            return null;
+            URI uri = URI.create(endpoint.strip());
+            return ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
+                    && uri.getHost() != null && uri.getUserInfo() == null
+                    && uri.getPort() != 0 && uri.getPort() <= 65535 && !uri.getAuthority().endsWith(":")
+                    && uri.getQuery() == null && uri.getFragment() == null
+                    && (uri.getPath().isEmpty() || uri.getPath().equals("/"));
+        } catch (IllegalArgumentException e) {
+            return false;
         }
     }
 
+    static AmazonS3 client(Request request) {
+        String endpoint = request.endpoint().strip();
+        if (!validEndpoint(endpoint)) throw new IllegalArgumentException("Invalid S3 endpoint");
+        var builder = AmazonS3ClientBuilder.standard()
+                .withCredentials(new AWSStaticCredentialsProvider(request.credentials()))
+                .withPathStyleAccessEnabled(request.pathStyle());
+        if (endpoint.isEmpty()) {
+            builder.withRegion(request.region());
+        } else {
+            builder.withEndpointConfiguration(new EndpointConfiguration(endpoint, request.region()));
+        }
+        return builder.build();
+    }
+
+    public static Path read(Request request) throws IOException {
+        String key = request.key().toLowerCase(Locale.ROOT);
+        String suffix = key.endsWith(".orc") ? ".orc" : key.endsWith(".avro") ? ".avro" : ".parquet";
+        AmazonS3 s3 = client(request);
+        try {
+            var tmp = Files.createTempFile("viewer-temp-", suffix);
+            try (var object = s3.getObject(request.bucket(), request.key())) {
+                Files.copy(object.getObjectContent(), tmp, StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException | RuntimeException e) {
+                Files.deleteIfExists(tmp);
+                throw e;
+            }
+            tmp.toFile().deleteOnExit();
+            return new Path(tmp.toString());
+        } finally {
+            s3.shutdown();
+        }
+    }
 }

@@ -128,7 +128,13 @@ java -Xmx1g -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar</code></
 <tr><td>Close Cell Inspector</td><td>Esc</td><td>Esc</td></tr>
 </tbody></table>
 <h2 id="advanced">Remote files and analytics</h2>
-<p>Choose <strong>File → Open Remote</strong>. For HDFS, enter the full URI, for example <code>hdfs://localhost:9000/user/demo/orders.parquet</code>. For Amazon S3, enter the bucket, object key, access key, secret key and region.</p>
+<p>Choose <strong>File → Open Remote</strong>. For HDFS, enter the full URI, for example <code>hdfs://localhost:9000/user/demo/orders.parquet</code>.</p>
+<p>In v1.5, choose <strong>Amazon S3…</strong> and enter the bucket, object key, access key, secret key and region. The following options are available in builds from source.</p>
+<details><summary>Connect to S3-compatible storage (source builds)</summary>
+<p>Choose <strong>File → Open Remote → S3-Compatible Storage…</strong>. For Amazon S3, leave <strong>Endpoint</strong> blank and keep <strong>Use path-style access</strong> unchecked.</p>
+<p>For MinIO or Ceph RGW, enter the S3 API endpoint (for example, <code>https://storage.example.org:9000</code>), the signing region configured on the service and credentials for that service. Use the API address, not the web console. Enable path-style access if the bucket belongs in the path (<code>host/bucket/key</code>) instead of the hostname (<code>bucket.host/key</code>).</p>
+<p>For <code>s3://reports/daily/orders.parquet</code>, enter <code>reports</code> as the bucket and <code>daily/orders.parquet</code> as the object key. The viewer downloads the entire object to a temporary file before opening it. Allow enough free disk space.</p>
+</details>
 <p>For experimental analytics, append <code>-a</code> to the JAR launch command. Open <strong>View → Analytics</strong> and select a cell to explore its column. Numeric fields support aggregations. You can also <a href="../proportion-page.png">view value distributions</a>. Start with a small file because analytics loads the dataset into memory.</p>
 <h2 id="help">Troubleshooting</h2>
 <details><summary>Why do I see only CSV?</summary><p>Check the version in <strong>Help → About Bigdata File Viewer</strong>. For the extra formats, use a v1.5 build and open a local Parquet file without the analytics flag.</p></details>
