@@ -1,0 +1,39 @@
+name: MinIO integration
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/minio.yml'
+      - 'integration-tests/**'
+      - 'docs/samples/orders-nested.parquet'
+      - 'src/main/java/org/eugene/core/common/AWSS3Reader.java'
+
+permissions:
+  contents: read
+
+jobs:
+  minio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_FILE: integration-tests/docker/minio/compose.yaml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Build the viewer
+        run: mvn -B -DskipTests -Dmaven.jar.forceCreation=true install
+      - name: Start MinIO and verify the sample
+        run: |
+          docker compose up -d --wait minio
+          docker compose run --rm --no-deps seed
+          docker compose exec -T minio mc alias set bdf http://127.0.0.1:9000 bdf-local-test bdf-local-only
+          docker compose exec -T minio mc cat bdf/bdf-samples/daily/orders-nested.parquet | cmp - docs/samples/orders-nested.parquet
+      - name: Test signed downloads
+        run: mvn -B -f integration-tests/pom.xml verify
+      - if: always()
+        run: docker compose down --volumes

@@ -11,20 +11,18 @@ import java.util.UUID;
 
 import static org.junit.Assert.*;
 
-/** Run explicitly with -Dtest=MinioIT against a disposable local MinIO server. */
+/** See integration-tests/README.md for the disposable MinIO environment. */
 public class MinioIT {
     @Test public void openParquetThroughMinio() throws Exception {
         String bucket = "bdf-test-" + UUID.randomUUID();
         String key = "daily/nested orders.parquet";
-        int port = Integer.parseInt(System.getProperty("minio.port", "9000"));
+        int port = Integer.parseInt(System.getProperty("minio.port", "19047"));
         String endpoint = "http://127.0.0.1:" + port;
-        String access = System.getenv("MINIO_ROOT_USER");
-        String secret = System.getenv("MINIO_ROOT_PASSWORD");
-        assertNotNull("Set MINIO_ROOT_USER for the local test server", access);
-        assertNotNull("Set MINIO_ROOT_PASSWORD for the local test server", secret);
+        String access = "bdf-local-test";
+        String secret = System.getenv().getOrDefault("BDF_MINIO_PASSWORD", "bdf-local-only");
         var credentials = new BasicAWSCredentials(access, secret);
         var request = new AWSS3Reader.Request(bucket, key, "us-east-1", endpoint, true, credentials);
-        var sample = Path.of("docs/samples/orders-nested.parquet");
+        var sample = Path.of("../docs/samples/orders-nested.parquet");
         var client = AWSS3Reader.client(request);
         try {
             client.createBucket(bucket);
