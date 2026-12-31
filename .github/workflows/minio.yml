@@ -27,13 +27,11 @@ jobs:
           cache: maven
       - name: Build the viewer
         run: mvn -B -DskipTests -Dmaven.jar.forceCreation=true install
-      - name: Start MinIO and verify the sample
+      - name: Start MinIO and upload the sample
         run: |
           docker compose build
           docker compose up -d --wait minio
           docker compose run --rm --no-deps seed
-          docker compose exec -T minio mcli alias set bdf http://127.0.0.1:9000 bdf-local-test bdf-local-only
-          docker compose exec -T minio mcli cat bdf/bdf-samples/daily/orders-nested.parquet | cmp - docs/samples/orders-nested.parquet
       - name: Test signed downloads
         run: mvn -B -f integration-tests/pom.xml verify
       - if: always()

@@ -50,10 +50,10 @@ Repeat the first command after viewer changes. It rebuilds the application JAR
 before shading so the test uses current classes. The module uses the same
 shaded artifact as the benchmark. Failsafe runs during `verify`.
 
-`MinioIT` creates a separate bucket with a random name. It verifies the
-downloaded bytes, schema width, row count, first order ID, invalid credentials
-(403) and missing key (404). It removes its test object and bucket on exit.
-The manual sample remains available.
+`MinioIT` reads the sample uploaded by the seed container through the viewer's
+S3 reader. It compares the downloaded bytes with the original file and checks
+that the viewer reads 7 columns, 24 rows and first order ID `71001`.
+The test only removes its local download. It leaves the bucket and object untouched.
 
 ## Stop the store
 

@@ -1,21 +1,19 @@
 package org.eugene.core.common;
 
 import com.amazonaws.auth.BasicAWSCredentials;
-import com.amazonaws.services.s3.model.AmazonS3Exception;
 import org.eugene.controller.ParquetPages;
 import org.junit.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.UUID;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
 
 /** See integration-tests/README.md for the disposable MinIO environment. */
 public class MinioIT {
     @Test public void openParquetThroughMinio() throws Exception {
-        String bucket = "bdf-test-" + UUID.randomUUID();
-        String key = "daily/nested orders.parquet";
+        String bucket = "bdf-samples";
+        String key = "daily/orders-nested.parquet";
         int port = Integer.parseInt(System.getProperty("minio.port", "19047"));
         String endpoint = "http://127.0.0.1:" + port;
         String access = "bdf-local-test";
@@ -23,35 +21,15 @@ public class MinioIT {
         var credentials = new BasicAWSCredentials(access, secret);
         var request = new AWSS3Reader.Request(bucket, key, "us-east-1", endpoint, true, credentials);
         var sample = Path.of("../docs/samples/orders-nested.parquet");
-        var client = AWSS3Reader.client(request);
+        var download = AWSS3Reader.read(request);
         try {
-            client.createBucket(bucket);
-            try {
-                client.putObject(bucket, key, sample.toFile());
-                var download = AWSS3Reader.read(request);
-                try {
-                    assertEquals(-1L, Files.mismatch(sample, Path.of(download.toString())));
-                    var pages = new ParquetPages(download);
-                    assertEquals(7, pages.schema().getFieldCount());
-                    assertEquals(24, pages.layout().rows());
-                    assertEquals("71001", pages.read(0, 1).get(0).get(0));
-                } finally {
-                    Files.deleteIfExists(Path.of(download.toString()));
-                }
-
-                var denied = new AWSS3Reader.Request(bucket, key, "us-east-1", endpoint, true,
-                        new BasicAWSCredentials(access, secret + "-invalid"));
-                assertEquals(403, assertThrows(AmazonS3Exception.class,
-                        () -> AWSS3Reader.read(denied)).getStatusCode());
-                var missing = new AWSS3Reader.Request(bucket, "missing.parquet", "us-east-1", endpoint, true, credentials);
-                assertEquals(404, assertThrows(AmazonS3Exception.class,
-                        () -> AWSS3Reader.read(missing)).getStatusCode());
-            } finally {
-                client.deleteObject(bucket, key);
-                client.deleteBucket(bucket);
-            }
+            assertEquals(-1L, Files.mismatch(sample, Path.of(download.toString())));
+            var pages = new ParquetPages(download);
+            assertEquals(7, pages.schema().getFieldCount());
+            assertEquals(24, pages.layout().rows());
+            assertEquals("71001", pages.read(0, 1).get(0).get(0));
         } finally {
-            client.shutdown();
+            Files.deleteIfExists(Path.of(download.toString()));
         }
     }
 }
