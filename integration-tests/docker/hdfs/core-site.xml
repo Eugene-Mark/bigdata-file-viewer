@@ -1,0 +1,5 @@
+<configuration>
+  <!-- Register the DataNode over loopback so host clients can use its advertised IP. -->
+  <property><name>fs.defaultFS</name><value>hdfs://127.0.0.1:19000</value></property>
+  <property><name>hadoop.tmp.dir</name><value>/tmp/bdf-hdfs</value></property>
+</configuration>

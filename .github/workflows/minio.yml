@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/minio.yml'
+      - 'pom.xml'
       - 'integration-tests/**'
       - 'docs/samples/orders-nested.parquet'
       - 'src/main/java/org/eugene/core/common/AWSS3Reader.java'
@@ -33,6 +34,6 @@ jobs:
           docker compose up -d --wait minio
           docker compose run --rm --no-deps seed
       - name: Test signed downloads
-        run: mvn -B -f integration-tests/pom.xml verify
+        run: mvn -B -f integration-tests/pom.xml -Dit.test=MinioIT verify
       - if: always()
         run: docker compose down --volumes
