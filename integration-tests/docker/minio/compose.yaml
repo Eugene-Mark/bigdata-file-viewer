@@ -1,0 +1,38 @@
+name: bdf-minio
+x-minio: &minio
+  build: .
+  environment:
+    MINIO_ROOT_USER: bdf-local-test
+    MINIO_ROOT_PASSWORD: ${BDF_MINIO_PASSWORD:-bdf-local-only}
+
+services:
+  minio:
+    <<: *minio
+    command: server /data --console-address ":9001"
+    ports:
+      - "127.0.0.1:19047:9000"
+      - "127.0.0.1:19048:9001"
+    volumes:
+      - data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/ready"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  seed:
+    <<: *minio
+    depends_on:
+      minio:
+        condition: service_healthy
+    volumes:
+      - ../../../docs/samples/orders-nested.parquet:/orders-nested.parquet:ro
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mcli alias set localtest http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mcli mb --ignore-existing localtest/bdf-samples
+        mcli cp /orders-nested.parquet localtest/bdf-samples/daily/orders-nested.parquet
+
+volumes:
+  data:
