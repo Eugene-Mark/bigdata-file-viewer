@@ -1,0 +1,32 @@
+name: bdf-hdfs
+services:
+  hdfs:
+    image: apache/hadoop:3.4.1
+    platform: linux/amd64
+    ports:
+      - "127.0.0.1:19000:19000"
+      - "127.0.0.1:19866:19866"
+    tmpfs:
+      - /tmp/bdf-hdfs:mode=1777
+    volumes:
+      - ./hdfs-site.xml:/bdf/hdfs-site.xml:ro
+      - ./core-site.xml:/bdf/core-site.xml:ro
+      - ../../../docs/samples/orders-nested.parquet:/orders-nested.parquet:ro
+    environment:
+      HADOOP_CONF_DIR: /bdf
+      HADOOP_HEAPSIZE_MAX: "512"
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        hdfs namenode -format -nonInteractive
+        hdfs namenode &
+        hdfs datanode &
+        until hdfs dfsadmin -safemode wait; do sleep 1; done
+        hdfs dfs -put -f /orders-nested.parquet hdfs://127.0.0.1:19000/orders-nested.parquet
+        touch /tmp/bdf-hdfs/sample-ready
+        # The CentOS 7 image ships Bash 4.2, which lacks wait -n.
+        wait
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/bdf-hdfs/sample-ready"]
+      interval: 2s
+      retries: 60

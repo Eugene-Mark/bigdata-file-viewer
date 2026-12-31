@@ -1,0 +1,7 @@
+<configuration>
+  <property><name>dfs.namenode.rpc-bind-host</name><value>0.0.0.0</value></property>
+  <property><name>dfs.datanode.address</name><value>0.0.0.0:19866</value></property>
+  <property><name>dfs.replication</name><value>1</value></property>
+  <property><name>dfs.namenode.safemode.min.datanodes</name><value>1</value></property>
+  <property><name>dfs.namenode.safemode.extension</name><value>0</value></property>
+</configuration>
