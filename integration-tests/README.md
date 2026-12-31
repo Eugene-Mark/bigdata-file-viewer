@@ -11,6 +11,10 @@ docker compose -f integration-tests/docker/minio/compose.yaml up -d
 docker compose -f integration-tests/docker/minio/compose.yaml logs seed
 ```
 
+On first start, Compose builds the services from Alpine 3.23 and installs
+MinIO and its client from the Alpine community repository. No Quay login
+is required. Use `up -d --build` to rebuild after Dockerfile changes.
+
 The seed container waits for MinIO to become ready, creates the bucket and
 copies [orders-nested.parquet](../docs/samples/orders-nested.parquet).
 Wait for the copy to finish. The seed container should exit with code 0.

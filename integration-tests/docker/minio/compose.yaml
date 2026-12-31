@@ -1,6 +1,6 @@
 name: bdf-minio
 x-minio: &minio
-  image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
+  build: .
   environment:
     MINIO_ROOT_USER: bdf-local-test
     MINIO_ROOT_PASSWORD: ${BDF_MINIO_PASSWORD:-bdf-local-only}
@@ -15,7 +15,7 @@ services:
     volumes:
       - data:/data
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/ready"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/ready"]
       interval: 2s
       timeout: 3s
       retries: 30
@@ -30,9 +30,9 @@ services:
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
-        mc alias set localtest http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
-        mc mb --ignore-existing localtest/bdf-samples
-        mc cp /orders-nested.parquet localtest/bdf-samples/daily/orders-nested.parquet
+        mcli alias set localtest http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"
+        mcli mb --ignore-existing localtest/bdf-samples
+        mcli cp /orders-nested.parquet localtest/bdf-samples/daily/orders-nested.parquet
 
 volumes:
   data:
