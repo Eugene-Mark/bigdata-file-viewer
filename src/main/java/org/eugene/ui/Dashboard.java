@@ -21,11 +21,13 @@ public class Dashboard {
     public Dashboard(Stage stage, Table table) {
         this.stage = stage;
         schema = new SchemaExplorer(table::highlightColumn);
-        table.setOnColumnsChanged(schema::updateHighlight);
+        table.setOnColumnsChanged(() -> {
+            if (schema.getParent() != null) schema.updateHighlight();
+        });
     }
 
     Node inspector() { return inspector; }
-    Node schema() { return schema; }
+    SchemaExplorer schema() { return schema; }
 
     Node statusBar() {
         summary.setMaxWidth(Double.MAX_VALUE);

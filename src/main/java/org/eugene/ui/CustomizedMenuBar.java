@@ -122,6 +122,11 @@ public class CustomizedMenuBar extends MenuBar {
                 shortcut("Select Columns", "Select columns", ViewerIcon.COLUMNS, columns),
                 spacer, schema, inspector, statistics);
         bar.getStyleClass().add("viewer-toolbar");
+        var display = javafx.beans.binding.Bindings.when(bar.widthProperty().lessThan(840))
+                .then(ContentDisplay.GRAPHIC_ONLY).otherwise(ContentDisplay.LEFT);
+        for (var tool : List.of(schema, inspector, statistics)) {
+            tool.contentDisplayProperty().bind(display);
+        }
 
         Button theme = new Button();
         theme.setOnAction(event -> (dark.isSelected() ? light : dark).fire());
