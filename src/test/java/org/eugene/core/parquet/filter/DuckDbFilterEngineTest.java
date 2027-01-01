@@ -85,7 +85,7 @@ public class DuckDbFilterEngineTest {
         var schema = MessageTypeParser.parseMessageType("message event { required int96 ts; }");
         try (var writer = ExampleParquetWriter.builder(new org.apache.hadoop.fs.Path(file.toUri()))
                 .withType(schema).build()) {
-            // INT96 由日内纳秒和儒略日组成。
+            // INT96 stores nanoseconds since midnight and the Julian day number.
             byte[] bytes = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
                     .putLong(123456789L).putInt(2460311).array();
             writer.write(new SimpleGroupFactory(schema).newGroup().append("ts", Binary.fromConstantByteArray(bytes)));
