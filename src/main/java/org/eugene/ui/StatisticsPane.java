@@ -41,6 +41,8 @@ final class StatisticsPane extends ScrollPane {
     private String predicate = "";
     private long count;
     private boolean expanded;
+    private boolean pie;
+    private final VBox deviation = new VBox();
 
     StatisticsPane(Consumer<String> highlight) {
         this.highlight = highlight;
@@ -131,7 +133,7 @@ final class StatisticsPane extends ScrollPane {
         highlight.accept(column);
         if (column == null || predicate == null) return;
         setVvalue(0);
-        scope.setText((predicate.isEmpty() ? "All rows" : "Filtered") + "  ·  " + number(count) + " rows");
+        scope.setText((predicate.isEmpty() ? "All rows" : "Filtered") + "  ·  " + number(count) + (count == 1 ? " row" : " rows"));
         scope.setTooltip(predicate.isEmpty() ? null : new Tooltip(predicate));
         if (count == 0) {
             message("No rows to analyze.");
@@ -175,6 +177,9 @@ final class StatisticsPane extends ScrollPane {
             if (stats.mean() != null) {
                 metric("Mean", StatisticsFormat.mean(stats.mean()), stats.mean());
                 metric("Sum", format(stats.sum()));
+                deviation.getChildren().clear();
+                deviation.setManaged(false);
+                metrics.getChildren().add(deviation);
             }
         }
         if (stats.present() == 0) message("All values are null.");
@@ -215,17 +220,21 @@ final class StatisticsPane extends ScrollPane {
         var children = metrics.getChildren();
         var buckets = result.buckets();
         if (!buckets.isEmpty()) {
-            title(result.chartTitle());
             boolean numeric = result.numeric() != null;
-            String low = numeric ? format(stats.minimum()) : buckets.get(0).label();
-            String high = numeric ? format(stats.maximum()) : buckets.get(buckets.size() - 1).label();
-            children.add(StatisticsCharts.histogram(buckets, stats.present(), low, high));
+            title(numeric ? "Value distribution" : result.chartTitle());
+            var axis = new Label(numeric ? "Rows per value range" : "Rows per time interval");
+            axis.getStyleClass().add("statistics-caption");
+            var note = new Label(DistributionPlot.describe(buckets, stats.present()));
+            note.setWrapText(true);
+            note.getStyleClass().add("statistics-caption");
+            children.add(new VBox(4, axis, new DistributionPlot(buckets, stats, numeric), note));
         } else if (result.chartTitle() != null) {
             message(result.chartTitle());
         }
         var summary = result.numeric();
         if (summary != null) {
-            metric("Std. dev. (pop.)", StatisticsFormat.mean(summary.deviation()), summary.deviation());
+            deviation.getChildren().setAll(metricRow("Std. dev. (pop.)", StatisticsFormat.mean(summary.deviation()), summary.deviation()));
+            deviation.setManaged(true);
             children.add(new Separator());
             title(summary.approximate() ? "Percentiles (est.)" : "Percentiles");
             var names = List.of("P25", "Median (P50)", "P75", "P95", "P99");
@@ -235,8 +244,8 @@ final class StatisticsPane extends ScrollPane {
             }
         }
         if (result.chartTitle() != null) children.add(new Separator());
-        title("Top values");
         if (result.skippedTop()) {
+            title("Top values");
             message("Skipped because the distinct count exceeds 100,000.");
             return;
         }
@@ -245,12 +254,7 @@ final class StatisticsPane extends ScrollPane {
             distinctName.setText("Distinct");
             distinctValue.setText(number(result.top().size()));
         }
-        for (var entry : result.top()) {
-            children.add(StatisticsCharts.frequency(entry.label(), entry.count(), stats.present(), false));
-        }
-        if (result.others() > 0) {
-            children.add(StatisticsCharts.frequency("Others", result.others(), stats.present(), true));
-        }
+        children.add(StatisticsCharts.topValues(result, stats.present(), pie, selected -> pie = selected));
     }
 
     private static String number(long value) { return String.format(Locale.US, "%,d", value); }
@@ -272,6 +276,10 @@ final class StatisticsPane extends ScrollPane {
     }
 
     private void metric(String key, String value, String detail) {
+        metrics.getChildren().add(metricRow(key, value, detail));
+    }
+
+    private static HBox metricRow(String key, String value, String detail) {
         var caption = new Label(key);
         caption.setMinWidth(USE_PREF_SIZE);
         caption.getStyleClass().add("statistics-caption");
@@ -282,7 +290,7 @@ final class StatisticsPane extends ScrollPane {
         label.setMinWidth(0);
         label.setWrapText(true);
         HBox.setHgrow(label, Priority.ALWAYS);
-        metrics.getChildren().add(new HBox(10, caption, label));
+        return new HBox(10, caption, label);
     }
 
     void close() { session.close(); }

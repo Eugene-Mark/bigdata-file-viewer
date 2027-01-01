@@ -381,3 +381,20 @@
 .statistics .statistics-track { -fx-background-color: -header; -fx-background-radius: 2; }
 .statistics .statistics-bar { -fx-background-color: -fx-accent; -fx-background-radius: 2; }
 .statistics .statistics-bar:hover { -fx-background-color: -accent-hover; }
+.statistics .distribution-tick { -fx-text-fill: -muted; -fx-font-size: 11px; }
+.statistics .distribution-grid { -fx-stroke: -line; -fx-stroke-dash-array: 4 3; }
+.statistics .distribution-slice { -fx-stroke: -surface; -fx-stroke-width: 1; }
+.statistics .distribution-slice:hover { -fx-opacity: 0.84; }
+.statistics .distribution-percent { -fx-fill: white; -fx-font-size: 12px; -fx-font-weight: bold; }
+.distribution-switch .toggle-button {
+    -fx-padding: 4 9;
+    -fx-font-size: 13px;
+    -fx-text-fill: -ink;
+    -fx-background-color: -header;
+    -fx-background-insets: 0;
+    -fx-background-radius: 5;
+}
+.distribution-switch .toggle-button:selected, .distribution-switch .toggle-button:hover {
+    -fx-background-color: -selection;
+    -fx-text-fill: -accent-hover;
+}
