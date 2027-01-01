@@ -18,8 +18,7 @@ final class ColumnFormat {
     enum Kind { NUMBER, INTEGER, DATE, TIME, TIMESTAMP, INSTANT, TEXT, OTHER }
     enum Mode {
         ORIGINAL("Original"), DECIMAL("Decimal"), SCIENTIFIC("Scientific"),
-        PERCENT("Percentage"), BYTES("File Size (Bytes)"), DURATION("Duration (ms)"),
-        SCALE("Custom scale"),
+        PERCENT("Percentage"), BYTES("File Size (Bytes)"),
         SECONDS("Seconds", 0), MILLIS("Milliseconds", 3), MICROS("Microseconds", 6), NANOS("Nanoseconds", 9);
         final String label;
         final int precision;
@@ -41,8 +40,6 @@ final class ColumnFormat {
     Style style = Style.ORIGINAL;
     ZoneId zone = ZoneOffset.UTC;
     boolean grouping, wrap, whitespace;
-    int digits = -1;
-    BigDecimal scale = BigDecimal.ONE;
 
     ColumnFormat(String type, Type field) {
         var logical = field == null || field.isRepetition(Type.Repetition.REPEATED)
@@ -78,8 +75,6 @@ final class ColumnFormat {
         mode = Mode.ORIGINAL;
         style = Style.ORIGINAL;
         grouping = wrap = whitespace = false;
-        digits = -1;
-        scale = BigDecimal.ONE;
         zone = ZoneOffset.UTC;
     }
 
@@ -140,11 +135,9 @@ final class ColumnFormat {
 
     private String number(BigDecimal value) {
         return switch (mode) {
-            case PERCENT -> decimal(value.movePointRight(2), -1) + "%";
-            case SCALE -> decimal(value.multiply(scale), -1);
+            case PERCENT -> decimal(value.movePointRight(2)) + "%";
             case BYTES -> fileSize(value);
-            case DURATION -> duration(value);
-            default -> decimal(value, -1);
+            default -> decimal(value);
         };
     }
 
@@ -155,29 +148,16 @@ final class ColumnFormat {
             value = value.divide(base);
             index++;
         }
-        return decimal(value, 2) + IEC[index];
+        return decimal(value) + IEC[index];
     }
 
-    private String duration(BigDecimal millis) {
-        if (millis.abs().compareTo(BigDecimal.valueOf(1000)) < 0) return decimal(millis, -1) + " ms";
-        var seconds = millis.abs().movePointLeft(3);
-        if (digits >= 0) seconds = seconds.setScale(digits, RoundingMode.HALF_UP);
-        var parts = seconds.divideAndRemainder(BigDecimal.valueOf(60));
-        var hours = parts[0].divideAndRemainder(BigDecimal.valueOf(60));
-        return (millis.signum() < 0 ? "-" : "")
-                + (hours[0].signum() == 0 ? "" : hours[0].toBigIntegerExact() + "h ")
-                + (hours[1].signum() == 0 ? "" : hours[1].toBigIntegerExact() + "m ")
-                + decimal(parts[1], -1) + "s";
-    }
-
-    private String decimal(BigDecimal value, int defaultDigits) {
+    private String decimal(BigDecimal value) {
         if (Math.abs((long) value.scale()) > 1024) throw new ArithmeticException();
         var fmt = new DecimalFormat(mode == Mode.SCIENTIFIC ? "0.###E0" : "#,##0.###",
                 DecimalFormatSymbols.getInstance(Locale.US));
         fmt.setGroupingUsed(grouping && mode != Mode.SCIENTIFIC);
         fmt.setRoundingMode(RoundingMode.HALF_UP);
-        fmt.setMinimumFractionDigits(Math.max(0, digits));
-        fmt.setMaximumFractionDigits(digits >= 0 ? digits : defaultDigits >= 0 ? defaultDigits : 1024);
+        fmt.setMaximumFractionDigits(mode == Mode.BYTES ? 2 : 1024);
         return fmt.format(value);
     }
 }

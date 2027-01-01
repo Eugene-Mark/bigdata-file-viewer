@@ -1,10 +1,7 @@
 package org.eugene.ui;
 
-import javafx.beans.binding.Bindings;
 import javafx.scene.control.*;
-import javafx.scene.layout.VBox;
 
-import java.math.BigDecimal;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -42,15 +39,8 @@ final class ColumnMenu extends ContextMenu {
                 display.getItems().add(unix);
             }
             items.add(display);
-            if (!format.epoch()) {
-                var digits = new Menu("Decimal Places");
-                for (int i : List.of(-1, 0, 1, 2, 3)) {
-                    digits.getItems().add(choice(i < 0 ? "Auto" : Integer.toString(i),
-                            format.digits == i, () -> setDigits(i)));
-                }
-                digits.getItems().add(choice("Custom…", format.digits > 3, this::chooseDigits));
-                items.add(digits);
-                if (format.mode != Mode.SCIENTIFIC) items.add(toggle("Thousands Separator", format.grouping, on -> {
+            if (!format.epoch() && format.mode != Mode.SCIENTIFIC) {
+                items.add(toggle("Thousands Separator", format.grouping, on -> {
                     if (format.mode == Mode.ORIGINAL) select(Mode.DECIMAL);
                     format.grouping = on;
                 }));
@@ -86,45 +76,10 @@ final class ColumnMenu extends ContextMenu {
         items.addAll(new SeparatorMenuItem(), reset);
     }
 
-    private void setDigits(int digits) {
-        if (format.mode == Mode.ORIGINAL && digits >= 0) select(Mode.DECIMAL);
-        format.digits = digits;
-    }
-
-    private void chooseDigits() {
-        var dialog = new ViewerDialog<Integer>(column.getTableView().getScene().getWindow(), "Decimal Places");
-        var input = new TextField(Integer.toString(format.digits < 0 ? 4 : format.digits));
-        input.selectAll();
-        var pane = dialog.getDialogPane();
-        pane.setContent(new VBox(8, new Label("Decimal places (0–38)"), input));
-        pane.getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        pane.lookupButton(ButtonType.OK).disableProperty().bind(Bindings.createBooleanBinding(
-                () -> !input.getText().matches("[0-9]{1,2}") || Integer.parseInt(input.getText()) > 38,
-                input.textProperty()));
-        dialog.setResultConverter(b -> b == ButtonType.OK ? Integer.parseInt(input.getText()) : null);
-        dialog.showAndWait().ifPresent(this::setDigits);
-    }
-
     private void select(Mode mode) {
-        if (mode == Mode.SCALE) {
-            var input = new TextField(format.scale.toPlainString());
-            var dialog = new ViewerDialog<BigDecimal>(column.getTableView().getScene().getWindow(), "Custom Scale");
-            var pane = dialog.getDialogPane();
-            pane.setContent(new VBox(8, new Label("Multiply values by (e.g. 0.01 for cents)"), input));
-            pane.getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-            pane.lookupButton(ButtonType.OK).disableProperty().bind(Bindings.createBooleanBinding(
-                    () -> !input.getText().matches("[+-]?[0-9]{1,18}(\\.[0-9]{1,18})?"), input.textProperty()));
-            dialog.setResultConverter(b -> b == ButtonType.OK ? new BigDecimal(input.getText()) : null);
-            var result = dialog.showAndWait();
-            if (result.isEmpty()) return;
-            format.scale = result.get();
-        }
         format.mode = mode;
         format.style = format.epoch() ? Style.STANDARD : Style.ORIGINAL;
-        if (format.epoch() || mode == Mode.ORIGINAL) {
-            format.digits = -1;
-            format.grouping = false;
-        }
+        if (format.epoch() || mode == Mode.ORIGINAL) format.grouping = false;
     }
 
     private void chooseZone() {

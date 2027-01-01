@@ -2,7 +2,6 @@ package org.eugene.ui;
 
 import org.apache.parquet.schema.MessageTypeParser;
 import org.junit.Test;
-import java.math.BigDecimal;
 import java.time.ZoneId;
 import static org.eugene.ui.ColumnFormat.*;
 import static org.junit.Assert.*;
@@ -54,13 +53,12 @@ public class ColumnFormatTest {
         assertEquals(time.display("1"), time.display("00:00:00.000001"));
     }
 
-    @Test public void decimalAndScientificPreservePrecisionUntilRounded() {
+    @Test public void decimalAndScientificPreservePrecision() {
         value.mode = Mode.DECIMAL;
         value.grouping = true;
         assertEquals("9,007,199,254,740,993", value.display("9007199254740993"));
         assertEquals("0.000000000123", value.display("1.23E-10"));
-        value.digits = 2;
-        assertEquals("1,000.00", value.display("999.995"));
+        assertEquals("999.995", value.display("999.995"));
         value.mode = Mode.SCIENTIFIC;
         assertEquals("1.23E-7", value.display("0.000000123"));
         assertEquals("NaN", value.display("NaN"));
@@ -69,32 +67,14 @@ public class ColumnFormatTest {
         assertFalse(value.grouping);
     }
 
-    @Test public void decimalNotationAndFixedPlacesAreIndependent() {
-        value.mode = Mode.DECIMAL;
-        assertEquals("1", value.display("1"));
-        value.digits = 1;
-        assertEquals("1.0", value.display("1"));
-        value.digits = 5;
-        assertEquals("1.23457", value.display("1.23456789"));
-        value.digits = 7;
-        assertEquals("1.2345679", value.display("1.23456789"));
-        value.digits = -1;
-        assertEquals("0.0000000123", value.display("1.23E-8"));
-    }
-
-    @Test public void unitsAndCustomScale() {
-        value.mode = Mode.SCALE;
-        value.scale = new BigDecimal("0.01");
-        value.grouping = true;
-        assertEquals("1,489.84", value.display("148984"));
+    @Test public void percentageAndFileSizeUseTheirOwnUnits() {
         value.mode = Mode.PERCENT;
         assertEquals("98.25%", value.display("0.9825"));
         value.mode = Mode.BYTES;
         assertEquals("1 GiB", value.display("1073741824"));
-        value.mode = Mode.DURATION;
-        assertEquals("2m 5s", value.display("125000"));
-        assertEquals("-3.5s", value.display("-3500"));
-        assertEquals("1h 0s", value.display("3600000"));
+        assertEquals("1.46 KiB", value.display("1500"));
+        value.reset();
+        assertEquals("1500", value.display("1500"));
     }
 
     @Test public void blankAndInvisibleValuesRemainDistinct() {
