@@ -40,7 +40,8 @@ public class Main {
 
         CustomizedMenuBar menu = new CustomizedMenuBar(stage, renderer, table);
         Dock workspace = new Dock(grid);
-        var schema = workspace.addTool("Schema Explorer", "Schema Explorer", dashboard.schema(), ViewerIcon.SCHEMA);
+        var schema = workspace.addTool("Schema Explorer", "Schema Explorer", dashboard.schema(),
+                ViewerIcon.SCHEMA, dashboard.schema().controls());
         var inspector = workspace.addTool("Inspector", "Parquet Inspector", dashboard.inspector(), ViewerIcon.INSPECTOR);
         var statistics = workspace.addTool("Statistics", "Column Statistics", table.statistics, ViewerIcon.STATISTICS);
         statistics.setId("statistics-toggle");
@@ -51,13 +52,14 @@ public class Main {
         });
         VBox.setVgrow(workspace, Priority.ALWAYS);
         var toolbar = menu.createToolbar(schema, inspector, statistics);
+        schema.setSelected(true);
         root.getChildren().addAll(menu, toolbar, workspace, dashboard.statusBar());
         FileDrop.install(root, renderer::openLocalFile);
     }
 
     /** A single optional right pane. Keep tool instances alive while switching. */
     static final class Dock extends SplitPane {
-        private record Tool(Node content, Label title) {}
+        private record Tool(Node content, Node header) {}
 
         private final ToggleGroup tools = new ToggleGroup();
         private final BorderPane panel = new BorderPane();
@@ -85,7 +87,7 @@ public class Main {
                     return;
                 }
                 var tool = (Tool) selected.getUserData();
-                heading.setLeft(tool.title());
+                heading.setCenter(tool.header());
                 panel.setCenter(tool.content());
                 if (!getItems().contains(panel)) {
                     getItems().add(panel);
@@ -95,8 +97,13 @@ public class Main {
         }
 
         ToggleButton addTool(String label, String title, Node content, ViewerIcon icon) {
+            return addTool(label, title, content, icon, new Label(title, icon.create()));
+        }
+
+        ToggleButton addTool(String label, String title, Node content, ViewerIcon icon, Node header) {
             var button = new ToggleButton(label, icon.create());
-            button.setUserData(new Tool(content, new Label(title, icon.create())));
+            BorderPane.setAlignment(header, javafx.geometry.Pos.CENTER_LEFT);
+            button.setUserData(new Tool(content, header));
             button.setToggleGroup(tools);
             button.setAccessibleText("Toggle " + title);
             button.setTooltip(new Tooltip(title));

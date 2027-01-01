@@ -157,6 +157,8 @@
     -fx-text-fill: -ink;
 }
 .schema-controls { -fx-padding: 6 7; -fx-alignment: center-left; }
+.heading > .schema-controls { -fx-padding: 0 4 0 0; }
+.heading > .schema-controls .button { -fx-padding: 5; }
 .schema-controls .button, .schema-controls .toggle-button {
     -fx-padding: 5 7;
     -fx-font-size: 13px;

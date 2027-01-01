@@ -18,6 +18,7 @@ import java.util.function.Predicate;
 import static org.eugene.ui.ExplorerSupport.*;
 
 final class SchemaExplorer extends VBox {
+    private final HBox controls;
     private final TreeView<SchemaField> tree = new TreeView<>();
     private final TextField search = new TextField();
     private final StyleClassedTextArea json = jsonArea("JSON schema");
@@ -47,7 +48,7 @@ final class SchemaExplorer extends VBox {
         copy.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(() -> json.getLength() == 0, json.lengthProperty()));
         Region space = new Region();
         HBox.setHgrow(space, Priority.ALWAYS);
-        HBox controls = new HBox(2, fields, source, space, expand, collapse, copy);
+        controls = new HBox(2, fields, source, space, expand, collapse, copy);
         controls.getStyleClass().add("schema-controls");
 
         VBox.setMargin(search, new javafx.geometry.Insets(0, 9, 6, 9));
@@ -98,8 +99,10 @@ final class SchemaExplorer extends VBox {
         }
         jsonPane.visibleProperty().bind(source.selectedProperty());
         jsonPane.managedProperty().bind(jsonPane.visibleProperty());
-        getChildren().addAll(controls, browser, jsonPane);
+        getChildren().addAll(browser, jsonPane);
     }
+
+    HBox controls() { return controls; }
 
     void updateHighlight() {
         var item = tree.getSelectionModel().getSelectedItem();
