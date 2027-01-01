@@ -171,7 +171,7 @@
     -fx-background-color: -selection;
     -fx-text-fill: -accent-hover;
 }
-.pager .text-field, .explorer .text-field {
+.filter-bar .text-field, .pager .text-field, .explorer .text-field {
     -fx-background-color: -line, -surface;
     -fx-background-insets: 0, 1;
     -fx-background-radius: 5;
@@ -179,7 +179,7 @@
     -fx-font-size: 13px;
     -fx-prompt-text-fill: -muted;
 }
-.pager .text-field:focused, .explorer .text-field:focused { -fx-background-color: -fx-accent, -surface; }
+.filter-bar .text-field:focused, .pager .text-field:focused, .explorer .text-field:focused { -fx-background-color: -fx-accent, -surface; }
 .explorer .tree-cell { -fx-cell-size: 29; -fx-font-size: 13px; }
 .explorer .tree-cell .arrow { -fx-background-color: -muted; }
 .explorer .field-type, .field-path { -fx-font-size: 12px; -fx-text-fill: -muted; }
@@ -294,3 +294,23 @@
 .cell-inspector .cell-summary { -fx-text-fill: -accent-hover; }
 .cell-inspector .field-path { -fx-border-width: 0; -fx-padding: 0 6; }
 .cell-inspector .text-area .content { -fx-background-color: -surface; }
+
+.filter-bar {
+    -fx-background-color: -panel;
+    -fx-padding: 9 12;
+    -fx-spacing: 6;
+    -fx-border-color: -line;
+    -fx-border-width: 0 0 1 0;
+}
+.filter-bar .filter-primary {
+    -fx-background-color: -accent-hover;
+    -fx-text-fill: -surface;
+    -fx-background-radius: 5;
+    -fx-padding: 6 15;
+    -fx-font-weight: bold;
+}
+.filter-bar .filter-primary:hover { -fx-background-color: -fx-accent; }
+.filter-bar .button { -fx-cursor: hand; -fx-min-width: 64; }
+#filter-status { -fx-text-fill: -accent-hover; -fx-font-size: 12px; }
+#filter-status:error { -fx-text-fill: #b33333; }
+.root:dark #filter-status:error { -fx-text-fill: #ff9999; }
