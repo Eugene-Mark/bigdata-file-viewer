@@ -18,8 +18,8 @@ final class ColumnFormat {
     enum Kind { NUMBER, INTEGER, DATE, TIME, TIMESTAMP, INSTANT, TEXT, OTHER }
     enum Mode {
         ORIGINAL("Original"), DECIMAL("Decimal"), SCIENTIFIC("Scientific"),
-        PERCENT("Percentage"), BYTES("Bytes (IEC)"), DURATION("Duration (ms)"),
-        COMPACT("Compact number"), SCALE("Custom scale"),
+        PERCENT("Percentage"), BYTES("File Size (Bytes)"), DURATION("Duration (ms)"),
+        SCALE("Custom scale"),
         SECONDS("Seconds", 0), MILLIS("Milliseconds", 3), MICROS("Microseconds", 6), NANOS("Nanoseconds", 9);
         final String label;
         final int precision;
@@ -34,7 +34,6 @@ final class ColumnFormat {
     private static final DateTimeFormatter US = DateTimeFormatter.ofPattern("MM/dd/uuuu", Locale.ROOT);
     private static final DateTimeFormatter EU = DateTimeFormatter.ofPattern("dd/MM/uuuu", Locale.ROOT);
     private static final String[] IEC = {" B", " KiB", " MiB", " GiB", " TiB", " PiB", " EiB"};
-    private static final String[] SHORT = {"", "K", "M", "B", "T", "Q"};
 
     final Kind kind;
     final int precision;
@@ -143,21 +142,20 @@ final class ColumnFormat {
         return switch (mode) {
             case PERCENT -> decimal(value.movePointRight(2), -1) + "%";
             case SCALE -> decimal(value.multiply(scale), -1);
-            case BYTES -> units(value, 1024, IEC);
-            case COMPACT -> units(value, 1000, SHORT);
+            case BYTES -> fileSize(value);
             case DURATION -> duration(value);
             default -> decimal(value, -1);
         };
     }
 
-    private String units(BigDecimal value, int radix, String[] units) {
+    private String fileSize(BigDecimal value) {
         int index = 0;
-        var base = BigDecimal.valueOf(radix);
-        while (value.abs().compareTo(base) >= 0 && index < units.length - 1) {
+        var base = BigDecimal.valueOf(1024);
+        while (value.abs().compareTo(base) >= 0 && index < IEC.length - 1) {
             value = value.divide(base);
             index++;
         }
-        return decimal(value, 2) + units[index];
+        return decimal(value, 2) + IEC[index];
     }
 
     private String duration(BigDecimal millis) {

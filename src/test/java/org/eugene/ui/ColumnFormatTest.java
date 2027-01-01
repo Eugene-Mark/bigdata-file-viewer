@@ -69,6 +69,19 @@ public class ColumnFormatTest {
         assertFalse(value.grouping);
     }
 
+    @Test public void decimalNotationAndFixedPlacesAreIndependent() {
+        value.mode = Mode.DECIMAL;
+        assertEquals("1", value.display("1"));
+        value.digits = 1;
+        assertEquals("1.0", value.display("1"));
+        value.digits = 5;
+        assertEquals("1.23457", value.display("1.23456789"));
+        value.digits = 7;
+        assertEquals("1.2345679", value.display("1.23456789"));
+        value.digits = -1;
+        assertEquals("0.0000000123", value.display("1.23E-8"));
+    }
+
     @Test public void unitsAndCustomScale() {
         value.mode = Mode.SCALE;
         value.scale = new BigDecimal("0.01");
@@ -76,8 +89,6 @@ public class ColumnFormatTest {
         assertEquals("1,489.84", value.display("148984"));
         value.mode = Mode.PERCENT;
         assertEquals("98.25%", value.display("0.9825"));
-        value.mode = Mode.COMPACT;
-        assertEquals("48.6M", value.display("48599071"));
         value.mode = Mode.BYTES;
         assertEquals("1 GiB", value.display("1073741824"));
         value.mode = Mode.DURATION;
