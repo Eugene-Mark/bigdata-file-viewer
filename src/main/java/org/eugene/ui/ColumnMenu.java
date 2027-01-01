@@ -17,15 +17,15 @@ final class ColumnMenu extends ContextMenu {
     private final TableColumn<?, ?> column;
     private final Runnable refresh;
 
-    ColumnMenu(TableColumn<?, ?> column, ColumnFormat format, Runnable refresh, boolean paged) {
+    ColumnMenu(TableColumn<?, ?> column, ColumnFormat format, Runnable refresh) {
         this.column = column;
         this.format = format;
         this.refresh = refresh;
         getItems().add(new MenuItem("Column Format"));
-        setOnShowing(e -> build(paged));
+        setOnShowing(e -> build());
     }
 
-    private void build(boolean paged) {
+    private void build() {
         var items = getItems();
         items.clear();
         if (format.numeric()) {
@@ -55,7 +55,6 @@ final class ColumnMenu extends ContextMenu {
                     if (format.mode == Mode.ORIGINAL) select(Mode.DECIMAL);
                     format.grouping = on;
                 }));
-                if (paged) items.add(toggle("Show Data Bars", format.bars, on -> format.bars = on));
             }
         }
         if (format.epoch() || format.kind == Kind.INSTANT || format.kind == Kind.TIMESTAMP
@@ -106,7 +105,7 @@ final class ColumnMenu extends ContextMenu {
         format.style = format.epoch() ? Style.STANDARD : Style.ORIGINAL;
         if (format.epoch() || mode == Mode.ORIGINAL) {
             format.digits = -1;
-            format.grouping = format.bars = false;
+            format.grouping = false;
         }
     }
 

@@ -4,7 +4,6 @@ import org.apache.parquet.schema.LogicalTypeAnnotation.*;
 import org.apache.parquet.schema.Type;
 
 import java.math.BigDecimal;
-import java.math.MathContext;
 import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
@@ -42,10 +41,9 @@ final class ColumnFormat {
     Mode mode = Mode.ORIGINAL;
     Style style = Style.ORIGINAL;
     ZoneId zone = ZoneOffset.UTC;
-    boolean grouping, wrap, whitespace, bars;
+    boolean grouping, wrap, whitespace;
     int digits = -1;
     BigDecimal scale = BigDecimal.ONE;
-    Range range;
 
     ColumnFormat(String type, Type field) {
         var logical = field == null || field.isRepetition(Type.Repetition.REPEATED)
@@ -80,7 +78,7 @@ final class ColumnFormat {
     void reset() {
         mode = Mode.ORIGINAL;
         style = Style.ORIGINAL;
-        grouping = wrap = whitespace = bars = false;
+        grouping = wrap = whitespace = false;
         digits = -1;
         scale = BigDecimal.ONE;
         zone = ZoneOffset.UTC;
@@ -183,19 +181,5 @@ final class ColumnFormat {
         fmt.setMinimumFractionDigits(Math.max(0, digits));
         fmt.setMaximumFractionDigits(digits >= 0 ? digits : defaultDigits >= 0 ? defaultDigits : 1024);
         return fmt.format(value);
-    }
-
-    record Range(BigDecimal min, BigDecimal max) {
-        static Range of(String low, String high) {
-            try {
-                return low == null || high == null ? null : new Range(new BigDecimal(low).min(BigDecimal.ZERO),
-                        new BigDecimal(high).max(BigDecimal.ZERO));
-            } catch (NumberFormatException nonFinite) { return null; }
-        }
-
-        double position(BigDecimal value) {
-            if (max.compareTo(min) == 0) return 0;
-            return value.max(min).min(max).subtract(min).divide(max.subtract(min), MathContext.DECIMAL64).doubleValue();
-        }
     }
 }

@@ -86,16 +86,6 @@ public class ColumnFormatTest {
         assertEquals("1h 0s", value.display("3600000"));
     }
 
-    @Test public void barsUseAStableZeroBaseline() {
-        var r = Range.of("-50", "150");
-        assertEquals(.25, r.position(BigDecimal.ZERO), .00001);
-        assertEquals(1, r.position(new BigDecimal("150")), 0);
-        assertEquals(.5, Range.of("1", "10").position(new BigDecimal("5")), 0);
-        assertEquals(0, Range.of("0", "0").position(BigDecimal.ZERO), 0);
-        assertNull(Range.of(null, null));
-        assertNull(Range.of("0", "NaN"));
-    }
-
     @Test public void blankAndInvisibleValuesRemainDistinct() {
         assertEquals("NULL", value.display(null));
         assertEquals("EMPTY", value.display(""));

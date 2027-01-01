@@ -12,7 +12,6 @@ import javafx.scene.control.TextField;
 import javafx.stage.WindowEvent;
 import org.eugene.controller.ViewerRows;
 import org.eugene.core.parquet.filter.FilterSession;
-import org.eugene.core.parquet.filter.StatisticsSession;
 import org.eugene.core.parquet.filter.DuckDbFilterEngine;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
@@ -32,7 +31,6 @@ import javafx.stage.Window;
 import org.eugene.persistent.VirtualDB;
 
 import java.util.HashSet;
-import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
@@ -42,8 +40,6 @@ public class Table {
     private final TableView<List<String>> grid = new TableView<>();
     private final Map<String, ColumnFormat> formats = new HashMap<>();
     private final Map<String, Integer> indexes = new HashMap<>();
-    private final StatisticsSession scales = new StatisticsSession(javafx.application.Platform::runLater);
-    private final ArrayDeque<String> waiting = new ArrayDeque<>();
     private final Label range = new Label();
     private final TextField current = new TextField();
     private final Label total = new Label();
@@ -82,7 +78,6 @@ public class Table {
             cancelRead();
             filter.open(null, List.of());
             statistics.close();
-            scales.close();
             reader.shutdownNow();
         });
         grid.setMinSize(0, 0);
@@ -271,8 +266,6 @@ public class Table {
     }
 
     private void initTable() {
-        scales.cancel();
-        waiting.clear();
         formats.clear();
         indexes.clear();
         grid.getSelectionModel().clearSelection();
@@ -336,10 +329,9 @@ public class Table {
                 boolean temporal = format.epoch() || format.style != ColumnFormat.Style.ORIGINAL;
                 if (temporal && column.getWidth() < 320) column.setPrefWidth(320);
                 title.setText(name + (format.mode != ColumnFormat.Mode.ORIGINAL || temporal || format.wrap
-                        || format.whitespace || format.bars ? "  •" : ""));
-                updateBars(name, format);
+                        || format.whitespace ? "  •" : ""));
                 grid.refresh();
-            }, data.supportsTypedExport()));
+            }));
             column.setCellFactory(ignored -> {
                 var cell = new FormattedCell(format);
                 cell.setOnMouseClicked(event -> {
@@ -364,36 +356,6 @@ public class Table {
         else statistics.load(null, List.of());
         showPage(0);
         onColumnsChanged.run();
-    }
-
-    // Serialize range requests and keep the same full-file scale across filters and pages.
-    private void updateBars(String name, ColumnFormat format) {
-        if (format.bars && format.range == null && !waiting.contains(name)) {
-            waiting.add(name);
-            if (waiting.size() == 1) loadScale();
-        } else if (!format.bars && name.equals(waiting.peek())) {
-            scales.cancel();
-            waiting.remove();
-            loadScale();
-        } else if (!format.bars) waiting.remove(name);
-    }
-
-    private void loadScale() {
-        String name = waiting.peek();
-        if (name == null) return;
-        scales.request(rows, name, "", rows.size(),
-                stats -> finishScale(name, ColumnFormat.Range.of(stats.minimum(), stats.maximum())),
-                error -> finishScale(name, null));
-    }
-
-    private void finishScale(String name, ColumnFormat.Range scale) {
-        var format = formats.get(name);
-        format.range = scale;
-        format.bars = scale != null;
-        waiting.remove();
-        loadScale();
-        grid.refresh();
-        if (scale == null) Notifier.error("Could not determine a finite range for " + name + ".");
     }
 
     Page displayedPage() {
