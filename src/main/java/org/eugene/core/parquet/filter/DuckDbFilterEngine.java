@@ -1,6 +1,7 @@
 package org.eugene.core.parquet.filter;
 
 import org.duckdb.DuckDBDriver;
+import org.eugene.controller.ExportRows;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -28,7 +29,9 @@ public final class DuckDbFilterEngine implements AutoCloseable {
     private final Connection connection;
     private final FilterExpression filters;
     private final List<String> columns = new ArrayList<>();
+    private final List<String> types = new ArrayList<>();
     private final String projection;
+    private final String rowId;
 
     public DuckDbFilterEngine(Path file) throws IOException, SQLException {
         Path path = file.toRealPath();
@@ -38,9 +41,10 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         // Load the driver explicitly because packaging can change JDBC service discovery.
         connection = new DuckDBDriver().connect("jdbc:duckdb:", config);
         try {
-            configure(path);
+            String literal = configure(path);
             filters = new FilterExpression(connection);
             projection = displayProjection();
+            rowId = createNumberedView(literal);
         } catch (SQLException | RuntimeException | Error failure) {
             try {
                 connection.close();
@@ -51,7 +55,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         }
     }
 
-    private void configure(Path path) throws SQLException {
+    private String configure(Path path) throws SQLException {
         String literal = "'" + path.toString().replace("'", "''") + "'";
         try (var stmt = connection.createStatement()) {
             stmt.execute("SET threads = 2");
@@ -68,7 +72,22 @@ public final class DuckDbFilterEngine implements AutoCloseable {
             stmt.execute("SET lock_configuration = true");
             stmt.execute("CREATE VIEW bdf_input AS SELECT * FROM read_parquet("
                     + literal + ", hive_partitioning = false)");
+            return literal;
         }
+    }
+
+    private String createNumberedView(String literal) throws SQLException {
+        String id = "__bdf_row";
+        while (columns.stream().anyMatch(id::equalsIgnoreCase)) id += "_";
+        // A name collision disables DuckDB's virtual row numbers. Number the rows before filtering.
+        String numbered = columns.stream().anyMatch("file_row_number"::equalsIgnoreCase)
+                ? "SELECT *, row_number() OVER () - 1 AS " + id + " FROM bdf_input"
+                : "SELECT * RENAME (file_row_number AS " + id + ") FROM read_parquet("
+                    + literal + ", hive_partitioning = false, file_row_number = true)";
+        try (var stmt = connection.createStatement()) {
+            stmt.execute("CREATE VIEW bdf_numbered AS " + numbered);
+        }
+        return id;
     }
 
     private String displayProjection() throws SQLException {
@@ -79,6 +98,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
                 String name = schema.getString(1);
                 String type = schema.getString(2);
                 columns.add(name);
+                types.add(type);
                 String column = "\"" + name.replace("\"", "\"\"") + "\"";
                 // Format timestamps in SQL to avoid a second conversion to the JVM time zone.
                 String value;
@@ -95,17 +115,116 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         return fields.toString();
     }
 
+    List<String> columnTypes(List<String> expected) throws IOException {
+        if (!columns.equals(expected)) throw new IOException("Filter columns changed. Reopen the file.");
+        return List.copyOf(types);
+    }
+
+    /** One ordered scan, independent of the browsing connection and page index. */
+    void stream(String expression, FilterTask task, ExportRows.Sink<List<String>> sink)
+            throws SQLException, IOException {
+        String sql = "SELECT " + projection + " FROM bdf_input" + filters.where(connection, expression);
+        try (var stmt = connection.createStatement()) {
+            task.attach(stmt);
+            try (var rs = stmt.executeQuery(sql)) {
+                while (rs.next()) {
+                    task.check();
+                    sink.write(readRow(rs));
+                }
+            } finally {
+                task.detach();
+            }
+        }
+    }
+
+    private List<String> readRow(java.sql.ResultSet rs) throws SQLException {
+        var row = new ArrayList<String>(columns.size());
+        for (int i = 1; i <= columns.size(); i++) row.add(rs.getString(i));
+        return row;
+    }
+
     /** Accept a condition without WHERE. The first 100 matches are returned in file order. */
     public Preview preview(String expression) throws SQLException {
-        String query = filters.select(connection, expression);
-        var rows = new ArrayList<List<String>>(PREVIEW_ROWS);
+        return preview(expression, new FilterTask());
+    }
+
+    Preview preview(String expression, FilterTask task) throws SQLException {
+        task.check();
+        String query = "SELECT * FROM bdf_input" + filters.where(connection, expression);
         // Filter on native types before formatting the preview. Discard failed statements.
         String sql = "SELECT " + projection + " FROM (" + query + "\n LIMIT " + PREVIEW_ROWS + ") AS hits";
-        try (var stmt = connection.createStatement(); var rs = stmt.executeQuery(sql)) {
-            while (rs.next()) {
-                var row = new ArrayList<String>(columns.size());
-                for (int i = 1; i <= columns.size(); i++) row.add(rs.getString(i));
-                rows.add(row);
+        return read(sql, task);
+    }
+
+    /** Scan matching row numbers once. The file must remain unchanged while the engine is open. */
+    public Result index(String expression) throws SQLException {
+        return index(expression, new FilterTask());
+    }
+
+    Result index(String expression, FilterTask task) throws SQLException {
+        task.check();
+        String where = filters.where(connection, expression);
+        var builder = new MatchIndex.Builder();
+        try (var stmt = connection.createStatement()) {
+            // Keep internal row numbers out of the predicate's scope.
+            stmt.execute("EXPLAIN SELECT * FROM bdf_input" + where);
+            String sql = "SELECT " + rowId + " FROM bdf_numbered AS bdf_input" + where;
+            task.attach(stmt);
+            try (var rs = stmt.executeQuery(sql)) {
+                while (rs.next()) {
+                    task.check();
+                    builder.add(rs.getLong(1));
+                }
+            } finally {
+                task.detach();
+            }
+        }
+        task.check();
+        return new Result(builder.build(task));
+    }
+
+    /** Bound to this engine's connection. Pages are one-based, with at most 100 rows. */
+    public final class Result {
+        private final MatchIndex matches;
+
+        private Result(MatchIndex matches) { this.matches = matches; }
+
+        public long count() { return matches.count(); }
+
+        public long pageCount() { return count() == 0 ? 0 : 1 + (count() - 1) / PREVIEW_ROWS; }
+
+        public Preview page(long number) throws SQLException {
+            return page(number, new FilterTask());
+        }
+
+        Preview page(long number, FilterTask task) throws SQLException {
+            task.check();
+            if (number < 1) throw new IllegalArgumentException("Pages start at 1");
+            if (number > pageCount()) return new Preview(columns, List.of());
+            long[] ids = matches.rows((number - 1) * PREVIEW_ROWS, PREVIEW_ROWS);
+            var values = new StringJoiner(",");
+            for (long id : ids) values.add(Long.toString(id));
+            // The range skips unrelated row groups, IN selects exact rows, and ORDER BY restores file order.
+            String sql = "SELECT " + projection + " FROM bdf_numbered WHERE " + rowId
+                    + " BETWEEN " + ids[0] + " AND " + ids[ids.length - 1]
+                    + " AND " + rowId + " IN (" + values + ") ORDER BY " + rowId;
+            Preview page = read(sql, task);
+            if (page.rows().size() != ids.length) throw new SQLException("Incomplete page. Reopen the file.");
+            return page;
+        }
+    }
+
+    private Preview read(String sql, FilterTask task) throws SQLException {
+        var rows = new ArrayList<List<String>>(PREVIEW_ROWS);
+        try (var stmt = connection.createStatement()) {
+            task.attach(stmt);
+            try (var rs = stmt.executeQuery(sql)) {
+                while (rs.next()) {
+                    task.check();
+                    rows.add(readRow(rs));
+                }
+            } finally {
+                task.detach();
             }
         }
         return new Preview(columns, rows);

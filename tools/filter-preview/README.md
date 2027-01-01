@@ -27,3 +27,119 @@ try-with-resources. Each connection uses two threads, a 256 MB DuckDB memory
 limit and no temporary spill directory. The limit does not bound process RSS
 or the size of individual Java strings. The engine restricts external reads to
 the selected file. Only open trusted local files.
+
+## Indexed pages
+
+Append one or more **one-based** page numbers to build a single index and
+read those pages in the requested order. Omit page numbers for preview only.
+
+```sh
+java -cp target/BigdataFileViewer-1.5-jar-with-dependencies.jar tools/filter-preview/FilterPreview.java docs/samples/orders-nested.parquet "TRUE" 1 2 1
+```
+
+Call `engine.index(condition)` once on a worker thread. The returned result
+exposes `count()`, `pageCount()` and `page(number)`. Pages contain at most 100
+rows. A page past the end is empty, including page 1 for zero matches.
+Keep the engine open and the underlying file unchanged. Release old results
+when changing filters so their Java heap storage can be reclaimed.
+
+Each occupied block of 65,536 file rows uses 8 KiB of bitmap plus metadata.
+A cumulative count per block maps ranks to file positions. Page reads use
+an inclusive range, an exact list of positions and explicit ordering.
+A physical column named file_row_number (case insensitive) triggers numbering
+before filtering with row_number() over (), which may scan more data per page.
+
+## Session lifecycle
+
+Use JDK 17 and the packaged JAR. The demo replaces the first filter when its
+preview arrives, waits for the replacement index, jumps to its last page
+when available, clears the result and closes the file.
+
+```sh
+java -cp target/BigdataFileViewer-1.5-jar-with-dependencies.jar tools/filter-preview/SessionDemo.java docs/samples/orders-nested.parquet "TRUE" "FALSE"
+```
+
+Create one `FilterSession` per open file on the owner thread. Supply a FIFO
+dispatcher back to that thread (for JavaFX, `Platform::runLater`) and a
+snapshot listener. Call apply, page, cancel and close on that same thread.
+
+- `apply` replaces the filter. PREVIEWING clears old results. INDEXING carries
+  the detached preview. READY adds the exact match and page counts.
+- `page` takes a one-based page in range. PAGING retains the displayed page.
+  Later jumps supersede pending reads and reuse the index.
+- `cancel` clears the whole filter. CANCELLED and FAILED allow a fresh apply.
+  Requests signal JDBC cancellation and check for cancellation during reads.
+  Opening a file and binding a statement may still need to finish.
+- `close` is terminal and nonblocking. Observe `closed()` for actual cleanup.
+  Keep the file unchanged until cleanup finishes. A queued callback from a
+  superseded request cannot update the session.
+
+## Desktop filter smoke test
+
+Run on a desktop with JDK 17. An optional file path opens the file at startup.
+
+```sh
+java -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar docs/samples/orders-nested.parquet
+```
+
+1. In normal viewer mode, open a local Parquet file. Enter `TRUE` and press
+   Return. Check that the final match count equals the file row count.
+2. Enter `FALSE` and click Apply. Expect no rows and disabled navigation.
+3. Try `1 >`. Check the inline error. Clear should restore the first unfiltered
+   page and the original page size. Escape in the input also clears the filter.
+4. On a large file, change conditions while indexing, cancel a running
+   filter, and close the file while indexing. Check for stale updates.
+5. With at least 201 matches, jump to page 3. Row numbers show match ranks.
+   Filtered pages use 100 rows. Page size stays locked until the filter is
+   cleared. Export becomes available when the exact count and page are ready.
+   Verify both light and dark themes.
+6. Open an ORC or Avro file. The filter bar should disappear.
+
+## Export filtered results
+
+With a local Parquet file open, apply a condition and wait for the exact
+match count. Choose **File → Export…**. Select **All matches** or **Current
+page**. All matches streams the applied filter in file order on a separate
+DuckDB connection. Current page uses the displayed result. Editing the input
+without applying it does not change either export. Use **Select Columns**
+before exporting to enable the selected-column option.
+
+For an orders file with consecutive orderId values starting at 1, apply
+`orderId <= 205` and jump to page 3. Export CSV, JSON, JSON Lines and Excel.
+Expect 205 records for all matches and IDs 201 through 205 for current page.
+For CSV and Excel, exclude the header when counting records. For zero results,
+JSON is an empty array, JSON Lines is empty and Excel has a header only.
+
+CSV uses unquoted NULL for missing values and quotes literal "NULL" with
+the default comma separator. Some CSV readers discard this distinction.
+Use JSON or JSON Lines to preserve nulls, nested objects and arrays.
+Excel stores nested values as JSON text and high-precision numbers as text.
+Filtered timestamps and binary values follow the preview representation.
+
+To test cancellation, export a large result to a disposable destination
+and cancel during the scan. Existing output should remain intact and no
+temporary export should remain. Clear the filter to export the original file.
+
+## Filter editor
+
+The editor highlights the predicate locally. Typing does not run a query.
+Start typing a top-level column name to see up to
+eight case-insensitive prefix matches in file order. Use Up/Down and Tab,
+or click a suggestion. Ordinary names are inserted as typed in the schema.
+Reserved words and special names are double-quoted, with embedded quotes
+escaped. Starting a prefix with a double quote preserves explicit quoting. Suggestions use the open file's full schema,
+including hidden columns.
+
+Enter applies the filter. Shift+Enter inserts a line break. Escape dismisses
+the suggestions first, then clears the filter. Deleting the condition or
+leaving only whitespace cancels any active filter and returns to the first
+unfiltered page automatically. Switch files to check that the
+new suggestions and undo history only belong to the new file.
+
+For the orders sample, type `pri` then Tab and complete this predicate.
+Check both light and dark themes and confirm that typing inside a quoted
+string does not suggest columns.
+
+```sql
+priceCents > 100000 AND status = 'PAID'
+```

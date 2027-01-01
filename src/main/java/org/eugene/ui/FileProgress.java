@@ -10,6 +10,10 @@ public final class FileProgress {
     private FileProgress() {}
 
     public static <T> T run(Stage owner, String title, Task<T> work) {
+        return run(owner, title, work, () -> {});
+    }
+
+    static <T> T run(Stage owner, String title, Task<T> work, Runnable cancelWork) {
         var dialog = new ViewerDialog<Void>(owner, title);
         dialog.setHeaderText(title);
         var bar = new ProgressBar();
@@ -27,6 +31,7 @@ public final class FileProgress {
                 cancel.setDisable(true);
                 dialog.setHeaderText("Cancelling…");
                 worker.interrupt();
+                cancelWork.run();
             }
         });
         work.setOnSucceeded(event -> dialog.close());

@@ -8,7 +8,7 @@ import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.streaming.SXSSFSheet;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
-import org.eugene.controller.ViewerRows;
+import org.eugene.controller.ExportRows;
 
 import java.io.BufferedOutputStream;
 import java.io.IOException;
@@ -42,7 +42,7 @@ final class ExcelWriter {
         for (int i = 0; i < columns.size(); i++) validateText(columns.get(i), "Header " + (i + 1));
     }
 
-    static void write(OutputStream stream, ViewerRows source, RowExporter.Options options, Progress progress)
+    static void write(OutputStream stream, ExportRows source, RowExporter.Options options, Progress progress)
             throws IOException {
         // POI 5.5.1 closes and disposes the compressed sheet files in close().
         try (var book = new SXSSFWorkbook(100)) {

@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 /** One open file. The table requests a page and exports traverse the full source. */
-public final class ViewerRows {
+public final class ViewerRows implements ExportRows {
     private final Path path;
     private final ParquetPages pages;
     private final List<List<String>> memory;
@@ -41,7 +41,6 @@ public final class ViewerRows {
 
     public List<List<String>> read(long offset, int limit) throws IOException {
         if (pages != null) {
-            // Only the grid needs to distinguish missing values from literal "NULL".
             var rows = new ArrayList<List<String>>();
             pages.scan(offset, limit, record -> rows.add(ParquetDisplay.row(record, null)));
             return rows;
@@ -54,15 +53,18 @@ public final class ViewerRows {
         return pages != null;
     }
 
-    @FunctionalInterface
-    public interface Sink<T> {
-        void write(T row) throws IOException;
+    public void verifyUnchanged() throws IOException {
+        var source = pages.layout().source();
+        var attrs = java.nio.file.Files.readAttributes(localFile(), java.nio.file.attribute.BasicFileAttributes.class);
+        if (attrs.size() != source.length() || attrs.lastModifiedTime().toMillis() != source.modified()) {
+            throw new IOException("Source file changed. Reopen it before exporting.");
+        }
     }
 
     public void scanDisplay(long offset, long count, Sink<List<String>> sink) throws IOException {
         if (count == 0) return;
         if (pages != null) {
-            pages.scan(offset, count, record -> sink.write(ParquetDisplay.row(record)));
+            pages.scan(offset, count, record -> sink.write(ParquetDisplay.row(record, null)));
         } else {
             for (var row : read(offset, Math.toIntExact(count))) sink.write(row);
         }

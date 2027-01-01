@@ -11,6 +11,8 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextField;
 import javafx.stage.WindowEvent;
 import org.eugene.controller.ViewerRows;
+import org.eugene.core.parquet.filter.FilterSession;
+import org.eugene.core.parquet.filter.DuckDbFilterEngine;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 import javafx.scene.control.Button;
@@ -55,10 +57,13 @@ public class Table {
     private int pageSize = 1000;
     private final MenuButton sizeButton = new MenuButton("1,000");
     private long start;
+    private final FilterBar filter = new FilterBar(this::displayFilter, this::clearDraft);
+    private boolean showingFilter;
 
     public Table(Stage stage, Renderer renderer) {
         stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> {
             cancelRead();
+            filter.open(null, List.of());
             reader.shutdownNow();
         });
         grid.setMinSize(0, 0);
@@ -128,7 +133,7 @@ public class Table {
         previous.setOnAction(event -> showPage(requested - 1));
         next.setOnAction(event -> showPage(requested + 1));
         last.setOnAction(event -> showPage(lastPage()));
-        box.getChildren().setAll(grid, pager);
+        box.getChildren().setAll(filter, grid, pager);
         clear();
         pager.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(grid.getColumns()));
         pager.managedProperty().bind(pager.visibleProperty());
@@ -138,7 +143,28 @@ public class Table {
         return Bindings.isEmpty(grid.getColumns());
     }
 
+    BooleanBinding exportBlocked() {
+        return noFile().or(filter.exportBlockedProperty());
+    }
+
+    FilterSession.Snapshot exportFilter() {
+        return filter.active() ? filter.snapshot() : null;
+    }
+
+    BooleanBinding noUnfilteredFile() {
+        return noFile().or(filter.activeProperty());
+    }
+
+    private void resetFilter() {
+        filter.open(null, List.of());
+        showingFilter = false;
+        sizeButton.setDisable(false);
+        sizeButton.setText(String.format(Locale.US, "%,d", pageSize));
+        current.setDisable(false);
+    }
+
     public void clear() {
+        resetFilter();
         cancelRead();
         grid.getItems().clear();
         initTable();
@@ -213,6 +239,8 @@ public class Table {
         start = page = 0;
         initTable();
         rows = data;
+        resetFilter();
+        if (data.supportsTypedExport()) filter.open(data.localFile(), names);
         TableColumn<List<String>, String> numbers = new TableColumn<>("#");
         numbers.setSortable(false);
         numbers.setReorderable(false);
@@ -282,6 +310,7 @@ public class Table {
     }
 
     private long lastPage() {
+        if (filter.active()) return Math.max(0, filter.snapshot().pageCount() - 1);
         return Page.lastIndex(rows.size(), pageSize);
     }
 
@@ -305,7 +334,13 @@ public class Table {
     }
 
     private void showPage(long index) {
-        showPage(index, pageSize);
+        if (filter.active()) {
+            if (index < 0 || index >= filter.snapshot().pageCount()) return;
+            requested = index;
+            filter.page(index + 1);
+        } else {
+            showPage(index, pageSize);
+        }
     }
 
     private void showPage(long index, int limit) {
@@ -342,6 +377,62 @@ public class Table {
             Notifier.error("Could not read page " + (index + 1) + ". " + task.getException());
         });
         reader.execute(task);
+    }
+
+    private void clearDraft() {
+        if (rows != null && (page != 0 || requested != 0)) showPage(0);
+    }
+
+    private void displayFilter(FilterSession.Snapshot event) {
+        if (event.state() == FilterSession.State.CANCELLED) {
+            showingFilter = false;
+            sizeButton.setDisable(false);
+            sizeButton.setText(String.format(Locale.US, "%,d", pageSize));
+            current.setDisable(false);
+            grid.getItems().clear();
+            grid.setPlaceholder(new Label("No rows"));
+            start = page = requested = 0;
+            showPage(0, pageSize);
+            return;
+        }
+        if (!showingFilter) {
+            showingFilter = true;
+            cancelRead();
+            cancel.setVisible(false);
+            sizeButton.setText(Integer.toString(DuckDbFilterEngine.PREVIEW_ROWS));
+            sizeButton.setDisable(true);
+        }
+        var state = event.state();
+        boolean paging = state == FilterSession.State.PAGING;
+        if (!paging) {
+            page = requested = Math.max(0, event.number() - 1);
+            start = page * DuckDbFilterEngine.PREVIEW_ROWS;
+            grid.getSelectionModel().clearSelection();
+            if (event.page() == null) grid.getItems().clear();
+            else {
+                grid.getItems().setAll(event.page().rows());
+                grid.scrollTo(0);
+            }
+            grid.setPlaceholder(new Label(switch (state) {
+                case FAILED -> "Check the condition above and try again";
+                case PREVIEWING, INDEXING -> "Searching…";
+                default -> "No matching rows";
+            }));
+        }
+        boolean known = event.count() >= 0;
+        boolean canPage = event.pageCount() > 0;
+        range.setText(paging ? "Loading page " + (requested + 1) + "…" :
+                known ? String.format(Locale.US, "%,d–%,d of %,d matches",
+                        canPage ? start + 1 : 0, start + grid.getItems().size(), event.count())
+                        : state == FilterSession.State.INDEXING ? grid.getItems().size() + " preview rows" : "");
+        current.setDisable(!canPage);
+        current.setText(canPage ? Long.toString(requested + 1) : known ? "0" : "–");
+        current.setPrefColumnCount(Math.max(3, Long.toString(event.pageCount()).length()));
+        total.setText(known ? "/ " + event.pageCount() : "/ –");
+        first.setDisable(!canPage || requested == 0);
+        previous.setDisable(first.isDisable());
+        next.setDisable(!canPage || requested == lastPage());
+        last.setDisable(next.isDisable());
     }
 
     private void updatePager() {

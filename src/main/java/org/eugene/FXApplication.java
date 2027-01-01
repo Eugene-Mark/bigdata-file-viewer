@@ -35,5 +35,10 @@ public class FXApplication extends Application {
         Renderer renderer = new Renderer(stage);
         renderer.initUI();
         stage.show();
+        var args = getParameters().getUnnamed();
+        if (args.size() == 1 && !args.get(0).startsWith("-")) {
+            var file = new java.io.File(args.get(0));
+            if (file.isFile()) javafx.application.Platform.runLater(() -> renderer.openLocalFile(file));
+        }
     }
 }

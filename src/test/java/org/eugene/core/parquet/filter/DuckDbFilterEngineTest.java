@@ -71,8 +71,10 @@ public class DuckDbFilterEngineTest {
                        {'x':42} AS obj, MAP(['a'],[3]) AS m, from_hex('00ff') AS bytes
                 """);
         try (var engine = new DuckDbFilterEngine(file)) {
-            var result = engine.preview("\"a\"\"b\" = 12.34 AND missing IS NULL AND obj.x = 42 AND nums[1]=1 "
-                    + "AND ts >= DATE '2024-01-01'");
+            String predicate = "\"a\"\"b\" = 12.34 AND missing IS NULL AND obj.x = 42 AND nums[1]=1 "
+                    + "AND ts >= DATE '2024-01-01'";
+            var result = engine.preview(predicate);
+            assertEquals(result, engine.index(predicate).page(1));
             assertEquals(java.util.Arrays.asList("12.3400", null, "NULL", "2024-01-01 00:00:00.123456+00",
                     "[1,null]", "{\"x\":42}", "{\"a\":3}", "00ff"), result.rows().get(0));
         }
@@ -89,6 +91,7 @@ public class DuckDbFilterEngineTest {
             writer.write(new SimpleGroupFactory(schema).newGroup().append("ts", Binary.fromConstantByteArray(bytes)));
         }
         try (var engine = new DuckDbFilterEngine(file)) {
+            assertEquals(engine.preview("TRUE"), engine.index("ts = TIMESTAMP '2024-01-01 00:00:00.123456'").page(1));
             assertTrue(engine.preview("ts > TIMESTAMP '2024-01-01 00:00:00.123456'").rows().isEmpty());
             assertEquals(List.of(List.of("2024-01-01 00:00:00.123456")),
                     engine.preview("ts = TIMESTAMP '2024-01-01 00:00:00.123456'").rows());
@@ -111,5 +114,68 @@ public class DuckDbFilterEngineTest {
     @Test public void rejectsInvalidFiles() throws Exception {
         assertThrows(IOException.class, () -> new DuckDbFilterEngine(temp.getRoot().toPath()));
         assertThrows(SQLException.class, () -> new DuckDbFilterEngine(temp.newFile().toPath()));
+    }
+
+    @Test public void jumpsAcrossRowGroupsAndHandlesShortLastPage() throws Exception {
+        Path file = parquet("SELECT i AS id, i%5 AS category FROM range(410005) t(i)");
+        try (var engine = new DuckDbFilterEngine(file)) {
+            var result = engine.index("category = 4");
+            assertEquals(82001, result.count());
+            assertEquals(821, result.pageCount());
+            assertEquals(List.of(List.of("410004", "4")), result.page(821).rows());
+            assertEquals(engine.preview("category = 4"), result.page(1));
+            for (int number : new int[]{788, 132, 525, 263, 820, 132}) {
+                var page = result.page(number);
+                assertEquals(100, page.rows().size());
+                for (int i = 0; i < 100; i++) {
+                    assertEquals(List.of(String.valueOf((number - 1) * 500 + i * 5 + 4), "4"), page.rows().get(i));
+                }
+            }
+            var sparse = engine.index("id % 2000 = 0");
+            assertEquals(206, sparse.count());
+            assertEquals(6, sparse.page(3).rows().size());
+            assertEquals("400000", sparse.page(3).rows().get(0).get(0));
+            assertEquals("4", result.page(1).rows().get(0).get(0));
+        }
+    }
+
+    @Test public void avoidsUserColumnCollisionsBeforeFiltering() throws Exception {
+        Path file = parquet("SELECT i AS File_Row_Number, -i AS __BDF_ROW, i+1 AS __bdf_row_ FROM range(300000) t(i)");
+        try (var engine = new DuckDbFilterEngine(file)) {
+            String condition = "file_row_number % 1000 = 0 AND __bdf_row < 0";
+            var result = engine.index(condition);
+            assertEquals(299, result.count());
+            assertEquals(engine.preview(condition), result.page(1));
+            assertEquals(List.of("299000", "-299000", "299001"), result.page(3).rows().get(98));
+        }
+    }
+
+    @Test public void validatesConditionsAndPageBounds() throws Exception {
+        Path file = parquet("SELECT i AS id FROM range(200) t(i)");
+        try (var engine = new DuckDbFilterEngine(file)) {
+            for (String invalid : List.of("id IN (SELECT 1)", "__bdf_row > 0", "random() > 0", "id >")) {
+                assertThrows(SQLException.class, () -> engine.index(invalid));
+            }
+            var empty = engine.index("id < 0");
+            assertEquals(0, empty.count());
+            assertEquals(0, empty.pageCount());
+            assertEquals(engine.preview("FALSE"), empty.page(1));
+            var full = engine.index("TRUE");
+            assertEquals(2, full.pageCount());
+            assertEquals(100, full.page(2).rows().size());
+            assertTrue(full.page(Long.MAX_VALUE).rows().isEmpty());
+            assertThrows(IllegalArgumentException.class, () -> full.page(0));
+        }
+    }
+
+    @Test public void ranksUnorderedLongRowNumbersAcrossEmptyBlocks() {
+        var builder = new MatchIndex.Builder();
+        long high = 1L << 35;
+        for (long id : new long[]{high, 65536, 63, 0, 64, 63, Long.MAX_VALUE, 65535}) builder.add(id);
+        var index = builder.build();
+        assertEquals(7, index.count());
+        assertArrayEquals(new long[]{63, 64, 65535, 65536, high, Long.MAX_VALUE}, index.rows(1, 100));
+        assertArrayEquals(new long[]{high}, index.rows(5, 1));
+        assertEquals(0, index.rows(7, 1).length);
     }
 }

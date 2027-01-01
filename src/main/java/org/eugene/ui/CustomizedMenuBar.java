@@ -48,7 +48,9 @@ public class CustomizedMenuBar extends MenuBar {
         columns.setAccelerator(new KeyCodeCombination(KeyCode.C, SHORTCUT_DOWN, SHIFT_DOWN));
         var pageSize = action("Rows per Page…", () -> table.choosePageSize(stage));
         var noFile = table.noFile();
-        for (var item : List.of(export, close, columns, pageSize)) item.disableProperty().bind(noFile);
+        for (var item : List.of(close, columns)) item.disableProperty().bind(noFile);
+        export.disableProperty().bind(table.exportBlocked());
+        pageSize.disableProperty().bind(table.noUnfilteredFile());
         view.getItems().addAll(columns, pageSize);
         themeMenu = appearance(stage);
 
