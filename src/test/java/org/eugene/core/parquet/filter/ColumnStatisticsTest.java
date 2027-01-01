@@ -151,13 +151,17 @@ public class ColumnStatisticsTest {
 
     @Test public void calendarGapsAndAdaptiveIntervals() throws Exception {
         var result = distribution("day_col", "id IN (0, 2)", false);
-        assertEquals(new ColumnDistribution.Entry("2026-01-02", 0), result.buckets().get(1));
+        assertEquals(new ColumnDistribution.Entry("2026-01-02", 0,
+                new ColumnDistribution.Range("2026-01-02", "2026-01-03")), result.buckets().get(1));
         var hours = distribution("clock_col", "id < 25", false);
-        assertEquals(new ColumnDistribution.Entry("00:00", 2), hours.buckets().get(0));
+        assertEquals(new ColumnDistribution.Entry("00:00", 2,
+                new ColumnDistribution.Range("00:00", "01:00")), hours.buckets().get(0));
         var days = distribution("ts", "id < 25", false);
-        assertEquals(new ColumnDistribution.Entry("2024-01-02", 1), days.buckets().get(1));
+        assertEquals(new ColumnDistribution.Entry("2024-01-02", 1,
+                new ColumnDistribution.Range("2024-01-02", "2024-01-03")), days.buckets().get(1));
         var months = distribution("createdAtMillis", "id < 60", true);
-        assertEquals(new ColumnDistribution.Entry("2024-02", 29), months.buckets().get(1));
+        assertEquals(new ColumnDistribution.Entry("2024-02", 29,
+                new ColumnDistribution.Range("1706745600000", "1709251200000")), months.buckets().get(1));
         var years = distribution("day_col", "", false);
         assertTrue(years.buckets().size() <= 36);
         assertEquals(100001, years.buckets().stream().mapToLong(ColumnDistribution.Entry::count).sum());

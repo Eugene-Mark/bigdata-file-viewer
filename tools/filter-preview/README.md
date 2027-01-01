@@ -194,3 +194,25 @@ distribution query. The chart covers all matching non-null rows, across pages.
   a filter and verify that Pie stays selected. Select `orderId` filtered
   to `orderId <= 205` for ten values plus Others, then `orderId = 1` for
   a single slice and coincident percentiles.
+
+### Interactive filtering
+
+Open a local Parquet file. Each shortcut appends a condition to the text in
+the Filter editor with AND, groups the existing expression and applies it.
+Clear the editor between independent checks.
+
+- Right-click a scalar cell and choose **Filter by This Value** or **Exclude
+  This Value**. On the order sample, include SHIPPED and then exclude Laptop.
+  Confirm the filter shows 9,721,543 rows. Repeat after moving the columns.
+- Excluding a non-null value retains null rows. Filtering an actual null uses
+  IS NULL, while the string 'NULL' remains a string. Non-null nested and
+  binary cells retain their copy and inspection actions.
+- Click a Top values bar, pie slice or legend entry. Check the matching row
+  count against the original frequency, including Others. Others excludes
+  the listed values and nulls.
+- Click a non-empty histogram bin or time interval. Verify the matching count
+  and that the neighboring interval does not include the same boundary.
+  On createdAtMillis, enable Unix milliseconds and select January 2024.
+  The filter should use the UTC millisecond bounds of January and February.
+- Clear the editor to restore the first page and full-file charts. Check
+  that the right-click copy actions still work for other file formats.

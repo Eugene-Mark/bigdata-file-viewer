@@ -2,6 +2,7 @@ package org.eugene.core.parquet.filter;
 
 import org.eugene.core.parquet.filter.ColumnDistribution.Entry;
 import org.eugene.core.parquet.filter.ColumnDistribution.Numeric;
+import org.eugene.core.parquet.filter.ColumnDistribution.Range;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -65,7 +66,9 @@ final class DistributionQuery {
         } else if (type.startsWith("TIME")) {
             var hours = new ArrayList<String>();
             for (int i = 0; i < 24; i++) hours.add(String.format(Locale.ROOT, "%02d:00", i));
-            buckets = group("hour(v)", hours);
+            var edges = new ArrayList<>(hours);
+            edges.add(null);
+            buckets = group("hour(v)", hours, edges);
             title = "Hourly distribution";
         } else if (ColumnStatistics.numeric(type)) {
             try {
@@ -109,6 +112,8 @@ final class DistributionQuery {
         int size = span.signum() == 0 ? 1 : discrete ? span.intValueExact() + 1 : BINS;
         var width = discrete ? BigDecimal.ONE : span.divide(BigDecimal.valueOf(size));
         var labels = new ArrayList<String>();
+        var edges = new ArrayList<String>();
+        edges.add(null);
         var expression = new StringBuilder("CASE");
         for (int i = 0; i < size; i++) {
             var left = low.add(width.multiply(BigDecimal.valueOf(i)));
@@ -119,10 +124,13 @@ final class DistributionQuery {
             if (!last) {
                 // Round only integer cut points, keeping comparisons exact above 2^53.
                 var edge = integral ? right.setScale(0, RoundingMode.CEILING) : right;
+                edges.add(edge.toString());
                 expression.append(" WHEN v < ").append(edge).append(" THEN ").append(i);
             }
         }
-        return group(size == 1 ? "0" : expression + " ELSE " + (size - 1) + " END", labels);
+        edges.add(null);
+        return group(size == 1 ? "0" : expression + " ELSE " + (size - 1) + " END", labels,
+                discrete || size == 1 ? null : edges);
     }
 
     private static LocalDate date(String value, boolean millis) {
@@ -136,8 +144,10 @@ final class DistributionQuery {
         long periods = unit.between(start, end) + 1;
         long step = (periods + 35) / 36;
         var labels = new ArrayList<String>();
+        var edges = new ArrayList<String>();
         for (long i = 0; i < periods; i += step) {
             var date = start.plus(i, unit);
+            edges.add(boundary(date, millis));
             labels.add(switch (unit) {
                 case DAYS -> date.toString();
                 case MONTHS -> java.time.YearMonth.from(date).toString();
@@ -145,12 +155,17 @@ final class DistributionQuery {
                         : date.getYear() + "–" + Math.min(end.getYear(), date.getYear() + step - 1);
             });
         }
+        edges.add(boundary(start.plus(step * labels.size(), unit), millis));
         String part = unit == ChronoUnit.DAYS ? "day" : unit == ChronoUnit.MONTHS ? "month" : "year";
         String value = millis ? "epoch_ms(v::BIGINT)" : "v";
-        return group("date_diff('" + part + "', DATE '" + start + "', " + value + ") // " + step, labels);
+        return group("date_diff('" + part + "', DATE '" + start + "', " + value + ") // " + step, labels, edges);
     }
 
-    private List<Entry> group(String expression, List<String> labels) throws SQLException {
+    private static String boundary(LocalDate date, boolean millis) {
+        return millis ? Long.toString(date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()) : date.toString();
+    }
+
+    private List<Entry> group(String expression, List<String> labels, List<String> edges) throws SQLException {
         task.check();
         long[] counts = new long[labels.size()];
         try (var rows = statement.executeQuery("SELECT " + expression + ", count(*)" + from + " GROUP BY 1")) {
@@ -161,7 +176,10 @@ final class DistributionQuery {
             }
         }
         var result = new ArrayList<Entry>();
-        for (int i = 0; i < counts.length; i++) result.add(new Entry(labels.get(i), counts[i]));
+        for (int i = 0; i < counts.length; i++) {
+            Range range = edges == null ? null : new Range(edges.get(i), edges.get(i + 1));
+            result.add(new Entry(labels.get(i), counts[i], range));
+        }
         return List.copyOf(result);
     }
 }

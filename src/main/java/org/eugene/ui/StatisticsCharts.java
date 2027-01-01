@@ -1,7 +1,10 @@
 package org.eugene.ui;
 
 import javafx.geometry.Pos;
+import javafx.scene.Cursor;
 import javafx.scene.Group;
+import javafx.scene.Node;
+import javafx.scene.input.MouseButton;
 import javafx.scene.control.Label;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
@@ -26,9 +29,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 final class StatisticsCharts {
     private StatisticsCharts() {}
+
+    static void clickable(Node node, Runnable action) {
+        node.setCursor(Cursor.HAND);
+        node.setOnMouseClicked(event -> {
+            if (event.getButton() == MouseButton.PRIMARY
+                    && event.isStillSincePress() && event.getClickCount() == 1) {
+                event.consume();
+                action.run();
+            }
+        });
+    }
 
     private static VBox frequency(String name, long count, long total, boolean other, Color color) {
         var value = new Label(name.isEmpty() ? "(empty string)" : name.replaceAll("[\\r\\n\\t]", " "));
@@ -39,7 +54,7 @@ final class StatisticsCharts {
         if (other) value.getStyleClass().add("statistics-caption");
         var number = new Label(StatisticsFormat.countWithPercent(count, total));
         number.setMinWidth(Region.USE_PREF_SIZE);
-        number.setTooltip(new Tooltip("Share of non-null rows"));
+        number.setTooltip(new Tooltip("Share of non-null rows. Click to filter."));
         if (color != null) {
             value.setGraphic(new Circle(5, color));
             value.setGraphicTextGap(7);
@@ -58,7 +73,8 @@ final class StatisticsCharts {
     private static final List<String> COLORS = List.of("#007e73", "#4166b2", "#b55519", "#8352a2",
             "#a7355a", "#267794", "#60762b", "#a14034", "#6353ba", "#986607", "#616a78");
 
-    static VBox topValues(ColumnDistribution result, long total, boolean pie, Consumer<Boolean> onChange) {
+    static VBox topValues(ColumnDistribution result, long total, boolean pie, Consumer<Boolean> onChange,
+                          IntConsumer filter) {
         var entries = new ArrayList<>(result.top());
         if (result.others() > 0) entries.add(new Entry("Others", result.others()));
         var heading = new Label("Top values");
@@ -76,12 +92,15 @@ final class StatisticsCharts {
         Runnable render = () -> {
             boolean showPie = slices.isSelected();
             body.getChildren().clear();
-            if (showPie) body.getChildren().add(pie(entries, total, result.top().size()));
+            if (showPie) body.getChildren().add(pie(entries, total, result.top().size(), filter));
             for (int i = 0; i < entries.size(); i++) {
                 var entry = entries.get(i);
                 boolean other = i == result.top().size();
                 Color color = showPie ? color(i, other) : null;
-                body.getChildren().add(frequency(entry.label(), entry.count(), total, other, color));
+                var row = frequency(entry.label(), entry.count(), total, other, color);
+                int index = i;
+                clickable(row, () -> filter.accept(index));
+                body.getChildren().add(row);
             }
         };
         group.selectToggle(pie ? slices : bars);
@@ -101,7 +120,7 @@ final class StatisticsCharts {
         return Color.web(COLORS.get(other ? COLORS.size() - 1 : index));
     }
 
-    private static StackPane pie(List<Entry> entries, long total, int topCount) {
+    private static StackPane pie(List<Entry> entries, long total, int topCount, IntConsumer filter) {
         var chart = new Group();
         var labels = new Group();
         labels.setMouseTransparent(true);
@@ -115,10 +134,12 @@ final class StatisticsCharts {
             arc.setFill(color(i, i == topCount));
             arc.getStyleClass().add("distribution-slice");
             String detail = entry.label() + "\n" + StatisticsFormat.countWithPercent(entry.count(), total);
-            var tooltip = new Tooltip(detail);
+            var tooltip = new Tooltip(detail + "\nClick to filter");
             tooltip.setShowDelay(Duration.millis(120));
             Tooltip.install(arc, tooltip);
             arc.setAccessibleText(detail);
+            int index = i;
+            clickable(arc, () -> filter.accept(index));
             chart.getChildren().add(arc);
             if (share >= 0.095) {
                 double center = Math.toRadians(angle - sweep / 2);

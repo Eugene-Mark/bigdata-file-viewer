@@ -14,6 +14,7 @@ import org.eugene.core.parquet.filter.ColumnStatistics;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** Keep tick marks aligned with the actual bucket edges as the dock resizes. */
 final class DistributionPlot extends Pane {
@@ -23,7 +24,7 @@ final class DistributionPlot extends Pane {
     private final List<Line> grid = new ArrayList<>();
     private final boolean continuous;
 
-    DistributionPlot(List<Entry> buckets, ColumnStatistics stats, boolean numeric) {
+    DistributionPlot(List<Entry> buckets, ColumnStatistics stats, boolean numeric, Consumer<Entry> filter) {
         setMinSize(0, 162);
         setPrefSize(260, 162);
         setMaxHeight(162);
@@ -56,6 +57,10 @@ final class DistributionPlot extends Pane {
             }
             String detail = range + "\n" + StatisticsFormat.countWithPercent(entry.count(), stats.present());
             slot.setAccessibleText(detail);
+            if (entry.count() > 0) {
+                StatisticsCharts.clickable(slot, () -> filter.accept(entry));
+                detail += "\nClick to filter";
+            }
             var tooltip = new Tooltip(detail);
             tooltip.setShowDelay(Duration.millis(120));
             Tooltip.install(slot, tooltip);

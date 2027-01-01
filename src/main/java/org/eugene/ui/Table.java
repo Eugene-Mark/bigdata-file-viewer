@@ -17,6 +17,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableCell;
 import javafx.scene.input.MouseButton;
 import javafx.scene.control.TableColumn;
@@ -58,7 +59,7 @@ public class Table {
     private long start;
     private final FilterBar filter = new FilterBar(this::displayFilter, this::clearDraft);
     private boolean showingFilter;
-    final StatisticsPane statistics = new StatisticsPane(this::markStatisticsColumn);
+    final StatisticsPane statistics = new StatisticsPane(this::markStatisticsColumn, filter::addCondition);
 
     private void markStatisticsColumn(String name) {
         for (var column : grid.getColumns()) {
@@ -78,7 +79,7 @@ public class Table {
         });
         grid.setMinSize(0, 0);
         grid.getSelectionModel().setCellSelectionEnabled(true);
-        GridCopy.install(grid);
+        GridCopy.install(grid, this::filterActions);
         grid.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_CLICKED, event -> {
             if (event.getButton() != MouseButton.PRIMARY || !event.isStillSincePress()) return;
             for (var node = event.getPickResult().getIntersectedNode(); node != null; node = node.getParent()) {
@@ -94,6 +95,20 @@ public class Table {
                 }
             }
         });
+    }
+
+    private List<MenuItem> filterActions(int row, String name) {
+        if (rows == null || !rows.supportsTypedExport()) return List.of();
+        int index = rows.parquetSchema().getFieldIndex(name);
+        var field = rows.parquetSchema().getType(index);
+        String raw = grid.getItems().get(row).get(index);
+        if (raw != null && !QuickFilter.supported(field)) return List.of();
+        var include = new MenuItem("Filter by This Value");
+        var exclude = new MenuItem("Exclude This Value");
+        boolean filtered = showingFilter;
+        include.setOnAction(e -> filter.addCondition(QuickFilter.cell(field, raw, filtered, false)));
+        exclude.setOnAction(e -> filter.addCondition(QuickFilter.cell(field, raw, filtered, true)));
+        return List.of(include, exclude);
     }
 
     public void setVBox(VBox box) {
