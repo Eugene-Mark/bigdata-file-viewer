@@ -27,3 +27,24 @@ try-with-resources. Each connection uses two threads, a 256 MB DuckDB memory
 limit and no temporary spill directory. The limit does not bound process RSS
 or the size of individual Java strings. The engine restricts external reads to
 the selected file. Only open trusted local files.
+
+## Indexed pages
+
+Append one or more **one-based** page numbers to build a single index and
+read those pages in the requested order. Omit page numbers for preview only.
+
+```sh
+java -cp target/BigdataFileViewer-1.5-jar-with-dependencies.jar tools/filter-preview/FilterPreview.java docs/samples/orders-nested.parquet "TRUE" 1 2 1
+```
+
+Call `engine.index(condition)` once on a worker thread. The returned result
+exposes `count()`, `pageCount()` and `page(number)`. Pages contain at most 100
+rows. A page past the end is empty, including page 1 for zero matches.
+Keep the engine open and the underlying file unchanged. Release old results
+when changing filters so their Java heap storage can be reclaimed.
+
+Each occupied block of 65,536 file rows uses 8 KiB of bitmap plus metadata.
+A cumulative count per block maps ranks to file positions. Page reads use
+an inclusive range, an exact list of positions and explicit ordering.
+A physical column named file_row_number (case insensitive) triggers numbering
+before filtering with row_number() over (), which may scan more data per page.

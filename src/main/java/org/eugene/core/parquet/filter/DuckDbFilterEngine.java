@@ -29,6 +29,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
     private final FilterExpression filters;
     private final List<String> columns = new ArrayList<>();
     private final String projection;
+    private final String rowId;
 
     public DuckDbFilterEngine(Path file) throws IOException, SQLException {
         Path path = file.toRealPath();
@@ -38,9 +39,10 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         // 显式加载驱动，避免依赖打包后 JDBC ServiceLoader 的合并顺序。
         connection = new DuckDBDriver().connect("jdbc:duckdb:", config);
         try {
-            configure(path);
+            String literal = configure(path);
             filters = new FilterExpression(connection);
             projection = displayProjection();
+            rowId = createNumberedView(literal);
         } catch (SQLException | RuntimeException | Error failure) {
             try {
                 connection.close();
@@ -51,7 +53,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         }
     }
 
-    private void configure(Path path) throws SQLException {
+    private String configure(Path path) throws SQLException {
         String literal = "'" + path.toString().replace("'", "''") + "'";
         try (var stmt = connection.createStatement()) {
             stmt.execute("SET threads = 2");
@@ -68,7 +70,22 @@ public final class DuckDbFilterEngine implements AutoCloseable {
             stmt.execute("SET lock_configuration = true");
             stmt.execute("CREATE VIEW bdf_input AS SELECT * FROM read_parquet("
                     + literal + ", hive_partitioning = false)");
+            return literal;
         }
+    }
+
+    private String createNumberedView(String literal) throws SQLException {
+        String id = "__bdf_row";
+        while (columns.stream().anyMatch(id::equalsIgnoreCase)) id += "_";
+        // 同名用户列会使 DuckDB 拒绝虚拟行号。先对原文件编号，再应用谓词。
+        String numbered = columns.stream().anyMatch("file_row_number"::equalsIgnoreCase)
+                ? "SELECT *, row_number() OVER () - 1 AS " + id + " FROM bdf_input"
+                : "SELECT * RENAME (file_row_number AS " + id + ") FROM read_parquet("
+                    + literal + ", hive_partitioning = false, file_row_number = true)";
+        try (var stmt = connection.createStatement()) {
+            stmt.execute("CREATE VIEW bdf_numbered AS " + numbered);
+        }
+        return id;
     }
 
     private String displayProjection() throws SQLException {
@@ -97,10 +114,55 @@ public final class DuckDbFilterEngine implements AutoCloseable {
 
     /** Accept a condition without WHERE. The first 100 matches are returned in file order. */
     public Preview preview(String expression) throws SQLException {
-        String query = filters.select(connection, expression);
-        var rows = new ArrayList<List<String>>(PREVIEW_ROWS);
+        String query = "SELECT * FROM bdf_input" + filters.where(connection, expression);
         // 保留原始类型做过滤，再对首屏做展示转换。失败的 Statement 不复用。
         String sql = "SELECT " + projection + " FROM (" + query + "\n LIMIT " + PREVIEW_ROWS + ") AS hits";
+        return read(sql);
+    }
+
+    /** Scan matching row numbers once. The file must remain unchanged while the engine is open. */
+    public Result index(String expression) throws SQLException {
+        String where = filters.where(connection, expression);
+        var builder = new MatchIndex.Builder();
+        try (var stmt = connection.createStatement()) {
+            // 只允许原始文件的字段参与过滤，不向表达式暴露内部行号。
+            stmt.execute("EXPLAIN SELECT * FROM bdf_input" + where);
+            String sql = "SELECT " + rowId + " FROM bdf_numbered AS bdf_input" + where;
+            try (var rs = stmt.executeQuery(sql)) {
+                while (rs.next()) builder.add(rs.getLong(1));
+            }
+        }
+        return new Result(builder.build());
+    }
+
+    /** Bound to this engine's connection. Pages are one-based, with at most 100 rows. */
+    public final class Result {
+        private final MatchIndex matches;
+
+        private Result(MatchIndex matches) { this.matches = matches; }
+
+        public long count() { return matches.count(); }
+
+        public long pageCount() { return count() == 0 ? 0 : 1 + (count() - 1) / PREVIEW_ROWS; }
+
+        public Preview page(long number) throws SQLException {
+            if (number < 1) throw new IllegalArgumentException("Pages start at 1");
+            if (number > pageCount()) return new Preview(columns, List.of());
+            long[] ids = matches.rows((number - 1) * PREVIEW_ROWS, PREVIEW_ROWS);
+            var values = new StringJoiner(",");
+            for (long id : ids) values.add(Long.toString(id));
+            // 范围用于跳过无关 Row Group，IN 精确选行，显式排序保证跨组顺序。
+            String sql = "SELECT " + projection + " FROM bdf_numbered WHERE " + rowId
+                    + " BETWEEN " + ids[0] + " AND " + ids[ids.length - 1]
+                    + " AND " + rowId + " IN (" + values + ") ORDER BY " + rowId;
+            Preview page = read(sql);
+            if (page.rows().size() != ids.length) throw new SQLException("Incomplete page. Reopen the file.");
+            return page;
+        }
+    }
+
+    private Preview read(String sql) throws SQLException {
+        var rows = new ArrayList<List<String>>(PREVIEW_ROWS);
         try (var stmt = connection.createStatement(); var rs = stmt.executeQuery(sql)) {
             while (rs.next()) {
                 var row = new ArrayList<String>(columns.size());
