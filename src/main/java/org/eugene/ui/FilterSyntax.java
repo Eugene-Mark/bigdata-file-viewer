@@ -38,10 +38,14 @@ final class FilterSyntax {
 
     record Completion(int start, int end, List<String> names, boolean quoted) {
         String insertion(String name) {
-            if (!quoted && SIMPLE.matcher(name).matches()
-                    && !RESERVED.contains(name.toLowerCase(Locale.ROOT))) return name;
-            return "\"" + name.replace("\"", "\"\"") + "\"";
+            return identifier(name, quoted);
         }
+    }
+
+    static String identifier(String name, boolean quoted) {
+        if (!quoted && SIMPLE.matcher(name).matches()
+                && !RESERVED.contains(name.toLowerCase(Locale.ROOT))) return name;
+        return "\"" + name.replace("\"", "\"\"") + "\"";
     }
 
     static StyleSpans<Collection<String>> highlight(String text) {

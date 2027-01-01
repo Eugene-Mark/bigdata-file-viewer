@@ -71,6 +71,19 @@ final class FilterBar extends VBox {
         getChildren().addAll(line, status);
     }
 
+    void addCondition(String condition) {
+        if (session == null) return;
+        String expression = QuickFilter.append(input.getText(), condition);
+        if (expression.length() > 8192 || expression.indexOf(0) >= 0) {
+            Notifier.warn("Cannot add this value. A filter allows up to 8,192 characters and no NUL characters.");
+            return;
+        }
+        input.replaceText(expression);
+        input.moveTo(input.getLength());
+        input.requestFollowCaret();
+        apply.fire();
+    }
+
     void open(Path file, List<String> names) {
         if (session != null) session.close();
         session = null;

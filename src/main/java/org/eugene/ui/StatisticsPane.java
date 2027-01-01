@@ -42,6 +42,7 @@ final class StatisticsPane extends ScrollPane {
     private final Label distinctValue = new Label();
     private final CheckBox millis = new CheckBox("View as Unix milliseconds (UTC)");
     private final Consumer<String> highlight;
+    private final Consumer<String> filterBy;
     private ViewerRows source;
     private String predicate = "";
     private long count;
@@ -49,7 +50,8 @@ final class StatisticsPane extends ScrollPane {
     private boolean pie;
     private final VBox deviation = new VBox();
 
-    StatisticsPane(Consumer<String> highlight) {
+    StatisticsPane(Consumer<String> highlight, Consumer<String> filterBy) {
+        this.filterBy = filterBy;
         this.highlight = highlight;
         setVisible(false);
         setFitToWidth(true);
@@ -233,7 +235,8 @@ final class StatisticsPane extends ScrollPane {
             title(numeric ? "Value distribution" : result.chartTitle());
             var axis = new Label("Rows");
             axis.getStyleClass().add("statistics-caption");
-            children.add(new VBox(4, axis, new DistributionPlot(buckets, stats, numeric)));
+            children.add(new VBox(4, axis, new DistributionPlot(buckets, stats, numeric,
+                    entry -> filterBy.accept(QuickFilter.bucket(field.getValue(), stats.type(), entry)))));
         } else if (result.chartTitle() != null) {
             message(result.chartTitle());
         }
@@ -297,7 +300,8 @@ final class StatisticsPane extends ScrollPane {
             distinctName.setText("Distinct");
             distinctValue.setText(number(result.top().size()));
         }
-        metrics.getChildren().add(StatisticsCharts.topValues(result, stats.present(), pie, selected -> pie = selected));
+        metrics.getChildren().add(StatisticsCharts.topValues(result, stats.present(), pie, selected -> pie = selected,
+                index -> filterBy.accept(QuickFilter.top(field.getValue(), stats.type(), result, index))));
     }
 
     private static String number(long value) { return String.format(Locale.US, "%,d", value); }

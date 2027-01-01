@@ -49,6 +49,10 @@ public final class ViewerRows implements ExportRows {
         return memory.subList(from, from + Math.min(limit, memory.size() - from));
     }
 
+    public org.apache.parquet.schema.MessageType parquetSchema() {
+        return pages.schema();
+    }
+
     public boolean supportsTypedExport() {
         return pages != null;
     }

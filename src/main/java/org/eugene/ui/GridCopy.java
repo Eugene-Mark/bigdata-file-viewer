@@ -1,20 +1,24 @@
 package org.eugene.ui;
 
+import javafx.beans.InvalidationListener;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.input.*;
 
 import java.util.*;
+import java.util.function.BiFunction;
 
 final class GridCopy {
     private GridCopy() {}
 
-    static void install(TableView<List<String>> grid) {
+    static void install(TableView<List<String>> grid,
+                        BiFunction<Integer, String, List<MenuItem>> actions) {
         var selection = grid.getSelectionModel();
         selection.setSelectionMode(SelectionMode.MULTIPLE);
         var copy = new MenuItem("Copy");
         var headers = new MenuItem("Copy with Headers");
         var menu = new ContextMenu(copy, headers);
+        grid.getItems().addListener((InvalidationListener) items -> menu.hide());
         copy.setOnAction(event -> copy(grid, false));
         headers.setOnAction(event -> copy(grid, true));
         grid.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
@@ -32,8 +36,15 @@ final class GridCopy {
             }
         });
         grid.setOnContextMenuRequested(event -> {
+            String name = null;
+            int targetRow = -1;
             if (event.isKeyboardTrigger()) {
                 if (selection.isEmpty()) return;
+                if (selection.getSelectedCells().size() == 1) {
+                    var position = selection.getSelectedCells().get(0);
+                    targetRow = position.getRow();
+                    if (position.getTableColumn() != null) name = (String) position.getTableColumn().getUserData();
+                }
             } else {
                 var cell = target(event.getTarget());
                 if (cell == null) return;
@@ -42,7 +53,19 @@ final class GridCopy {
                 if (index < 0) return;
                 var column = grid.getVisibleLeafColumn(index);
                 if (column.getUserData() == null) selectRow(grid, row);
-                else if (!selection.isSelected(row, column)) selection.clearAndSelect(row, column);
+                else {
+                    if (!selection.isSelected(row, column)) selection.clearAndSelect(row, column);
+                    targetRow = row;
+                    name = (String) column.getUserData();
+                }
+            }
+            menu.getItems().setAll(copy, headers);
+            if (name != null && targetRow >= 0 && targetRow < grid.getItems().size()) {
+                var extra = actions.apply(targetRow, name);
+                if (!extra.isEmpty()) {
+                    menu.getItems().add(new SeparatorMenuItem());
+                    menu.getItems().addAll(extra);
+                }
             }
             menu.show(grid, event.getScreenX(), event.getScreenY());
             event.consume();
