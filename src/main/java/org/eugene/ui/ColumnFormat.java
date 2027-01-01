@@ -86,7 +86,7 @@ final class ColumnFormat {
 
     String display(String raw) {
         if (raw == null) return "NULL";
-        if (raw.isEmpty()) return "EMPTY";
+        if (raw.isEmpty()) return raw;
         if (whitespace) return visible(raw);
         try {
             if (epoch() || style != Style.ORIGINAL) return temporal(raw);

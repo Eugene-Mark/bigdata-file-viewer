@@ -88,9 +88,12 @@ public class ColumnFormatTest {
 
     @Test public void blankAndInvisibleValuesRemainDistinct() {
         assertEquals("NULL", value.display(null));
-        assertEquals("EMPTY", value.display(""));
+        assertEquals("", value.display(""));
+        assertEquals("EMPTY", value.display("EMPTY"));
+        assertEquals("NULL", value.display("NULL"));
         assertEquals("  ", value.display("  "));
         value.whitespace = true;
+        assertEquals("", value.display(""));
         assertEquals("·a→b␍↵", value.display(" a\tb\r\n"));
         assertEquals("3 characters  ·  8 UTF-8 bytes", CellValue.size("A€😀"));
     }

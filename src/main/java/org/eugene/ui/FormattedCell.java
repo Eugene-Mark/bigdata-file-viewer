@@ -7,7 +7,6 @@ import java.util.List;
 
 final class FormattedCell extends TableCell<List<String>, String> {
     private static final PseudoClass MISSING = PseudoClass.getPseudoClass("missing");
-    private static final PseudoClass EMPTY_TEXT = PseudoClass.getPseudoClass("empty-text");
     private final ColumnFormat format;
 
     FormattedCell(ColumnFormat format) {
@@ -20,7 +19,6 @@ final class FormattedCell extends TableCell<List<String>, String> {
         super.updateItem(raw, empty);
         setWrapText(format.wrap);
         pseudoClassStateChanged(MISSING, !empty && raw == null);
-        pseudoClassStateChanged(EMPTY_TEXT, !empty && "".equals(raw));
         String text = empty ? null : format.display(raw);
         // Keep virtualized cells bounded. Copy and the inspector still receive the full value.
         if (text != null && text.length() > 4096) text = text.substring(0, 4096) + "…";

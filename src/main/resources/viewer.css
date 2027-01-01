@@ -438,9 +438,8 @@
 }
 .menlo .statistics .summary-value { -fx-font-family: "Menlo"; }
 
-.table-view .table-cell:missing, .table-view .table-cell:empty-text {
+.table-view .table-cell:missing {
     -fx-font-style: italic;
     -fx-font-size: 12px;
     -fx-text-fill: -muted;
 }
-.table-view .table-cell:empty-text { -fx-text-fill: -accent-hover; }
