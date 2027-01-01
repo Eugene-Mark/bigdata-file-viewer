@@ -17,8 +17,8 @@ import java.util.Locale;
 final class ColumnFormat {
     enum Kind { NUMBER, INTEGER, DATE, TIME, TIMESTAMP, INSTANT, TEXT, OTHER }
     enum Mode {
-        ORIGINAL("Original"), DECIMAL("Decimal"), SCIENTIFIC("Scientific"),
-        PERCENT("Percentage"), BYTES("File Size (Bytes)"),
+        ORIGINAL("Original"), SCIENTIFIC("Scientific"),
+        PERCENT("Percentage"), BYTES("File Size (Bytes)"), DURATION("Duration (ms)"),
         SECONDS("Seconds", 0), MILLIS("Milliseconds", 3), MICROS("Microseconds", 6), NANOS("Nanoseconds", 9);
         final String label;
         final int precision;
@@ -84,7 +84,7 @@ final class ColumnFormat {
         if (whitespace) return visible(raw);
         try {
             if (epoch() || style != Style.ORIGINAL) return temporal(raw);
-            if (mode != Mode.ORIGINAL) return number(new BigDecimal(raw));
+            if (mode != Mode.ORIGINAL || grouping) return number(new BigDecimal(raw));
         } catch (IllegalArgumentException | ArithmeticException | DateTimeException invalid) {
             // Preserve non-finite numbers, malformed timestamps and unsupported ranges.
         }
@@ -137,6 +137,7 @@ final class ColumnFormat {
         return switch (mode) {
             case PERCENT -> decimal(value.movePointRight(2)) + "%";
             case BYTES -> fileSize(value);
+            case DURATION -> duration(value);
             default -> decimal(value);
         };
     }
@@ -149,6 +150,17 @@ final class ColumnFormat {
             index++;
         }
         return decimal(value) + IEC[index];
+    }
+
+    private String duration(BigDecimal millis) {
+        if (millis.abs().compareTo(BigDecimal.valueOf(1000)) < 0) return decimal(millis) + " ms";
+        var seconds = millis.abs().movePointLeft(3);
+        var parts = seconds.divideAndRemainder(BigDecimal.valueOf(60));
+        var hours = parts[0].divideAndRemainder(BigDecimal.valueOf(60));
+        return (millis.signum() < 0 ? "-" : "")
+                + (hours[0].signum() == 0 ? "" : hours[0].toBigIntegerExact() + "h ")
+                + (hours[1].signum() == 0 ? "" : hours[1].toBigIntegerExact() + "m ")
+                + decimal(parts[1]) + "s";
     }
 
     private String decimal(BigDecimal value) {

@@ -53,18 +53,33 @@ public class ColumnFormatTest {
         assertEquals(time.display("1"), time.display("00:00:00.000001"));
     }
 
-    @Test public void decimalAndScientificPreservePrecision() {
-        value.mode = Mode.DECIMAL;
+    @Test public void groupingAndScientificPreservePrecision() {
         value.grouping = true;
         assertEquals("9,007,199,254,740,993", value.display("9007199254740993"));
         assertEquals("0.000000000123", value.display("1.23E-10"));
         assertEquals("999.995", value.display("999.995"));
+        assertEquals(Mode.ORIGINAL, value.mode);
+        value.grouping = false;
+        assertEquals("1.23E-10", value.display("1.23E-10"));
         value.mode = Mode.SCIENTIFIC;
         assertEquals("1.23E-7", value.display("0.000000123"));
         assertEquals("NaN", value.display("NaN"));
         value.reset();
         assertEquals("000001", value.display("000001"));
         assertFalse(value.grouping);
+    }
+
+    @Test public void durationUsesMillisecondsAndKeepsFractionalSeconds() {
+        value.mode = Mode.DURATION;
+        assertEquals("0 ms", value.display("0"));
+        assertEquals("999 ms", value.display("999"));
+        assertEquals("1s", value.display("1000"));
+        assertEquals("-3.5s", value.display("-3500"));
+        assertEquals("2m 5s", value.display("125000"));
+        assertEquals("1h 0s", value.display("3600000"));
+        assertEquals("1h 1m 1.001s", value.display("3661001"));
+        value.reset();
+        assertEquals("125000", value.display("125000"));
     }
 
     @Test public void percentageAndFileSizeUseTheirOwnUnits() {

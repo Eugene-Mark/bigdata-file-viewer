@@ -40,10 +40,7 @@ final class ColumnMenu extends ContextMenu {
             }
             items.add(display);
             if (!format.epoch() && format.mode != Mode.SCIENTIFIC) {
-                items.add(toggle("Thousands Separator", format.grouping, on -> {
-                    if (format.mode == Mode.ORIGINAL) select(Mode.DECIMAL);
-                    format.grouping = on;
-                }));
+                items.add(toggle("Thousands Separator", format.grouping, on -> format.grouping = on));
             }
         }
         if (format.epoch() || format.kind == Kind.INSTANT || format.kind == Kind.TIMESTAMP

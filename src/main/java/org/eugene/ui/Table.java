@@ -329,7 +329,7 @@ public class Table {
                 boolean temporal = format.epoch() || format.style != ColumnFormat.Style.ORIGINAL;
                 if (temporal && column.getWidth() < 320) column.setPrefWidth(320);
                 title.setText(name + (format.mode != ColumnFormat.Mode.ORIGINAL || temporal || format.wrap
-                        || format.whitespace ? "  •" : ""));
+                        || format.grouping || format.whitespace ? "  •" : ""));
                 grid.refresh();
             }));
             column.setCellFactory(ignored -> {
