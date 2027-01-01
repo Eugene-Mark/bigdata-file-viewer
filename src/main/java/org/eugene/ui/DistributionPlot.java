@@ -14,7 +14,6 @@ import org.eugene.core.parquet.filter.ColumnStatistics;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /** Keep tick marks aligned with the actual bucket edges as the dock resizes. */
 final class DistributionPlot extends Pane {
@@ -103,16 +102,5 @@ final class DistributionPlot extends Pane {
             double x = left + step * (index + (continuous ? 0 : 0.5));
             label.resizeRelocate(Math.max(left, Math.min(getWidth() - w, x - w / 2)), 137, w, 20);
         }
-    }
-
-    static String describe(List<Entry> buckets, long total) {
-        var counts = buckets.stream().mapToLong(Entry::count).summaryStatistics();
-        if (buckets.size() == 1) return "All non-null rows fall in one bucket.";
-        if (counts.getMin() >= 0.98 * counts.getMax()) {
-            return String.format(Locale.US, "Each of the %d bars represents about %.1f%% of non-null rows.",
-                    buckets.size(), 100.0 / buckets.size());
-        }
-        return String.format(Locale.US, "The tallest bar accounts for %.2f%% of non-null rows.",
-                100.0 * counts.getMax() / total);
     }
 }

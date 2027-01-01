@@ -184,8 +184,8 @@ distribution query. The chart covers all matching non-null rows, across pages.
 
 ### Chart interactions
 
-- Select `priceCents`. Check the row scale, bucket tooltips and the note
-  beneath the plot. Resize the dock to check tick spacing.
+- Select `priceCents`. Check the **Rows** axis and hover over a bar for its
+  range, count and percentage. Resize the dock to check tick spacing.
 - Hover or focus P25 through P99. The highlighted value should follow the
   selected label. Compare **Show all values** with the plotted positions.
   The band spans P25–P75, the vertical line marks the median and the diamond

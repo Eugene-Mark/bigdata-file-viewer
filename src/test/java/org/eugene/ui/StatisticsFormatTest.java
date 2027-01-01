@@ -1,10 +1,8 @@
 package org.eugene.ui;
 
 import org.junit.Test;
-import org.eugene.core.parquet.filter.ColumnDistribution.Entry;
 
 import java.math.BigDecimal;
-import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 
@@ -42,13 +40,6 @@ public class StatisticsFormatTest {
         assertEquals("100 – 10,099", StatisticsFormat.interval(BigDecimal.valueOf(100), edge, true, false));
         assertEquals("10,100 – 20,099", StatisticsFormat.interval(edge, BigDecimal.valueOf(20099), true, true));
         assertEquals("0 to < 0.25", StatisticsFormat.interval(BigDecimal.ZERO, new BigDecimal("0.25"), false, false));
-    }
-
-    @Test public void distributionNotesDescribeNonNullRows() {
-        assertEquals("Each of the 2 bars represents about 50.0% of non-null rows.",
-                DistributionPlot.describe(List.of(new Entry("a", 50), new Entry("b", 50)), 100));
-        assertEquals("The tallest bar accounts for 75.00% of non-null rows.",
-                DistributionPlot.describe(List.of(new Entry("a", 3), new Entry("b", 1)), 4));
     }
 
     @Test public void percentilePositionsUseValueScaleAndHandleTies() {

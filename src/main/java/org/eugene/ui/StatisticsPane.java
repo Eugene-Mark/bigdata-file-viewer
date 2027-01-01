@@ -231,12 +231,9 @@ final class StatisticsPane extends ScrollPane {
         if (!buckets.isEmpty()) {
             boolean numeric = result.numeric() != null;
             title(numeric ? "Value distribution" : result.chartTitle());
-            var axis = new Label(numeric ? "Rows per value range" : "Rows per time interval");
+            var axis = new Label("Rows");
             axis.getStyleClass().add("statistics-caption");
-            var note = new Label(DistributionPlot.describe(buckets, stats.present()));
-            note.setWrapText(true);
-            note.getStyleClass().add("statistics-caption");
-            children.add(new VBox(4, axis, new DistributionPlot(buckets, stats, numeric), note));
+            children.add(new VBox(4, axis, new DistributionPlot(buckets, stats, numeric)));
         } else if (result.chartTitle() != null) {
             message(result.chartTitle());
         }
