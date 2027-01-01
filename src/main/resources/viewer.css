@@ -432,3 +432,11 @@
     -fx-text-fill: -summary-number;
 }
 .menlo .statistics .summary-value { -fx-font-family: "Menlo"; }
+
+.table-view .table-cell:missing, .table-view .table-cell:empty-text {
+    -fx-font-style: italic;
+    -fx-font-size: 12px;
+    -fx-text-fill: -muted;
+}
+.table-view .table-cell:empty-text { -fx-text-fill: -accent-hover; }
+.table-view .data-bar { -fx-fill: -fx-accent; -fx-opacity: 0.22; }

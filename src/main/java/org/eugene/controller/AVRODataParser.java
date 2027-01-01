@@ -6,7 +6,6 @@ import org.apache.avro.generic.GenericRecord;
 import org.apache.hadoop.fs.Path;
 import org.eugene.core.avro.AVROReader;
 import org.eugene.model.TableMeta;
-import org.eugene.ui.Constants;
 import org.eugene.ui.Notifier;
 
 import java.util.ArrayList;
@@ -38,7 +37,12 @@ public class AVRODataParser extends DataParser {
 
         for (Schema.Field field: schema.getFields())
         {
-            columnToType.put(field.name(), field.schema().getType().getName());
+            Schema type = field.schema();
+            if (type.getType() == Schema.Type.UNION) {
+                var present = type.getTypes().stream().filter(t -> t.getType() != Schema.Type.NULL).toList();
+                if (present.size() == 1) type = present.get(0);
+            }
+            columnToType.put(field.name(), type.getType().getName());
         }
         int columnNumber = columnToType.size();
         TableMeta tableMeta = new TableMeta();
@@ -51,7 +55,7 @@ public class AVRODataParser extends DataParser {
             List<String> commonRecord = new ArrayList<>();
             for (int j = 0; j < columnNumber; j++) {
                 if (record.get(j) == null){
-                    commonRecord.add(Constants.NULL);
+                    commonRecord.add(null);
                 }else{
                     commonRecord.add(String.valueOf(record.get(j)));
                 }
