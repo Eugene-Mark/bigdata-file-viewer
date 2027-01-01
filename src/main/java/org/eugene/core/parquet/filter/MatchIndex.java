@@ -27,8 +27,13 @@ final class MatchIndex {
         }
 
         MatchIndex build() {
+            return build(new FilterTask());
+        }
+
+        MatchIndex build(FilterTask task) {
             var index = new MatchIndex();
             directory.forEach((start, bits) -> {
+                task.check();
                 index.blocks.add(new Block(start, index.count, bits));
                 for (long word : bits) index.count += Long.bitCount(word);
             });

@@ -48,3 +48,28 @@ A cumulative count per block maps ranks to file positions. Page reads use
 an inclusive range, an exact list of positions and explicit ordering.
 A physical column named file_row_number (case insensitive) triggers numbering
 before filtering with row_number() over (), which may scan more data per page.
+
+## Session lifecycle
+
+Use JDK 17 and the packaged JAR. The demo replaces the first filter when its
+preview arrives, waits for the replacement index, jumps to its last page
+when available, clears the result and closes the file.
+
+```sh
+java -cp target/BigdataFileViewer-1.5-jar-with-dependencies.jar tools/filter-preview/SessionDemo.java docs/samples/orders-nested.parquet "TRUE" "FALSE"
+```
+
+Create one `FilterSession` per open file on the owner thread. Supply a FIFO
+dispatcher back to that thread (for JavaFX, `Platform::runLater`) and a
+snapshot listener. Call apply, page, cancel and close on that same thread.
+
+- `apply` replaces the filter. PREVIEWING clears old results. INDEXING carries
+  the detached preview. READY adds the exact match and page counts.
+- `page` takes a one-based page in range. PAGING retains the displayed page.
+  Later jumps supersede pending reads and reuse the index.
+- `cancel` clears the whole filter. CANCELLED and FAILED allow a fresh apply.
+  Requests signal JDBC cancellation and check for cancellation during reads.
+  Opening a file and binding a statement may still need to finish.
+- `close` is terminal and nonblocking. Observe `closed()` for actual cleanup.
+  Keep the file unchanged until cleanup finishes. A queued callback from a
+  superseded request cannot update the session.
