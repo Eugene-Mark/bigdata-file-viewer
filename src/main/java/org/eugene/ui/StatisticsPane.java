@@ -289,19 +289,18 @@ final class StatisticsPane extends ScrollPane {
         track.getStyleClass().add("missing-track");
         track.setPrefHeight(8);
         present.maxWidthProperty().bind(track.widthProperty().multiply((double) stats.present() / stats.rows()));
-        var valid = cell("Non-null", number(stats.present()), StatisticsFormat.countWithPercent(stats.present(), stats.rows()));
-        var missing = cell("Null", number(stats.missing()), StatisticsFormat.countWithPercent(stats.missing(), stats.rows()));
-        decorate(valid, stats.present(), stats.rows(), "present-dot");
-        decorate(missing, stats.missing(), stats.rows(), "missing-dot");
-        return new VBox(9, track, new HBox(12, valid, missing));
+        return new VBox(9, track,
+                countRow("Non-null", stats.present(), stats.rows(), "present-dot"),
+                countRow("Null", stats.missing(), stats.rows(), "missing-dot"));
     }
 
-    private static void decorate(VBox cell, long count, long total, String style) {
-        var caption = (Label) cell.getChildren().get(0);
+    private static HBox countRow(String name, long count, long total, String style) {
+        var caption = new Label(name);
         var dot = new Circle(4);
         dot.getStyleClass().add(style);
         caption.setGraphic(dot);
-        caption.setText(caption.getText() + String.format(Locale.US, "  %.2f%%", 100.0 * count / total));
+        String value = StatisticsFormat.countWithPercent(count, total);
+        return metricRow(caption, value, value);
     }
 
     private static VBox cell(String key, String text, String raw) {
@@ -319,7 +318,10 @@ final class StatisticsPane extends ScrollPane {
     }
 
     private static HBox metricRow(String key, String value, String detail) {
-        var caption = new Label(key);
+        return metricRow(new Label(key), value, detail);
+    }
+
+    private static HBox metricRow(Label caption, String value, String detail) {
         caption.setMinWidth(USE_PREF_SIZE);
         caption.getStyleClass().add("statistics-caption");
         var label = new Label(value);
