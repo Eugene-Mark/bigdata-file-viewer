@@ -23,6 +23,25 @@ public final class StatisticsSession implements AutoCloseable {
 
     public void request(ViewerRows source, String column, String predicate, long expectedRows,
                         Consumer<ColumnStatistics> success, Consumer<Throwable> failure) {
+        submit(source, (db, task) -> db.statistics(column, predicate, expectedRows, task), success, failure);
+    }
+
+    public void distribution(ViewerRows source, String column, String predicate, ColumnStatistics stats,
+                             boolean unixMillis, Consumer<ColumnDistribution> success, Consumer<Throwable> failure) {
+        submit(source, (db, task) -> db.distribution(column, predicate, stats, unixMillis, task), success, failure);
+    }
+
+    public void topValues(ViewerRows source, String column, String predicate, ColumnStatistics stats,
+                          Consumer<ColumnDistribution> success, Consumer<Throwable> failure) {
+        submit(source, (db, task) -> db.distribution(column, predicate, stats, DistributionQuery.Mode.TOP_ONLY, task),
+                success, failure);
+    }
+
+    private interface Query<T> {
+        T run(DuckDbFilterEngine db, FilterTask task) throws Exception;
+    }
+
+    private <T> void submit(ViewerRows source, Query<T> query, Consumer<T> success, Consumer<Throwable> failure) {
         cancel();
         var task = new FilterTask();
         current = task;
@@ -30,9 +49,9 @@ public final class StatisticsSession implements AutoCloseable {
             try {
                 task.check();
                 source.verifyUnchanged();
-                ColumnStatistics stats;
+                T stats;
                 try (var db = new DuckDbFilterEngine(source.localFile())) {
-                    stats = db.statistics(column, predicate, expectedRows, task);
+                    stats = query.run(db, task);
                 }
                 source.verifyUnchanged();
                 deliver(task, () -> success.accept(stats));

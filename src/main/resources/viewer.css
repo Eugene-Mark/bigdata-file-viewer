@@ -6,6 +6,8 @@
     -data: #181818;
     -line: #d8dce3;
     -ink: #17191c;
+    -summary-caption: #626b75;
+    -summary-number: #202832;
     -muted: #505660;
     -selection: #e0f5f1;
     -fx-accent: #008f83;
@@ -28,6 +30,8 @@
     -data: #ededed;
     -line: #313235;
     -ink: #dedee0;
+    -summary-caption: -muted;
+    -summary-number: -data;
     -muted: #a7a8ac;
     -selection: #19374d;
     -fx-accent: #62b7ea;
@@ -377,3 +381,54 @@
 }
 .table-view .column-header.statistics-match .field-name { -fx-text-fill: -accent-hover; }
 .table-view .table-cell.statistics-match:filled { -fx-background-color: -selection; }
+
+.statistics .statistics-track { -fx-background-color: -header; -fx-background-radius: 2; }
+.statistics .statistics-bar { -fx-background-color: -fx-accent; -fx-background-radius: 2; }
+.statistics .statistics-bar:hover { -fx-background-color: -accent-hover; }
+.statistics .distribution-tick { -fx-text-fill: -muted; -fx-font-size: 11px; }
+.statistics .distribution-grid { -fx-stroke: -line; -fx-stroke-dash-array: 4 3; }
+.statistics .distribution-slice { -fx-stroke: -surface; -fx-stroke-width: 1; }
+.statistics .distribution-slice:hover { -fx-opacity: 0.84; }
+.statistics .distribution-percent { -fx-fill: white; -fx-font-size: 12px; -fx-font-weight: bold; }
+.distribution-switch .toggle-button {
+    -fx-padding: 4 9;
+    -fx-font-size: 13px;
+    -fx-text-fill: -ink;
+    -fx-background-color: -header;
+    -fx-background-insets: 0;
+    -fx-background-radius: 5;
+}
+.distribution-switch .toggle-button:selected, .distribution-switch .toggle-button:hover {
+    -fx-background-color: -selection;
+    -fx-text-fill: -accent-hover;
+}
+
+.statistics .numeric-panel, .statistics .percentile-selection {
+    -fx-background-color: -panel;
+    -fx-background-radius: 6;
+    -fx-padding: 10;
+}
+.statistics .summary-key {
+    -fx-text-fill: -summary-caption;
+    -fx-font-size: 12px;
+}
+.statistics .missing-track { -fx-background-color: #c17b35; -fx-background-radius: 2; }
+.statistics .missing-dot, .statistics .mean-marker { -fx-fill: #c17b35; }
+.statistics .present-dot, .statistics .percentile-point { -fx-fill: -fx-accent; }
+.statistics .percentile-axis { -fx-stroke: -muted; }
+.statistics .percentile-band { -fx-fill: -fx-accent; -fx-opacity: 0.24; }
+.statistics .percentile-median { -fx-stroke: -accent-hover; -fx-stroke-width: 2; }
+.statistics .percentile-leader { -fx-stroke: -muted; -fx-opacity: 0.48; }
+.statistics .percentile-leader:active { -fx-stroke: -fx-accent; -fx-opacity: 1; -fx-stroke-width: 2; }
+.statistics .percentile-key { -fx-padding: 3 1; -fx-font-size: 12px; -fx-text-fill: -ink; }
+.statistics .percentile-key:active { -fx-background-color: -selection; -fx-text-fill: -accent-hover; -fx-font-weight: bold; }
+.statistics .percentile-end { -fx-stroke: -muted; -fx-stroke-width: 3; }
+.statistics .percentile-end:active { -fx-stroke: -fx-accent; -fx-stroke-width: 5; }
+
+.statistics .summary-value {
+    -fx-font-family: "Monospaced";
+    -fx-font-size: 14px;
+    -fx-font-weight: 500;
+    -fx-text-fill: -summary-number;
+}
+.menlo .statistics .summary-value { -fx-font-family: "Menlo"; }

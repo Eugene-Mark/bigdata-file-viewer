@@ -162,3 +162,35 @@ button again to return to the full-width grid.
 Distinct counts for supported non-boolean columns above 100,000 rows use
 DuckDB's approximate count and are marked **Distinct (est.)**. Hover over
 the mean for the full value. Nested columns show counts only.
+
+### Distributions
+
+Open Statistics on the order sample. Basic counts appear before the cancellable
+distribution query. The chart covers all matching non-null rows, across pages.
+
+- Select `status`, then apply `quantity > 9 AND priceCents > 1000`. Verify
+  4,839,594 rows and PENDING at 1,210,948 (25.02%). Clear the filter.
+- Select `quantity` for ten discrete bars. Hover for counts and percentages.
+  Select `priceCents` for 20 bins, population standard deviation and percentiles.
+  Percentiles use approximate aggregation above 100,000 non-null rows.
+- Select `createdAtMillis` and enable **View as Unix milliseconds (UTC)**.
+  Expect monthly bars for January through December 2024. Uncheck to restore
+  numeric charts. Native dates and timestamps use calendar buckets directly.
+- Switch columns during loading, then cancel and retry the distribution query.
+  The overview should stay visible. Top values are limited to ten with the
+  remainder grouped as Others. A distinct count or estimate above 100,000
+  defers grouping until you click **Calculate top values**. Cancel and retry
+  without losing the overview, histogram or percentiles. A complete top list replaces the distinct estimate.
+
+### Chart interactions
+
+- Select `priceCents`. Check the **Rows** axis and hover over a bar for its
+  range, count and percentage. Resize the dock to check tick spacing.
+- Hover or focus P25 through P99. The highlighted value should follow the
+  selected label. Compare **Show all values** with the plotted positions.
+  The band spans P25–P75, the vertical line marks the median and the diamond
+  marks the mean. The axis spans the observed minimum and maximum.
+- Select `status`. Switch **Bars** to **Pie** and check the legend. Apply
+  a filter and verify that Pie stays selected. Select `orderId` filtered
+  to `orderId <= 205` for ten values plus Others, then `orderId = 1` for
+  a single slice and coincident percentiles.

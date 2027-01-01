@@ -153,6 +153,30 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         }
     }
 
+    ColumnDistribution distribution(String name, String predicate, ColumnStatistics stats,
+                                    boolean unixMillis, FilterTask task) throws SQLException {
+        return distribution(name, predicate, stats, unixMillis
+                ? DistributionQuery.Mode.UNIX_MILLIS : DistributionQuery.Mode.DEFAULT, task);
+    }
+
+    ColumnDistribution distribution(String name, String predicate, ColumnStatistics stats,
+                                    DistributionQuery.Mode mode, FilterTask task) throws SQLException {
+        task.check();
+        int index = columns.indexOf(name);
+        if (index < 0 || !types.get(index).equals(stats.type())) throw new SQLException("Column changed.");
+        String column = "\"" + name.replace("\"", "\"\"") + "\"";
+        String where = predicate.isEmpty() ? "" : filters.where(connection, predicate);
+        String from = " FROM (SELECT " + column + " AS v FROM bdf_input" + where + ") src WHERE v IS NOT NULL";
+        try (var stmt = connection.createStatement()) {
+            task.attach(stmt);
+            try {
+                return new DistributionQuery(stmt, from, task).read(stats, mode);
+            } finally {
+                task.detach();
+            }
+        }
+    }
+
     /** One ordered scan, independent of the browsing connection and page index. */
     void stream(String expression, FilterTask task, ExportRows.Sink<List<String>> sink)
             throws SQLException, IOException {

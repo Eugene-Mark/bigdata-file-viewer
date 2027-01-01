@@ -1,8 +1,10 @@
 package org.eugene.ui;
 
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
@@ -10,10 +12,15 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Separator;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.shape.Circle;
 import javafx.scene.layout.VBox;
 import org.eugene.controller.ViewerRows;
+import org.eugene.core.parquet.filter.ColumnDistribution;
 import org.eugene.core.parquet.filter.ColumnStatistics;
 import org.eugene.core.parquet.filter.FilterSession;
 import org.eugene.core.parquet.filter.StatisticsSession;
@@ -31,11 +38,16 @@ final class StatisticsPane extends ScrollPane {
     private final Label columnType = new Label();
     private final Label scope = new Label();
     private final VBox metrics = new VBox(12);
+    private final Label distinctName = new Label();
+    private final Label distinctValue = new Label();
+    private final CheckBox millis = new CheckBox("View as Unix milliseconds (UTC)");
     private final Consumer<String> highlight;
     private ViewerRows source;
     private String predicate = "";
     private long count;
     private boolean expanded;
+    private boolean pie;
+    private final VBox deviation = new VBox();
 
     StatisticsPane(Consumer<String> highlight) {
         this.highlight = highlight;
@@ -60,10 +72,14 @@ final class StatisticsPane extends ScrollPane {
         field.getButtonCell().setContentDisplay(ContentDisplay.RIGHT);
         field.getButtonCell().setGraphicTextGap(10);
         field.valueProperty().addListener((o, before, after) -> {
+            millis.setSelected(false);
             columnType.setText("");
             field.setTooltip(null);
             if (expanded && after != null) refresh();
         });
+        distinctName.getStyleClass().add("statistics-caption");
+        distinctName.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(distinctName, Priority.ALWAYS);
         scope.getStyleClass().add("statistics-scope");
         scope.setWrapText(true);
         var body = new VBox(13, field, scope, new Separator(), metrics);
@@ -122,7 +138,7 @@ final class StatisticsPane extends ScrollPane {
         highlight.accept(column);
         if (column == null || predicate == null) return;
         setVvalue(0);
-        scope.setText((predicate.isEmpty() ? "All rows" : "Filtered") + "  ·  " + number(count) + " rows");
+        scope.setText((predicate.isEmpty() ? "All rows" : "Filtered") + "  ·  " + number(count) + (count == 1 ? " row" : " rows"));
         scope.setTooltip(predicate.isEmpty() ? null : new Tooltip(predicate));
         if (count == 0) {
             message("No rows to analyze.");
@@ -151,23 +167,137 @@ final class StatisticsPane extends ScrollPane {
         columnType.setText(stats.type());
         field.setTooltip(new Tooltip(field.getValue() + "  " + stats.type()));
         title("Overview");
-        metric("Non-null", StatisticsFormat.countWithPercent(stats.present(), stats.rows()));
-        metric("Null", StatisticsFormat.countWithPercent(stats.missing(), stats.rows()));
+        metrics.getChildren().add(completeness(stats));
         if (stats.distinct() != null) {
-            metric(stats.approximate() ? "Distinct (est.)" : "Distinct", number(stats.distinct()));
+            distinctName.setText(stats.approximate() ? "Distinct (est.)" : "Distinct");
+            distinctValue.setText(number(stats.distinct()));
+            metrics.getChildren().add(new HBox(10, distinctName, distinctValue));
         }
         if (stats.minimum() != null) {
             metrics.getChildren().add(new Separator());
             title(stats.mean() == null ? "Range" : "Numeric summary");
-            metric("Minimum", format(stats.minimum()));
-            metric("Maximum", format(stats.maximum()));
-            if (stats.mean() != null) {
-                metric("Mean", StatisticsFormat.mean(stats.mean()), stats.mean());
-                metric("Sum", format(stats.sum()));
+            if (stats.mean() == null) {
+                metrics.getChildren().addAll(metricRow("Minimum", stats.minimum(), stats.minimum()),
+                        metricRow("Maximum", stats.maximum(), stats.maximum()));
+            } else {
+                var range = pair(cell("Minimum", format(stats.minimum()), stats.minimum()),
+                        cell("Maximum", format(stats.maximum()), stats.maximum()));
+                var mean = cell("Mean", StatisticsFormat.mean(stats.mean()), stats.mean());
+                var totals = pair(mean, cell("Sum", format(stats.sum()), stats.sum()));
+                var panel = new VBox(15, range, totals, deviation);
+                panel.getStyleClass().add("numeric-panel");
+                metrics.getChildren().add(panel);
+                deviation.getChildren().clear();
+                deviation.setManaged(false);
             }
         }
         if (stats.present() == 0) message("All values are null.");
         else if (stats.distinct() == null) message("Only counts are available for this type.");
+        else {
+            metrics.getChildren().add(new Separator());
+            if (stats.type().equals("BIGINT")) metrics.getChildren().add(millis);
+            int offset = metrics.getChildren().size();
+            millis.setOnAction(e -> loadCharts(stats, offset));
+            loadCharts(stats, offset);
+        }
+    }
+
+    private void loadCharts(ColumnStatistics stats, int offset) {
+        var children = metrics.getChildren();
+        children.remove(offset, children.size());
+        var cancel = new Button("Cancel");
+        var loading = new HBox(8, new Label("Loading distributions…"), cancel);
+        children.add(loading);
+        Consumer<String> retry = text -> {
+            children.remove(loading);
+            message(text);
+            var button = new Button("Retry");
+            button.setOnAction(e -> loadCharts(stats, offset));
+            children.add(button);
+        };
+        cancel.setOnAction(e -> {
+            session.cancel();
+            retry.accept("Distributions cancelled.");
+        });
+        session.distribution(source, field.getValue(), predicate, stats, millis.isSelected(), result -> {
+            children.remove(loading);
+            showCharts(stats, result);
+        }, error -> retry.accept("Could not load distributions. " + error.getMessage()));
+    }
+
+    private void showCharts(ColumnStatistics stats, ColumnDistribution result) {
+        var children = metrics.getChildren();
+        var buckets = result.buckets();
+        if (!buckets.isEmpty()) {
+            boolean numeric = result.numeric() != null;
+            title(numeric ? "Value distribution" : result.chartTitle());
+            var axis = new Label("Rows");
+            axis.getStyleClass().add("statistics-caption");
+            children.add(new VBox(4, axis, new DistributionPlot(buckets, stats, numeric)));
+        } else if (result.chartTitle() != null) {
+            message(result.chartTitle());
+        }
+        var summary = result.numeric();
+        if (summary != null) {
+            var standardDeviation = cell("Standard deviation", StatisticsFormat.mean(summary.deviation()),
+                    summary.deviation());
+            Tooltip.install(standardDeviation, new Tooltip("Population standard deviation of all non-null values in scope."));
+            deviation.getChildren().setAll(standardDeviation);
+            deviation.setManaged(true);
+            children.add(new Separator());
+            title(summary.approximate() ? "Percentiles (est.)" : "Percentiles");
+            var names = List.of("P25", "Median (P50)", "P75", "P95", "P99");
+            var values = new VBox(8);
+            for (int i = 0; i < names.size(); i++) {
+                String value = summary.percentiles().get(i);
+                values.getChildren().add(metricRow(names.get(i), StatisticsFormat.mean(value), value));
+            }
+            children.add(PercentilePlot.view(stats, summary, values));
+        }
+        if (result.chartTitle() != null) children.add(new Separator());
+        if (result.skippedTop()) {
+            var section = new VBox(9);
+            children.add(section);
+            offerTopValues(stats, section, "Many distinct values. Calculating frequencies may take longer.");
+        } else {
+            showTopValues(stats, result);
+        }
+    }
+
+    private void offerTopValues(ColumnStatistics stats, VBox section, String text) {
+        var heading = new Label("Top values");
+        heading.getStyleClass().add("statistics-title");
+        var hint = new Label(text);
+        hint.setWrapText(true);
+        hint.getStyleClass().add("statistics-caption");
+        var calculate = new Button("Calculate top values");
+        section.getChildren().setAll(heading, hint, calculate);
+        calculate.setOnAction(e -> {
+            var cancel = new Button("Cancel");
+            section.getChildren().setAll(heading, new HBox(8, new Label("Calculating…"), cancel));
+            cancel.setOnAction(event -> {
+                session.cancel();
+                offerTopValues(stats, section, "Calculation cancelled.");
+            });
+            session.topValues(source, field.getValue(), predicate, stats, result -> {
+                metrics.getChildren().remove(section);
+                showTopValues(stats, result);
+            }, error -> {
+                String message = String.valueOf(error.getMessage());
+                offerTopValues(stats, section, message.toLowerCase(Locale.ROOT).contains("out of memory")
+                        ? "Memory limit reached. Narrow the filter and try again."
+                        : "Could not calculate top values. " + message);
+            });
+        });
+    }
+
+    private void showTopValues(ColumnStatistics stats, ColumnDistribution result) {
+        // A complete frequency table gives the exact cardinality even for large files.
+        if (result.others() == 0) {
+            distinctName.setText("Distinct");
+            distinctValue.setText(number(result.top().size()));
+        }
+        metrics.getChildren().add(StatisticsCharts.topValues(result, stats.present(), pie, selected -> pie = selected));
     }
 
     private static String number(long value) { return String.format(Locale.US, "%,d", value); }
@@ -184,12 +314,63 @@ final class StatisticsPane extends ScrollPane {
         metrics.getChildren().add(label);
     }
 
-    private void metric(String key, String value) {
-        metric(key, value, value);
+    private static VBox completeness(ColumnStatistics stats) {
+        var present = new Region();
+        present.getStyleClass().add("statistics-bar");
+        var track = new StackPane(present);
+        track.setAlignment(Pos.CENTER_LEFT);
+        track.getStyleClass().add("missing-track");
+        track.setPrefHeight(8);
+        present.maxWidthProperty().bind(track.widthProperty().multiply((double) stats.present() / stats.rows()));
+        return new VBox(9, track,
+                countRow("Non-null", stats.present(), stats.rows(), "present-dot"),
+                countRow("Null", stats.missing(), stats.rows(), "missing-dot"));
     }
 
-    private void metric(String key, String value, String detail) {
+    private static HBox countRow(String name, long count, long total, String style) {
+        var caption = new Label(name);
+        var dot = new Circle(4);
+        dot.getStyleClass().add(style);
+        caption.setGraphic(dot);
+        String value = StatisticsFormat.countWithPercent(count, total);
+        return metricRow(caption, value, value);
+    }
+
+    private static FlowPane pair(VBox first, VBox second) {
+        var row = new FlowPane(14, 15, first, second);
+        row.setMinWidth(0);
+        // Use a full row for each metric when two complete numbers would not fit.
+        var left = (Label) first.getChildren().get(1);
+        var right = (Label) second.getChildren().get(1);
+        var width = Bindings.createDoubleBinding(() -> {
+            double available = row.getWidth();
+            double half = Math.floor((available - row.getHgap()) / 2);
+            double needed = Math.max(left.prefWidth(-1), right.prefWidth(-1));
+            return half >= needed ? half : available;
+        }, row.widthProperty(), left.fontProperty(), right.fontProperty(), left.skinProperty(), right.skinProperty());
+        first.prefWidthProperty().bind(width);
+        second.prefWidthProperty().bind(width);
+        return row;
+    }
+
+    private static VBox cell(String key, String text, String raw) {
         var caption = new Label(key);
+        caption.getStyleClass().add("summary-key");
+        var value = new Label(text);
+        value.getStyleClass().add("summary-value");
+        value.setWrapText(true);
+        value.setMinWidth(0);
+        value.setTooltip(new Tooltip(raw));
+        var cell = new VBox(5, caption, value);
+        cell.setMinWidth(0);
+        return cell;
+    }
+
+    private static HBox metricRow(String key, String value, String detail) {
+        return metricRow(new Label(key), value, detail);
+    }
+
+    private static HBox metricRow(Label caption, String value, String detail) {
         caption.setMinWidth(USE_PREF_SIZE);
         caption.getStyleClass().add("statistics-caption");
         var label = new Label(value);
@@ -199,7 +380,7 @@ final class StatisticsPane extends ScrollPane {
         label.setMinWidth(0);
         label.setWrapText(true);
         HBox.setHgrow(label, Priority.ALWAYS);
-        metrics.getChildren().add(new HBox(10, caption, label));
+        return new HBox(10, caption, label);
     }
 
     void close() { session.close(); }
