@@ -6,6 +6,9 @@
     -data: #181818;
     -line: #d8dce3;
     -ink: #17191c;
+    -summary-caption: #626b75;
+    -summary-number: #202832;
+    -summary-highlight: #007f73;
     -muted: #505660;
     -selection: #e0f5f1;
     -fx-accent: #008f83;
@@ -28,6 +31,9 @@
     -data: #ededed;
     -line: #313235;
     -ink: #dedee0;
+    -summary-caption: -muted;
+    -summary-number: -data;
+    -summary-highlight: -fx-accent;
     -muted: #a7a8ac;
     -selection: #19374d;
     -fx-accent: #62b7ea;
@@ -405,7 +411,7 @@
     -fx-padding: 10;
 }
 .statistics .summary-key {
-    -fx-text-fill: -muted;
+    -fx-text-fill: -summary-caption;
     -fx-font-size: 12px;
 }
 .statistics .missing-track { -fx-background-color: #c17b35; -fx-background-radius: 2; }
@@ -420,3 +426,16 @@
 .statistics .percentile-key:active { -fx-background-color: -selection; -fx-text-fill: -accent-hover; -fx-font-weight: bold; }
 .statistics .percentile-end { -fx-stroke: -muted; -fx-stroke-width: 3; }
 .statistics .percentile-end:active { -fx-stroke: -fx-accent; -fx-stroke-width: 5; }
+
+.statistics .summary-value {
+    -fx-font-family: "Monospaced";
+    -fx-font-size: 14px;
+    -fx-font-weight: 500;
+    -fx-text-fill: -summary-number;
+}
+.menlo .statistics .summary-value { -fx-font-family: "Menlo"; }
+.statistics .summary-mean .summary-value {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -summary-highlight;
+}

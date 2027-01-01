@@ -1,6 +1,7 @@
 package org.eugene.ui;
 
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -11,6 +12,7 @@ import javafx.scene.control.ListCell;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Separator;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -178,11 +180,12 @@ final class StatisticsPane extends ScrollPane {
                 metrics.getChildren().addAll(metricRow("Minimum", stats.minimum(), stats.minimum()),
                         metricRow("Maximum", stats.maximum(), stats.maximum()));
             } else {
-                var range = new HBox(12, cell("Minimum", format(stats.minimum()), stats.minimum()),
+                var range = pair(cell("Minimum", format(stats.minimum()), stats.minimum()),
                         cell("Maximum", format(stats.maximum()), stats.maximum()));
-                var totals = new HBox(12, cell("Mean", StatisticsFormat.mean(stats.mean()), stats.mean()),
-                        cell("Sum", format(stats.sum()), stats.sum()));
-                var panel = new VBox(10, range, totals, deviation);
+                var mean = cell("Mean", StatisticsFormat.mean(stats.mean()), stats.mean());
+                mean.getStyleClass().add("summary-mean");
+                var totals = pair(mean, cell("Sum", format(stats.sum()), stats.sum()));
+                var panel = new VBox(15, range, totals, deviation);
                 panel.getStyleClass().add("numeric-panel");
                 metrics.getChildren().add(panel);
                 deviation.getChildren().clear();
@@ -240,11 +243,10 @@ final class StatisticsPane extends ScrollPane {
         }
         var summary = result.numeric();
         if (summary != null) {
-            var caption = new Label("Standard deviation");
-            String explanation = "Population standard deviation of all non-null values in scope.";
-            caption.setTooltip(new Tooltip(explanation));
-            deviation.getChildren().setAll(metricRow(caption, StatisticsFormat.mean(summary.deviation()),
-                    explanation + "\n" + summary.deviation()));
+            var standardDeviation = cell("Standard deviation", StatisticsFormat.mean(summary.deviation()),
+                    summary.deviation());
+            Tooltip.install(standardDeviation, new Tooltip("Population standard deviation of all non-null values in scope."));
+            deviation.getChildren().setAll(standardDeviation);
             deviation.setManaged(true);
             children.add(new Separator());
             title(summary.approximate() ? "Percentiles (est.)" : "Percentiles");
@@ -338,17 +340,33 @@ final class StatisticsPane extends ScrollPane {
         return metricRow(caption, value, value);
     }
 
+    private static FlowPane pair(VBox first, VBox second) {
+        var row = new FlowPane(14, 15, first, second);
+        row.setMinWidth(0);
+        // Use a full row for each metric when two complete numbers would not fit.
+        var left = (Label) first.getChildren().get(1);
+        var right = (Label) second.getChildren().get(1);
+        var width = Bindings.createDoubleBinding(() -> {
+            double available = row.getWidth();
+            double half = Math.floor((available - row.getHgap()) / 2);
+            double needed = Math.max(left.prefWidth(-1), right.prefWidth(-1));
+            return half >= needed ? half : available;
+        }, row.widthProperty(), left.fontProperty(), right.fontProperty(), left.skinProperty(), right.skinProperty());
+        first.prefWidthProperty().bind(width);
+        second.prefWidthProperty().bind(width);
+        return row;
+    }
+
     private static VBox cell(String key, String text, String raw) {
         var caption = new Label(key);
         caption.getStyleClass().add("summary-key");
         var value = new Label(text);
+        value.getStyleClass().add("summary-value");
         value.setWrapText(true);
         value.setMinWidth(0);
         value.setTooltip(new Tooltip(raw));
-        var cell = new VBox(3, caption, value);
+        var cell = new VBox(5, caption, value);
         cell.setMinWidth(0);
-        cell.setPrefWidth(0);
-        HBox.setHgrow(cell, Priority.ALWAYS);
         return cell;
     }
 
