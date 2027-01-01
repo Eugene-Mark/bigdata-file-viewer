@@ -183,7 +183,6 @@ final class StatisticsPane extends ScrollPane {
                 var range = pair(cell("Minimum", format(stats.minimum()), stats.minimum()),
                         cell("Maximum", format(stats.maximum()), stats.maximum()));
                 var mean = cell("Mean", StatisticsFormat.mean(stats.mean()), stats.mean());
-                mean.getStyleClass().add("summary-mean");
                 var totals = pair(mean, cell("Sum", format(stats.sum()), stats.sum()));
                 var panel = new VBox(15, range, totals, deviation);
                 panel.getStyleClass().add("numeric-panel");
