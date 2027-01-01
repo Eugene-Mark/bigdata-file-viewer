@@ -26,6 +26,7 @@ final class FilterBar extends VBox {
     private final Button reset = new Button("Clear");
     private final Label status = new Label();
     private final ReadOnlyBooleanWrapper active = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyBooleanWrapper exportBlocked = new ReadOnlyBooleanWrapper();
     private final Consumer<FilterSession.Snapshot> display;
     private FilterSession session;
 
@@ -79,11 +80,13 @@ final class FilterBar extends VBox {
     void open(Path file) {
         if (session != null) session.close();
         active.set(false);
+        exportBlocked.set(false);
         input.clear();
         reset.setText("Clear");
         session = file == null ? null : new FilterSession(file, Platform::runLater, event -> {
             if (event.state() == CLOSED) return;
             active.set(event.state() != CANCELLED);
+            exportBlocked.set(active.get() && event.state() != READY);
             describe(event);
             display.accept(event);
         });
@@ -91,6 +94,7 @@ final class FilterBar extends VBox {
     }
 
     ReadOnlyBooleanProperty activeProperty() { return active.getReadOnlyProperty(); }
+    ReadOnlyBooleanProperty exportBlockedProperty() { return exportBlocked.getReadOnlyProperty(); }
     boolean active() { return active.get(); }
     FilterSession.Snapshot snapshot() { return session.snapshot(); }
     void page(long number) { session.page(number); }

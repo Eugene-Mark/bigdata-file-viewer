@@ -144,6 +144,14 @@ public class Table {
         return Bindings.isEmpty(grid.getColumns());
     }
 
+    BooleanBinding exportBlocked() {
+        return noFile().or(filter.exportBlockedProperty());
+    }
+
+    FilterSession.Snapshot exportFilter() {
+        return filter.active() ? filter.snapshot() : null;
+    }
+
     BooleanBinding noUnfilteredFile() {
         return noFile().or(filter.activeProperty());
     }

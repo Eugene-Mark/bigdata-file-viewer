@@ -3,7 +3,7 @@ package org.eugene.util;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.stream.JsonWriter;
-import org.eugene.controller.ViewerRows;
+import org.eugene.controller.ExportRows;
 import org.eugene.ui.Constants;
 
 import java.io.BufferedWriter;
@@ -51,7 +51,7 @@ public final class RowExporter {
         return 1 + Math.max(0, rows - 1) / ExcelWriter.ROWS_PER_SHEET;
     }
 
-    public static void write(Path target, ViewerRows source, List<String> schema, Options options,
+    public static void write(Path target, ExportRows source, List<String> schema, Options options,
                              LongConsumer progress) throws IOException {
         if (options.offset < 0 || options.count < 0 || options.offset > source.size() - options.count) {
             throw new IOException("Invalid row range.");
@@ -77,6 +77,7 @@ public final class RowExporter {
                     }
                 }
             }
+            if (tracker.rows != options.count) throw new IOException("Row count changed. Reopen the file.");
             progress.accept(tracker.rows);
         });
     }
@@ -93,7 +94,7 @@ public final class RowExporter {
         }
     }
 
-    private static void json(Writer out, ViewerRows source, Options options, Progress progress) throws IOException {
+    private static void json(Writer out, ExportRows source, Options options, Progress progress) throws IOException {
         boolean lines = options.format == Format.JSONL;
         var json = new JsonWriter(out);
         if (lines) {
@@ -111,7 +112,7 @@ public final class RowExporter {
         if (!lines) json.endArray();
     }
 
-    private static void csv(Writer out, ViewerRows source, List<String> schema, Options options, Progress progress)
+    private static void csv(Writer out, ExportRows source, List<String> schema, Options options, Progress progress)
             throws IOException {
         String delimiter = options.delimiter;
         if (delimiter.isEmpty() || delimiter.contains("\"") || delimiter.contains("\r") || delimiter.contains("\n")) {
@@ -134,8 +135,9 @@ public final class RowExporter {
     }
 
     private static void cell(Writer out, String value, String delimiter) throws IOException {
+        boolean literalNull = Constants.NULL.equals(value);
         if (value == null) value = Constants.NULL;
-        if (value.contains(delimiter) || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
+        if (literalNull || value.contains(delimiter) || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
             out.write('"');
             out.write(value.replace("\"", "\"\""));
             out.write('"');
