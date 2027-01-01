@@ -1,12 +1,10 @@
 package org.eugene.ui;
 
-import javafx.geometry.Side;
 import javafx.scene.Node;
-import javafx.scene.control.Button;
-import javafx.scene.control.Label;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import org.eugene.controller.Renderer;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Priority;
@@ -39,78 +37,63 @@ public class Main {
         table.setVBox(grid);
 
         CustomizedMenuBar menu = new CustomizedMenuBar(stage, renderer, table);
-        Dock inspector = new Dock(grid, dashboard.inspector(),
-                "Parquet Inspector", Side.RIGHT, .68, ViewerIcon.INSPECTOR);
-        Dock workspace = new Dock(inspector, dashboard.schema(), "Schema Explorer", Side.LEFT, .26, ViewerIcon.SCHEMA);
+        Dock workspace = new Dock(grid);
+        var schema = workspace.addTool("Schema Explorer", "Schema Explorer", dashboard.schema(),
+                ViewerIcon.SCHEMA);
+        var inspector = workspace.addTool("Inspector", "Parquet Inspector", dashboard.inspector(), ViewerIcon.INSPECTOR);
+        var statistics = workspace.addTool("Statistics", "Column Statistics", table.statistics, ViewerIcon.STATISTICS);
+        statistics.setId("statistics-toggle");
+        statistics.selectedProperty().addListener((o, old, selected) -> table.statistics.expand(selected));
+        schema.selectedProperty().addListener((o, old, selected) -> {
+            if (selected) dashboard.schema().updateHighlight();
+            else table.highlightColumn(null);
+        });
         VBox.setVgrow(workspace, Priority.ALWAYS);
-        var toolbar = menu.createToolbar(workspace.shortcut, inspector.shortcut);
+        var toolbar = menu.createToolbar(schema, inspector, statistics);
+        schema.setSelected(true);
         root.getChildren().addAll(menu, toolbar, workspace, dashboard.statusBar());
         FileDrop.install(root, renderer::openLocalFile);
     }
 
-    /** Keep the same controls and divider position across collapse/expand cycles. */
-    private static final class Dock extends BorderPane {
-        private final SplitPane split = new SplitPane();
+    /** A single optional right pane. Keep tool instances alive while switching. */
+    static final class Dock extends SplitPane {
+        private final ToggleGroup tools = new ToggleGroup();
         private final BorderPane panel = new BorderPane();
-        private final ToggleButton shortcut = new ToggleButton();
-        private final Button toggle = new Button();
-        private final BorderPane heading = new BorderPane();
-        private final Side side;
-        private final String name;
-        private double position;
+        private double position = .68;
 
-        Dock(Node content, Node tool, String name, Side side, double position, ViewerIcon icon) {
-            this.side = side;
-            this.name = name;
-            this.position = position;
-            shortcut.setSelected(side != Side.RIGHT);
-            split.getItems().add(content);
-            setCenter(split);
-            panel.setCenter(tool);
-            panel.setMinSize(224, 0);
-            heading.setRight(toggle);
-            heading.setLeft(new Label(name, icon.create()));
-            heading.getStyleClass().add("heading");
-            shortcut.setGraphic(icon.create());
-            shortcut.setAccessibleText("Toggle " + name);
-            shortcut.selectedProperty().addListener((observable, old, selected) -> update());
-            shortcut.visibleProperty().bind(tool.visibleProperty());
-            shortcut.managedProperty().bind(shortcut.visibleProperty());
-            toggle.setOnAction(event -> shortcut.fire());
-            shortcut.visibleProperty().addListener((observable, old, visible) -> update());
-            update();
+        Dock(Node grid) {
+            getItems().add(grid);
+            panel.setMinSize(270, 0);
+            SplitPane.setResizableWithParent(panel, false);
+            tools.selectedToggleProperty().addListener((o, old, selected) -> {
+                if (selected == null) {
+                    if (getItems().contains(panel)) {
+                        position = getDividerPositions()[0];
+                        getItems().remove(panel);
+                    }
+                    panel.setCenter(null);
+                    return;
+                }
+                panel.setCenter((Node) selected.getUserData());
+                if (!getItems().contains(panel)) {
+                    getItems().add(panel);
+                    setDividerPosition(0, position);
+                }
+            });
         }
 
-        private void update() {
-            if (split.getItems().contains(panel)) {
-                position = split.getDividerPositions()[0];
-                split.getItems().remove(panel);
-            }
-            setLeft(null);
-            setRight(null);
-            if (!shortcut.isVisible()) return;
-
-            boolean expanded = shortcut.isSelected();
-            if (expanded) {
-                heading.setRight(toggle);
-                panel.setTop(heading);
-                split.getItems().add(side == Side.LEFT ? 0 : 1, panel);
-                split.setDividerPosition(0, position);
-            } else {
-                heading.setRight(null);
-                if (side == Side.LEFT) setLeft(toggle);
-                else setRight(toggle);
-            }
-            ViewerIcon arrow = switch (side) {
-                case LEFT -> expanded ? ViewerIcon.LEFT : ViewerIcon.RIGHT;
-                case RIGHT -> expanded ? ViewerIcon.RIGHT : ViewerIcon.LEFT;
-                default -> throw new IllegalStateException("Unsupported dock side " + side);
-            };
-            toggle.setGraphic(arrow.create());
-            String action = (expanded ? "Collapse " : "Expand ") + name;
-            shortcut.setTooltip(new Tooltip(action));
-            toggle.setAccessibleText(action);
-            toggle.setTooltip(new Tooltip(action));
+        ToggleButton addTool(String label, String title, Node content, ViewerIcon icon) {
+            var button = new ToggleButton(label, icon.create());
+            button.setUserData(content);
+            button.setToggleGroup(tools);
+            button.setAccessibleText("Toggle " + title);
+            button.setTooltip(new Tooltip(title));
+            button.visibleProperty().bind(content.visibleProperty());
+            button.managedProperty().bind(button.visibleProperty());
+            button.visibleProperty().addListener((o, old, visible) -> {
+                if (!visible) button.setSelected(false);
+            });
+            return button;
         }
     }
 }

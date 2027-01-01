@@ -143,3 +143,22 @@ string does not suggest columns.
 ```sql
 priceCents > 100000 AND status = 'PAID'
 ```
+
+## Column statistics
+
+Open a local Parquet file and choose **View → Column Statistics** or click
+**Statistics** on the toolbar. Select a column using the dropdown, a grid
+header or a cell. Schema Explorer, Parquet Inspector and Column Statistics share a single
+right panel. Schema Explorer opens by default. Click the active toolbar
+button again to return to the full-width grid.
+
+1. With the orders sample, choose `orderId` and apply `orderId <= 205`.
+   Expect 205 non-null values, minimum 1, maximum 205, mean 103 and sum 21,115.
+2. Jump to page 3 and edit the predicate without applying it. The statistics
+   should still cover all 205 rows. Apply `FALSE` to check the empty state.
+3. Clear the filter to restore full-file statistics. Switch columns rapidly,
+   then switch to Inspector or close the file while a query is running.
+
+Distinct counts for supported non-boolean columns above 100,000 rows use
+DuckDB's approximate count and are marked **Distinct (est.)**. Hover over
+the mean for the full value. Nested columns show counts only.

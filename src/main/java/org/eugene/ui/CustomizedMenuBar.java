@@ -108,9 +108,9 @@ public class CustomizedMenuBar extends MenuBar {
         return appearance;
     }
 
-    HBox createToolbar(ToggleButton schema, ToggleButton inspector) {
+    HBox createToolbar(ToggleButton schema, ToggleButton inspector, ToggleButton statistics) {
         view.getItems().addAll(new SeparatorMenuItem(), panel("Schema Explorer", schema),
-                panel("Parquet Inspector", inspector));
+                panel("Parquet Inspector", inspector), panel("Column Statistics", statistics));
         view.getItems().addAll(new SeparatorMenuItem(), themeMenu);
 
         Region spacer = new Region();
@@ -120,8 +120,13 @@ public class CustomizedMenuBar extends MenuBar {
                 shortcut("Export", "Export data", ViewerIcon.EXPORT, export),
                 new Separator(Orientation.VERTICAL),
                 shortcut("Select Columns", "Select columns", ViewerIcon.COLUMNS, columns),
-                spacer, schema, inspector);
+                spacer, schema, inspector, statistics);
         bar.getStyleClass().add("viewer-toolbar");
+        var display = javafx.beans.binding.Bindings.when(bar.widthProperty().lessThan(840))
+                .then(ContentDisplay.GRAPHIC_ONLY).otherwise(ContentDisplay.LEFT);
+        for (var tool : List.of(schema, inspector, statistics)) {
+            tool.contentDisplayProperty().bind(display);
+        }
 
         Button theme = new Button();
         theme.setOnAction(event -> (dark.isSelected() ? light : dark).fire());

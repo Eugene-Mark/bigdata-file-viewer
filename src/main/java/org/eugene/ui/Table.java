@@ -58,16 +58,42 @@ public class Table {
     private long start;
     private final FilterBar filter = new FilterBar(this::displayFilter, this::clearDraft);
     private boolean showingFilter;
+    final StatisticsPane statistics = new StatisticsPane(this::markStatisticsColumn);
+
+    private void markStatisticsColumn(String name) {
+        for (var column : grid.getColumns()) {
+            column.getStyleClass().remove("statistics-match");
+            if (name != null && name.equals(column.getUserData())) {
+                column.getStyleClass().add("statistics-match");
+            }
+        }
+    }
 
     public Table(Stage stage) {
         stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> {
             cancelRead();
             filter.open(null, List.of());
+            statistics.close();
             reader.shutdownNow();
         });
         grid.setMinSize(0, 0);
         grid.getSelectionModel().setCellSelectionEnabled(true);
         GridCopy.install(grid);
+        grid.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_CLICKED, event -> {
+            if (event.getButton() != MouseButton.PRIMARY || !event.isStillSincePress()) return;
+            for (var node = event.getPickResult().getIntersectedNode(); node != null; node = node.getParent()) {
+                if (node instanceof TableCell<?, ?> cell && !cell.isEmpty()
+                        && cell.getTableColumn().getUserData() instanceof String name) {
+                    statistics.select(name);
+                    return;
+                }
+                if (node instanceof javafx.scene.control.skin.TableColumnHeader header
+                        && header.getTableColumn() != null && header.getTableColumn().getUserData() instanceof String name) {
+                    statistics.select(name);
+                    return;
+                }
+            }
+        });
     }
 
     public void setVBox(VBox box) {
@@ -155,6 +181,7 @@ public class Table {
 
     public void clear() {
         resetFilter();
+        statistics.load(null, List.of());
         cancelRead();
         grid.getItems().clear();
         initTable();
@@ -286,6 +313,8 @@ public class Table {
             });
             grid.getColumns().add(column);
         }
+        if (data.supportsTypedExport()) statistics.load(data, names);
+        else statistics.load(null, List.of());
         showPage(0);
         onColumnsChanged.run();
     }
@@ -374,6 +403,7 @@ public class Table {
     }
 
     private void displayFilter(FilterSession.Snapshot event) {
+        statistics.filter(event);
         if (event.state() == FilterSession.State.CANCELLED) {
             showingFilter = false;
             sizeButton.setDisable(false);
