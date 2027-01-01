@@ -123,7 +123,7 @@ temporary export should remain. Clear the filter to export the original file.
 ## Filter editor
 
 The editor highlights the predicate locally. Typing does not run a query.
-Start typing a top-level column name, or press Ctrl+Space to request up to
+Start typing a top-level column name to see up to
 eight case-insensitive prefix matches in file order. Use Up/Down and Tab,
 or click a suggestion. Ordinary names are inserted as typed in the schema.
 Reserved words and special names are double-quoted, with embedded quotes

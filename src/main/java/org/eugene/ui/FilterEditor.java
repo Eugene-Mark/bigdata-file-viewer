@@ -33,7 +33,7 @@ final class FilterEditor extends CodeArea {
         hint.setMouseTransparent(true);
         hint.getStyleClass().add("filter-hint");
         setPlaceholder(hint, Pos.CENTER_LEFT);
-        Tooltip.install(this, new Tooltip("Ctrl+Space: columns    Tab: complete    Enter: apply    Shift+Enter: new line"));
+        Tooltip.install(this, new Tooltip("Tab: complete    Enter: apply    Shift+Enter: new line"));
         choices.getStyleClass().add("column-choices");
         choices.getStylesheets().add(getClass().getResource("/viewer.css").toExternalForm());
         popup.getContent().add(choices);
@@ -53,7 +53,7 @@ final class FilterEditor extends CodeArea {
                 queued = false;
                 setPrefHeight(34 + 19 * Math.min(3, getParagraphs().size() - 1));
                 if (getLength() > 0) setStyleSpans(0, FilterSyntax.highlight(getText()));
-                if (suggest) showChoices(false);
+                if (suggest) showChoices();
             });
         });
         caretPositionProperty().addListener((o, before, after) -> popup.hide());
@@ -62,10 +62,7 @@ final class FilterEditor extends CodeArea {
         });
         addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             var key = event.getCode();
-            if (event.isControlDown() && key == KeyCode.SPACE) {
-                dismiss();
-                showChoices(true);
-            } else if (popup.isShowing() && (key == KeyCode.DOWN || key == KeyCode.UP)) {
+            if (popup.isShowing() && (key == KeyCode.DOWN || key == KeyCode.UP)) {
                 select(selected + (key == KeyCode.DOWN ? 1 : -1));
             } else if (popup.isShowing() && key == KeyCode.TAB && !event.isShiftDown()) {
                 accept();
@@ -97,10 +94,10 @@ final class FilterEditor extends CodeArea {
         popup.hide();
     }
 
-    private void showChoices(boolean manual) {
+    private void showChoices() {
         if (!isFocused() || getSelection().getLength() != 0 || getScene() == null
                 || getScene().getWindow() == null || !getScene().getWindow().isShowing()) return;
-        completion = FilterSyntax.complete(getText(), getCaretPosition(), columns, manual);
+        completion = FilterSyntax.complete(getText(), getCaretPosition(), columns);
         if (completion == null) return;
         choices.getChildren().clear();
         choices.pseudoClassStateChanged(DARK, getScene().getRoot().getPseudoClassStates().contains(DARK));

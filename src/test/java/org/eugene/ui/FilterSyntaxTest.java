@@ -42,15 +42,15 @@ public class FilterSyntaxTest {
 
     @Test public void completesAtCaretWithoutChangingSurroundingText() {
         String text = "status IS NULL OR PRice > 10";
-        var result = FilterSyntax.complete(text, text.indexOf("PR") + 2, COLUMNS, false);
+        var result = FilterSyntax.complete(text, text.indexOf("PR") + 2, COLUMNS);
         assertEquals(List.of("priceCents", "productName"), result.names());
         assertEquals("status IS NULL OR priceCents > 10", text.substring(0, result.start())
                 + result.insertion(result.names().get(0)) + text.substring(result.end()));
-        assertEquals("中文", FilterSyntax.complete("中", 1, COLUMNS, false).names().get(0));
+        assertEquals("中文", FilterSyntax.complete("中", 1, COLUMNS).names().get(0));
     }
 
     @Test public void quotesAndEscapesColumnNames() {
-        var result = FilterSyntax.complete("\"Order D", 8, COLUMNS, false);
+        var result = FilterSyntax.complete("\"Order D", 8, COLUMNS);
         assertEquals(List.of("Order Date"), result.names());
         assertEquals("\"Order Date\"", result.insertion("Order Date"));
         assertEquals("\"a\"\"b\"", result.insertion("a\"b"));
@@ -59,7 +59,7 @@ public class FilterSyntaxTest {
     }
 
     @Test public void quotesOnlySpecialReservedOrExplicitlyQuotedColumns() {
-        var plain = FilterSyntax.complete("pri", 3, COLUMNS, false);
+        var plain = FilterSyntax.complete("pri", 3, COLUMNS);
         for (String name : List.of("priceCents", "status", "customer_id", "_id2", "中文")) {
             assertEquals(name, plain.insertion(name));
         }
@@ -67,9 +67,9 @@ public class FilterSyntaxTest {
             assertEquals("\"" + name + "\"", plain.insertion(name));
         }
         assertEquals("\"a\"\"b\"", plain.insertion("a\"b"));
-        var explicit = FilterSyntax.complete("x AND \"pri", 10, COLUMNS, false);
+        var explicit = FilterSyntax.complete("x AND \"pri", 10, COLUMNS);
         assertEquals("\"priceCents\"", explicit.insertion("priceCents"));
-        assertEquals("\"status\"", FilterSyntax.complete("\"status", 7, COLUMNS, false).insertion("status"));
+        assertEquals("\"status\"", FilterSyntax.complete("\"status", 7, COLUMNS).insertion("status"));
     }
 
     @Test public void reservedNamesMatchDuckDb() throws Exception {
@@ -84,10 +84,11 @@ public class FilterSyntaxTest {
 
     @Test public void avoidsSuggestionsInStringsCommentsAndNumbers() {
         for (String text : List.of("'pri", "'x''pri", "-- pri", "/* pri", "1e3", "TRUE", "a.pri", "status", "")) {
-            assertNull(text, FilterSyntax.complete(text, text.length(), COLUMNS, false));
+            assertNull(text, FilterSyntax.complete(text, text.length(), COLUMNS));
         }
-        assertNull(FilterSyntax.complete("status = 'pri'", 13, COLUMNS, true));
-        assertEquals(COLUMNS, FilterSyntax.complete("", 0, COLUMNS, true).names());
-        assertNull(FilterSyntax.complete("pri", 3, List.of("other"), false));
+        assertNull(FilterSyntax.complete("status = 'pri'", 13, COLUMNS));
+        assertNull(FilterSyntax.complete("id > 0 AND ", 11, COLUMNS));
+        assertNull(FilterSyntax.complete("\"", 1, COLUMNS));
+        assertNull(FilterSyntax.complete("pri", 3, List.of("other")));
     }
 }

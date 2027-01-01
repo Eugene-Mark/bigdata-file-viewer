@@ -69,7 +69,7 @@ final class FilterSyntax {
         return KEYWORDS.contains(word.toUpperCase(Locale.ROOT));
     }
 
-    static Completion complete(String text, int caret, List<String> columns, boolean manual) {
+    static Completion complete(String text, int caret, List<String> columns) {
         var matcher = TOKEN.matcher(text);
         int start = caret, end = caret;
         String prefix = "";
@@ -85,7 +85,7 @@ final class FilterSyntax {
                     quoted = true;
                     if (end == caret && token.length() > 1 && token.endsWith("\"")) return null;
                     prefix = prefix.substring(1).replace("\"\"", "\"");
-                } else if (!manual && keyword(prefix)) return null;
+                } else if (keyword(prefix)) return null;
                 if (start > 0 && text.charAt(start - 1) == '.') return null;
                 break;
             }
@@ -93,11 +93,11 @@ final class FilterSyntax {
             if (matcher.end() == caret && (matcher.group("string") != null ||
                     matcher.group("comment") != null || matcher.group("number") != null)) return null;
         }
-        if (prefix.isEmpty() && !manual) return null;
+        if (prefix.isEmpty()) return null;
         var names = new ArrayList<String>();
         for (String column : columns) {
             if (!column.regionMatches(true, 0, prefix, 0, prefix.length())) continue;
-            if (!manual && !quoted && column.equals(prefix) && caret == end) continue;
+            if (!quoted && column.equals(prefix) && caret == end) continue;
             names.add(column);
             if (names.size() == 8) break;
         }
