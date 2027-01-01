@@ -377,3 +377,7 @@
 }
 .table-view .column-header.statistics-match .field-name { -fx-text-fill: -accent-hover; }
 .table-view .table-cell.statistics-match:filled { -fx-background-color: -selection; }
+
+.statistics .statistics-track { -fx-background-color: -header; -fx-background-radius: 2; }
+.statistics .statistics-bar { -fx-background-color: -fx-accent; -fx-background-radius: 2; }
+.statistics .statistics-bar:hover { -fx-background-color: -accent-hover; }

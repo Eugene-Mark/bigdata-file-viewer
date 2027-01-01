@@ -3,6 +3,7 @@ package org.eugene.ui;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
@@ -14,6 +15,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.eugene.controller.ViewerRows;
+import org.eugene.core.parquet.filter.ColumnDistribution;
 import org.eugene.core.parquet.filter.ColumnStatistics;
 import org.eugene.core.parquet.filter.FilterSession;
 import org.eugene.core.parquet.filter.StatisticsSession;
@@ -31,6 +33,9 @@ final class StatisticsPane extends ScrollPane {
     private final Label columnType = new Label();
     private final Label scope = new Label();
     private final VBox metrics = new VBox(12);
+    private final Label distinctName = new Label();
+    private final Label distinctValue = new Label();
+    private final CheckBox millis = new CheckBox("View as Unix milliseconds (UTC)");
     private final Consumer<String> highlight;
     private ViewerRows source;
     private String predicate = "";
@@ -60,10 +65,14 @@ final class StatisticsPane extends ScrollPane {
         field.getButtonCell().setContentDisplay(ContentDisplay.RIGHT);
         field.getButtonCell().setGraphicTextGap(10);
         field.valueProperty().addListener((o, before, after) -> {
+            millis.setSelected(false);
             columnType.setText("");
             field.setTooltip(null);
             if (expanded && after != null) refresh();
         });
+        distinctName.getStyleClass().add("statistics-caption");
+        distinctName.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(distinctName, Priority.ALWAYS);
         scope.getStyleClass().add("statistics-scope");
         scope.setWrapText(true);
         var body = new VBox(13, field, scope, new Separator(), metrics);
@@ -154,7 +163,9 @@ final class StatisticsPane extends ScrollPane {
         metric("Non-null", StatisticsFormat.countWithPercent(stats.present(), stats.rows()));
         metric("Null", StatisticsFormat.countWithPercent(stats.missing(), stats.rows()));
         if (stats.distinct() != null) {
-            metric(stats.approximate() ? "Distinct (est.)" : "Distinct", number(stats.distinct()));
+            distinctName.setText(stats.approximate() ? "Distinct (est.)" : "Distinct");
+            distinctValue.setText(number(stats.distinct()));
+            metrics.getChildren().add(new HBox(10, distinctName, distinctValue));
         }
         if (stats.minimum() != null) {
             metrics.getChildren().add(new Separator());
@@ -168,6 +179,78 @@ final class StatisticsPane extends ScrollPane {
         }
         if (stats.present() == 0) message("All values are null.");
         else if (stats.distinct() == null) message("Only counts are available for this type.");
+        else {
+            metrics.getChildren().add(new Separator());
+            if (stats.type().equals("BIGINT")) metrics.getChildren().add(millis);
+            int offset = metrics.getChildren().size();
+            millis.setOnAction(e -> loadCharts(stats, offset));
+            loadCharts(stats, offset);
+        }
+    }
+
+    private void loadCharts(ColumnStatistics stats, int offset) {
+        var children = metrics.getChildren();
+        children.remove(offset, children.size());
+        var cancel = new Button("Cancel");
+        var loading = new HBox(8, new Label("Loading distributions…"), cancel);
+        children.add(loading);
+        Consumer<String> retry = text -> {
+            children.remove(loading);
+            message(text);
+            var button = new Button("Retry");
+            button.setOnAction(e -> loadCharts(stats, offset));
+            children.add(button);
+        };
+        cancel.setOnAction(e -> {
+            session.cancel();
+            retry.accept("Distributions cancelled.");
+        });
+        session.distribution(source, field.getValue(), predicate, stats, millis.isSelected(), result -> {
+            children.remove(loading);
+            showCharts(stats, result);
+        }, error -> retry.accept("Could not load distributions. " + error.getMessage()));
+    }
+
+    private void showCharts(ColumnStatistics stats, ColumnDistribution result) {
+        var children = metrics.getChildren();
+        var buckets = result.buckets();
+        if (!buckets.isEmpty()) {
+            title(result.chartTitle());
+            boolean numeric = result.numeric() != null;
+            String low = numeric ? format(stats.minimum()) : buckets.get(0).label();
+            String high = numeric ? format(stats.maximum()) : buckets.get(buckets.size() - 1).label();
+            children.add(StatisticsCharts.histogram(buckets, stats.present(), low, high));
+        } else if (result.chartTitle() != null) {
+            message(result.chartTitle());
+        }
+        var summary = result.numeric();
+        if (summary != null) {
+            metric("Std. dev. (pop.)", StatisticsFormat.mean(summary.deviation()), summary.deviation());
+            children.add(new Separator());
+            title(summary.approximate() ? "Percentiles (est.)" : "Percentiles");
+            var names = List.of("P25", "Median (P50)", "P75", "P95", "P99");
+            for (int i = 0; i < names.size(); i++) {
+                String value = summary.percentiles().get(i);
+                metric(names.get(i), StatisticsFormat.mean(value), value);
+            }
+        }
+        if (result.chartTitle() != null) children.add(new Separator());
+        title("Top values");
+        if (result.skippedTop()) {
+            message("Skipped because the distinct count exceeds 100,000.");
+            return;
+        }
+        // A complete frequency table gives the exact cardinality even for large files.
+        if (result.others() == 0) {
+            distinctName.setText("Distinct");
+            distinctValue.setText(number(result.top().size()));
+        }
+        for (var entry : result.top()) {
+            children.add(StatisticsCharts.frequency(entry.label(), entry.count(), stats.present(), false));
+        }
+        if (result.others() > 0) {
+            children.add(StatisticsCharts.frequency("Others", result.others(), stats.present(), true));
+        }
     }
 
     private static String number(long value) { return String.format(Locale.US, "%,d", value); }

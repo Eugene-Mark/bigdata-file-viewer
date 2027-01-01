@@ -162,3 +162,21 @@ button again to return to the full-width grid.
 Distinct counts for supported non-boolean columns above 100,000 rows use
 DuckDB's approximate count and are marked **Distinct (est.)**. Hover over
 the mean for the full value. Nested columns show counts only.
+
+### Distributions
+
+Open Statistics on the order sample. Basic counts appear before the cancellable
+distribution query. The chart covers all matching non-null rows, across pages.
+
+- Select `status`, then apply `quantity > 9 AND priceCents > 1000`. Verify
+  4,839,594 rows and PENDING at 1,210,948 (25.02%). Clear the filter.
+- Select `quantity` for ten discrete bars. Hover for counts and percentages.
+  Select `priceCents` for 20 bins, population standard deviation and percentiles.
+  Percentiles use approximate aggregation above 100,000 non-null rows.
+- Select `createdAtMillis` and enable **View as Unix milliseconds (UTC)**.
+  Expect monthly bars for January through December 2024. Uncheck to restore
+  numeric charts. Native dates and timestamps use calendar buckets directly.
+- Switch columns during loading, then cancel and retry the distribution query.
+  The overview should stay visible. Top values are limited to ten with the
+  remainder grouped as Others. A distinct count or estimate above 100,000
+  skips frequency grouping. A complete top list replaces the distinct estimate.
