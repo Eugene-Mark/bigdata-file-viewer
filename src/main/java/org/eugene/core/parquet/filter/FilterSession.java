@@ -38,7 +38,7 @@ public final class FilterSession implements AutoCloseable {
     private FilterTask current;
     private Snapshot snapshot = empty(State.IDLE, "", null);
 
-    // 只允许串行工作线程访问，UI 不持有 Result 或 Connection。
+    // Only the session worker owns the result and connection.
     private DuckDbFilterEngine engine;
     private DuckDbFilterEngine.Result result;
 
@@ -123,11 +123,11 @@ public final class FilterSession implements AutoCloseable {
             task.check();
             operation.run();
         } catch (LinkageError failure) {
-            // Native 驱动缺失或不兼容时也要结束等待状态。
+            // Stop waiting even if the native driver fails to load.
             publish(task, empty(State.FAILED, expression,
                     new IllegalStateException("Could not load the DuckDB filter runtime", failure)));
         } catch (Exception failure) {
-            // 取消翻页时索引仍归下一次翻页使用。换条件、取消或关闭会单独释放。
+            // Cancelling a page read leaves the index available for the next request.
             if (failure instanceof CancellationException) return;
             publish(task, empty(State.FAILED, expression, failure));
         }
@@ -145,7 +145,7 @@ public final class FilterSession implements AutoCloseable {
     private void publish(FilterTask task, Snapshot next) {
         dispatcher.execute(() -> {
             checkOwner();
-            // 在实际交付时再检查，防止已进入 UI 队列的旧回调覆盖新结果。
+            // Recheck on delivery because a newer request may have arrived while this callback was queued.
             if (current != task) return;
             if (next.state == State.FAILED) {
                 current = null;
