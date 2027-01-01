@@ -15,6 +15,17 @@ final class FilterSyntax {
     private static final Set<String> KEYWORDS = Set.of("AND", "OR", "NOT", "IN", "IS", "BETWEEN",
             "LIKE", "ILIKE", "ESCAPE", "TRUE", "FALSE", "NULL", "NULLIF", "DATE", "TIME",
             "TIMESTAMP", "TIMESTAMPTZ", "CAST", "AS", "DISTINCT", "FROM");
+    // Generated from duckdb_keywords() and checked against the bundled driver in tests.
+    // Keep native DuckDB initialization off the editor thread.
+    static final Set<String> RESERVED = Set.of("""
+            all analyse analyze and any array as asc asymmetric both case cast check collate column
+            constraint create default deferrable desc describe distinct do else end except false fetch for
+            foreign from group having in initially intersect into lambda lateral leading limit not null
+            offset on only or order pivot pivot_longer pivot_wider placing primary qualify references
+            returning select show some summarize symmetric table then to trailing true union unique
+            unpivot using variadic when where window with
+            """.strip().split("\\s+"));
+    private static final Pattern SIMPLE = Pattern.compile("[\\p{L}_][\\p{L}\\p{M}\\p{N}_]*");
     private static final Pattern TOKEN = Pattern.compile(
             "(?<comment>--[^\\r\\n]*|/\\*(?s:.*?)(?:\\*/|\\z))"
             + "|(?<string>'(?:''|[^'])*+'?)"
@@ -25,9 +36,10 @@ final class FilterSyntax {
 
     private FilterSyntax() {}
 
-    record Completion(int start, int end, List<String> names) {
+    record Completion(int start, int end, List<String> names, boolean quoted) {
         String insertion(String name) {
-            // 始终引用标识符，兼容保留字、空格、点号以及列名中的双引号。
+            if (!quoted && SIMPLE.matcher(name).matches()
+                    && !RESERVED.contains(name.toLowerCase(Locale.ROOT))) return name;
             return "\"" + name.replace("\"", "\"\"") + "\"";
         }
     }
@@ -61,6 +73,7 @@ final class FilterSyntax {
         var matcher = TOKEN.matcher(text);
         int start = caret, end = caret;
         String prefix = "";
+        boolean quoted = false;
         while (matcher.find() && matcher.start() <= caret) {
             if (matcher.end() < caret) continue;
             String token = matcher.group();
@@ -69,6 +82,7 @@ final class FilterSyntax {
                 end = matcher.end();
                 prefix = text.substring(start, caret);
                 if (prefix.startsWith("\"")) {
+                    quoted = true;
                     if (end == caret && token.length() > 1 && token.endsWith("\"")) return null;
                     prefix = prefix.substring(1).replace("\"\"", "\"");
                 } else if (!manual && keyword(prefix)) return null;
@@ -83,10 +97,10 @@ final class FilterSyntax {
         var names = new ArrayList<String>();
         for (String column : columns) {
             if (!column.regionMatches(true, 0, prefix, 0, prefix.length())) continue;
-            if (!manual && column.equals(prefix) && caret == end) continue;
+            if (!manual && !quoted && column.equals(prefix) && caret == end) continue;
             names.add(column);
             if (names.size() == 8) break;
         }
-        return names.isEmpty() ? null : new Completion(start, end, List.copyOf(names));
+        return names.isEmpty() ? null : new Completion(start, end, List.copyOf(names), quoted);
     }
 }

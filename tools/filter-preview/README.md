@@ -85,8 +85,8 @@ java -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar docs/samples/or
 1. In normal viewer mode, open a local Parquet file. Enter `TRUE` and press
    Return. Check that the final match count equals the file row count.
 2. Enter `FALSE` and click Apply. Expect no rows and disabled navigation.
-3. Try `1 >`. Check the inline error. Clear should restore the original
-   page and page size. Escape in the input also clears the filter.
+3. Try `1 >`. Check the inline error. Clear should restore the first unfiltered
+   page and the original page size. Escape in the input also clears the filter.
 4. On a large file, change conditions while indexing, cancel a running
    filter, and close the file while indexing. Check for stale updates.
 5. With at least 201 matches, jump to page 3. Row numbers show match ranks.
@@ -125,12 +125,15 @@ temporary export should remain. Clear the filter to export the original file.
 The editor highlights the predicate locally. Typing does not run a query.
 Start typing a top-level column name, or press Ctrl+Space to request up to
 eight case-insensitive prefix matches in file order. Use Up/Down and Tab,
-or click a suggestion. Inserted identifiers are double-quoted, including
-escaped quotes inside names. Suggestions use the open file's full schema,
+or click a suggestion. Ordinary names are inserted as typed in the schema.
+Reserved words and special names are double-quoted, with embedded quotes
+escaped. Starting a prefix with a double quote preserves explicit quoting. Suggestions use the open file's full schema,
 including hidden columns.
 
 Enter applies the filter. Shift+Enter inserts a line break. Escape dismisses
-the suggestions first, then clears the filter. Switch files to check that the
+the suggestions first, then clears the filter. Deleting the condition or
+leaving only whitespace cancels any active filter and returns to the first
+unfiltered page automatically. Switch files to check that the
 new suggestions and undo history only belong to the new file.
 
 For the orders sample, type `pri` then Tab and complete this predicate.
@@ -138,5 +141,5 @@ Check both light and dark themes and confirm that typing inside a quoted
 string does not suggest columns.
 
 ```sql
-"priceCents" > 100000 AND status = 'PAID'
+priceCents > 100000 AND status = 'PAID'
 ```

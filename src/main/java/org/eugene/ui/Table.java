@@ -57,8 +57,7 @@ public class Table {
     private int pageSize = 1000;
     private final MenuButton sizeButton = new MenuButton("1,000");
     private long start;
-    private final FilterBar filter = new FilterBar(this::displayFilter);
-    private long originalPage;
+    private final FilterBar filter = new FilterBar(this::displayFilter, this::clearDraft);
     private boolean showingFilter;
 
     public Table(Stage stage, Renderer renderer) {
@@ -380,6 +379,10 @@ public class Table {
         reader.execute(task);
     }
 
+    private void clearDraft() {
+        if (rows != null && (page != 0 || requested != 0)) showPage(0);
+    }
+
     private void displayFilter(FilterSession.Snapshot event) {
         if (event.state() == FilterSession.State.CANCELLED) {
             showingFilter = false;
@@ -388,13 +391,11 @@ public class Table {
             current.setDisable(false);
             grid.getItems().clear();
             grid.setPlaceholder(new Label("No rows"));
-            start = originalPage * pageSize;
-            page = originalPage;
-            showPage(originalPage, pageSize);
+            start = page = requested = 0;
+            showPage(0, pageSize);
             return;
         }
         if (!showingFilter) {
-            originalPage = page;
             showingFilter = true;
             cancelRead();
             cancel.setVisible(false);

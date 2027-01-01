@@ -44,7 +44,7 @@ public class FilterSyntaxTest {
         String text = "status IS NULL OR PRice > 10";
         var result = FilterSyntax.complete(text, text.indexOf("PR") + 2, COLUMNS, false);
         assertEquals(List.of("priceCents", "productName"), result.names());
-        assertEquals("status IS NULL OR \"priceCents\" > 10", text.substring(0, result.start())
+        assertEquals("status IS NULL OR priceCents > 10", text.substring(0, result.start())
                 + result.insertion(result.names().get(0)) + text.substring(result.end()));
         assertEquals("中文", FilterSyntax.complete("中", 1, COLUMNS, false).names().get(0));
     }
@@ -56,6 +56,30 @@ public class FilterSyntaxTest {
         assertEquals("\"a\"\"b\"", result.insertion("a\"b"));
         assertEquals("\"user.name\"", result.insertion("user.name"));
         assertEquals("\"order\"", result.insertion("order"));
+    }
+
+    @Test public void quotesOnlySpecialReservedOrExplicitlyQuotedColumns() {
+        var plain = FilterSyntax.complete("pri", 3, COLUMNS, false);
+        for (String name : List.of("priceCents", "status", "customer_id", "_id2", "中文")) {
+            assertEquals(name, plain.insertion(name));
+        }
+        for (String name : List.of("Order Date", "OrDeR", "SELECT", "user.name", "2026_sales", "user-name")) {
+            assertEquals("\"" + name + "\"", plain.insertion(name));
+        }
+        assertEquals("\"a\"\"b\"", plain.insertion("a\"b"));
+        var explicit = FilterSyntax.complete("x AND \"pri", 10, COLUMNS, false);
+        assertEquals("\"priceCents\"", explicit.insertion("priceCents"));
+        assertEquals("\"status\"", FilterSyntax.complete("\"status", 7, COLUMNS, false).insertion("status"));
+    }
+
+    @Test public void reservedNamesMatchDuckDb() throws Exception {
+        var names = new java.util.HashSet<String>();
+        try (var db = new org.duckdb.DuckDBDriver().connect("jdbc:duckdb:", new java.util.Properties());
+             var statement = db.createStatement();
+             var rows = statement.executeQuery("SELECT keyword_name FROM duckdb_keywords() WHERE keyword_category='reserved'")) {
+            while (rows.next()) names.add(rows.getString(1));
+        }
+        assertEquals(names, FilterSyntax.RESERVED);
     }
 
     @Test public void avoidsSuggestionsInStringsCommentsAndNumbers() {

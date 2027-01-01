@@ -30,7 +30,7 @@ final class FilterBar extends VBox {
     private final Consumer<FilterSession.Snapshot> display;
     private FilterSession session;
 
-    FilterBar(Consumer<FilterSession.Snapshot> display) {
+    FilterBar(Consumer<FilterSession.Snapshot> display, Runnable clearDraft) {
         this.display = display;
         getStyleClass().add("filter-bar");
         managedProperty().bind(visibleProperty());
@@ -50,11 +50,16 @@ final class FilterBar extends VBox {
         reset.setId("filter-reset");
         reset.setOnAction(event -> {
             input.clear();
-            session.cancel();
             input.requestFocus();
         });
         input.textProperty().addListener((o, before, after) -> {
-            if (active.get()) describe(session.snapshot());
+            if (session == null) return;
+            if (after.isBlank()) {
+                if (active.get()) session.cancel();
+                else if (!before.isBlank()) clearDraft.run();
+            } else if (active.get()) {
+                describe(session.snapshot());
+            }
         });
         var line = new HBox(8, caption, input, apply, reset);
         line.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
@@ -68,6 +73,7 @@ final class FilterBar extends VBox {
 
     void open(Path file, List<String> names) {
         if (session != null) session.close();
+        session = null;
         active.set(false);
         exportBlocked.set(false);
         input.reset(names);
