@@ -149,8 +149,8 @@ priceCents > 100000 AND status = 'PAID'
 Open a local Parquet file and choose **View → Column Statistics** or click
 **Statistics** on the toolbar. Select a column using the dropdown, a grid
 header or a cell. Schema Explorer, Parquet Inspector and Column Statistics share a single
-right panel. Schema Explorer opens by default. Click the active button again or
-use the close button to return to the full-width grid.
+right panel. Schema Explorer opens by default. Click the active toolbar
+button again to return to the full-width grid.
 
 1. With the orders sample, choose `orderId` and apply `orderId <= 205`.
    Expect 205 non-null values, minimum 1, maximum 205, mean 103 and sum 21,115.

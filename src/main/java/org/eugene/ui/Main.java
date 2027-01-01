@@ -1,8 +1,6 @@
 package org.eugene.ui;
 
 import javafx.scene.Node;
-import javafx.scene.control.Button;
-import javafx.scene.control.Label;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.control.ToggleButton;
@@ -41,7 +39,7 @@ public class Main {
         CustomizedMenuBar menu = new CustomizedMenuBar(stage, renderer, table);
         Dock workspace = new Dock(grid);
         var schema = workspace.addTool("Schema Explorer", "Schema Explorer", dashboard.schema(),
-                ViewerIcon.SCHEMA, dashboard.schema().controls());
+                ViewerIcon.SCHEMA);
         var inspector = workspace.addTool("Inspector", "Parquet Inspector", dashboard.inspector(), ViewerIcon.INSPECTOR);
         var statistics = workspace.addTool("Statistics", "Column Statistics", table.statistics, ViewerIcon.STATISTICS);
         statistics.setId("statistics-toggle");
@@ -59,22 +57,12 @@ public class Main {
 
     /** A single optional right pane. Keep tool instances alive while switching. */
     static final class Dock extends SplitPane {
-        private record Tool(Node content, Node header) {}
-
         private final ToggleGroup tools = new ToggleGroup();
         private final BorderPane panel = new BorderPane();
-        private final BorderPane heading = new BorderPane();
         private double position = .68;
 
         Dock(Node grid) {
             getItems().add(grid);
-            var close = new Button("×");
-            close.setAccessibleText("Close panel");
-            close.setTooltip(new Tooltip("Close panel"));
-            close.setOnAction(event -> tools.selectToggle(null));
-            heading.setRight(close);
-            heading.getStyleClass().add("heading");
-            panel.setTop(heading);
             panel.setMinSize(270, 0);
             SplitPane.setResizableWithParent(panel, false);
             tools.selectedToggleProperty().addListener((o, old, selected) -> {
@@ -86,9 +74,7 @@ public class Main {
                     panel.setCenter(null);
                     return;
                 }
-                var tool = (Tool) selected.getUserData();
-                heading.setCenter(tool.header());
-                panel.setCenter(tool.content());
+                panel.setCenter((Node) selected.getUserData());
                 if (!getItems().contains(panel)) {
                     getItems().add(panel);
                     setDividerPosition(0, position);
@@ -97,13 +83,8 @@ public class Main {
         }
 
         ToggleButton addTool(String label, String title, Node content, ViewerIcon icon) {
-            return addTool(label, title, content, icon, new Label(title, icon.create()));
-        }
-
-        ToggleButton addTool(String label, String title, Node content, ViewerIcon icon, Node header) {
             var button = new ToggleButton(label, icon.create());
-            BorderPane.setAlignment(header, javafx.geometry.Pos.CENTER_LEFT);
-            button.setUserData(new Tool(content, header));
+            button.setUserData(content);
             button.setToggleGroup(tools);
             button.setAccessibleText("Toggle " + title);
             button.setTooltip(new Tooltip(title));

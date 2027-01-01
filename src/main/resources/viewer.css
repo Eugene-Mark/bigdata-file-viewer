@@ -34,26 +34,22 @@
     -accent-hover: -fx-accent;
 }
 .label, .menu-item .label, .button { -fx-text-fill: -ink; }
-.menu-bar, .context-menu, .heading, .status-bar, .pager {
+.menu-bar, .context-menu, .status-bar, .pager {
     -fx-background-color: -panel;
     -fx-alignment: center-left;
     -fx-padding: 5 12;
 }
-.menu-bar, .heading, .viewer-toolbar {
+.menu-bar, .viewer-toolbar {
     -fx-border-color: -line;
     -fx-border-width: 0 0 1 0;
 }
-.heading > .label, .table-view .column-header .field-name {
+.table-view .column-header .field-name {
     -fx-font-size: 14px;
     -fx-graphic-text-gap: 8;
     -fx-font-weight: bold;
 }
-.heading {
-    -fx-min-height: 39;
-    -fx-alignment: center-left;
-}
 /* The macOS default UI face can resolve bold headings to Regular. */
-.menlo .field-name, .menlo .heading > .label,
+.menlo .field-name,
 .menlo .statistics .statistics-title, .menlo .statistics .combo-box > .list-cell { -fx-font-family: "Arial"; }
 .viewer-toolbar {
     -fx-alignment: center-left;
@@ -81,7 +77,6 @@
     -fx-background-color: -accent-hover, -selection;
     -fx-background-insets: 0, 1;
 }
-.heading > .label { -fx-padding: 6 0; }
 .button {
     -fx-background-color: transparent;
     -fx-min-width: 28;
@@ -157,8 +152,6 @@
     -fx-text-fill: -ink;
 }
 .schema-controls { -fx-padding: 6 7; -fx-alignment: center-left; }
-.heading > .schema-controls { -fx-padding: 0 4 0 0; }
-.heading > .schema-controls .button { -fx-padding: 5; }
 .schema-controls .button, .schema-controls .toggle-button {
     -fx-padding: 5 7;
     -fx-font-size: 13px;
