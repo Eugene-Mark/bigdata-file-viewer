@@ -11,6 +11,14 @@ final class StatisticsFormat {
         return String.format(Locale.US, "%,d (%.2f%%)", count, total == 0 ? 0 : 100.0 * count / total);
     }
 
+    static double position(String raw, String minimum, String maximum) {
+        var low = new BigDecimal(minimum);
+        var span = new BigDecimal(maximum).subtract(low);
+        if (span.signum() == 0) return 0.5;
+        double ratio = new BigDecimal(raw).subtract(low).divide(span, java.math.MathContext.DECIMAL64).doubleValue();
+        return Math.max(0, Math.min(1, ratio));
+    }
+
     static String interval(BigDecimal start, BigDecimal end, boolean integral, boolean last) {
         if (integral) {
             start = start.setScale(0, java.math.RoundingMode.CEILING);

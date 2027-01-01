@@ -13,6 +13,9 @@ import javafx.scene.control.Separator;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.shape.Circle;
 import javafx.scene.layout.VBox;
 import org.eugene.controller.ViewerRows;
 import org.eugene.core.parquet.filter.ColumnDistribution;
@@ -162,8 +165,7 @@ final class StatisticsPane extends ScrollPane {
         columnType.setText(stats.type());
         field.setTooltip(new Tooltip(field.getValue() + "  " + stats.type()));
         title("Overview");
-        metric("Non-null", StatisticsFormat.countWithPercent(stats.present(), stats.rows()));
-        metric("Null", StatisticsFormat.countWithPercent(stats.missing(), stats.rows()));
+        metrics.getChildren().add(completeness(stats));
         if (stats.distinct() != null) {
             distinctName.setText(stats.approximate() ? "Distinct (est.)" : "Distinct");
             distinctValue.setText(number(stats.distinct()));
@@ -172,11 +174,17 @@ final class StatisticsPane extends ScrollPane {
         if (stats.minimum() != null) {
             metrics.getChildren().add(new Separator());
             title(stats.mean() == null ? "Range" : "Numeric summary");
-            metric("Minimum", format(stats.minimum()));
-            metric("Maximum", format(stats.maximum()));
-            if (stats.mean() != null) {
-                metric("Mean", StatisticsFormat.mean(stats.mean()), stats.mean());
-                metric("Sum", format(stats.sum()));
+            if (stats.mean() == null) {
+                metrics.getChildren().addAll(metricRow("Minimum", stats.minimum(), stats.minimum()),
+                        metricRow("Maximum", stats.maximum(), stats.maximum()));
+            } else {
+                var range = new HBox(12, cell("Minimum", format(stats.minimum()), stats.minimum()),
+                        cell("Maximum", format(stats.maximum()), stats.maximum()));
+                var totals = new HBox(12, cell("Mean", StatisticsFormat.mean(stats.mean()), stats.mean()),
+                        cell("Sum", format(stats.sum()), stats.sum()));
+                var panel = new VBox(10, range, totals);
+                panel.getStyleClass().add("numeric-panel");
+                metrics.getChildren().add(panel);
                 deviation.getChildren().clear();
                 deviation.setManaged(false);
                 metrics.getChildren().add(deviation);
@@ -238,10 +246,12 @@ final class StatisticsPane extends ScrollPane {
             children.add(new Separator());
             title(summary.approximate() ? "Percentiles (est.)" : "Percentiles");
             var names = List.of("P25", "Median (P50)", "P75", "P95", "P99");
+            var values = new VBox(8);
             for (int i = 0; i < names.size(); i++) {
                 String value = summary.percentiles().get(i);
-                metric(names.get(i), StatisticsFormat.mean(value), value);
+                values.getChildren().add(metricRow(names.get(i), StatisticsFormat.mean(value), value));
             }
+            children.add(PercentilePlot.view(stats, summary, values));
         }
         if (result.chartTitle() != null) children.add(new Separator());
         if (result.skippedTop()) {
@@ -271,12 +281,41 @@ final class StatisticsPane extends ScrollPane {
         metrics.getChildren().add(label);
     }
 
-    private void metric(String key, String value) {
-        metric(key, value, value);
+    private static VBox completeness(ColumnStatistics stats) {
+        var present = new Region();
+        present.getStyleClass().add("statistics-bar");
+        var track = new StackPane(present);
+        track.setAlignment(Pos.CENTER_LEFT);
+        track.getStyleClass().add("missing-track");
+        track.setPrefHeight(8);
+        present.maxWidthProperty().bind(track.widthProperty().multiply((double) stats.present() / stats.rows()));
+        var valid = cell("Non-null", number(stats.present()), StatisticsFormat.countWithPercent(stats.present(), stats.rows()));
+        var missing = cell("Null", number(stats.missing()), StatisticsFormat.countWithPercent(stats.missing(), stats.rows()));
+        decorate(valid, stats.present(), stats.rows(), "present-dot");
+        decorate(missing, stats.missing(), stats.rows(), "missing-dot");
+        return new VBox(9, track, new HBox(12, valid, missing));
     }
 
-    private void metric(String key, String value, String detail) {
-        metrics.getChildren().add(metricRow(key, value, detail));
+    private static void decorate(VBox cell, long count, long total, String style) {
+        var caption = (Label) cell.getChildren().get(0);
+        var dot = new Circle(4);
+        dot.getStyleClass().add(style);
+        caption.setGraphic(dot);
+        caption.setText(caption.getText() + String.format(Locale.US, "  %.2f%%", 100.0 * count / total));
+    }
+
+    private static VBox cell(String key, String text, String raw) {
+        var caption = new Label(key);
+        caption.getStyleClass().add("summary-key");
+        var value = new Label(text);
+        value.setWrapText(true);
+        value.setMinWidth(0);
+        value.setTooltip(new Tooltip(raw));
+        var cell = new VBox(3, caption, value);
+        cell.setMinWidth(0);
+        cell.setPrefWidth(0);
+        HBox.setHgrow(cell, Priority.ALWAYS);
+        return cell;
     }
 
     private static HBox metricRow(String key, String value, String detail) {

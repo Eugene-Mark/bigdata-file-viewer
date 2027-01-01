@@ -398,3 +398,23 @@
     -fx-background-color: -selection;
     -fx-text-fill: -accent-hover;
 }
+
+.statistics .numeric-panel, .statistics .percentile-selection {
+    -fx-background-color: -panel;
+    -fx-background-radius: 6;
+    -fx-padding: 10;
+}
+.statistics .summary-key, .statistics .percentile-legend .label {
+    -fx-text-fill: -muted;
+    -fx-font-size: 12px;
+}
+.statistics .missing-track { -fx-background-color: #c17b35; -fx-background-radius: 2; }
+.statistics .missing-dot, .statistics .mean-marker { -fx-fill: #c17b35; }
+.statistics .present-dot, .statistics .percentile-point { -fx-fill: -fx-accent; }
+.statistics .percentile-axis { -fx-stroke: -muted; }
+.statistics .percentile-band { -fx-fill: -fx-accent; -fx-opacity: 0.24; }
+.statistics .percentile-median { -fx-stroke: -accent-hover; -fx-stroke-width: 2; }
+.statistics .percentile-leader { -fx-stroke: -muted; -fx-opacity: 0.48; }
+.statistics .percentile-leader:active { -fx-stroke: -fx-accent; -fx-opacity: 1; -fx-stroke-width: 2; }
+.statistics .percentile-key { -fx-padding: 3 1; -fx-font-size: 12px; -fx-text-fill: -ink; }
+.statistics .percentile-key:active { -fx-background-color: -selection; -fx-text-fill: -accent-hover; -fx-font-weight: bold; }

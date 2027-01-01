@@ -50,4 +50,12 @@ public class StatisticsFormatTest {
         assertEquals("The tallest bar accounts for 75.00% of non-null rows.",
                 DistributionPlot.describe(List.of(new Entry("a", 3), new Entry("b", 1)), 4));
     }
+
+    @Test public void percentilePositionsUseValueScaleAndHandleTies() {
+        assertEquals(0.5, StatisticsFormat.position("7", "7", "7"), 0);
+        assertEquals(0.95, StatisticsFormat.position("90", "-100", "100"), 0);
+        assertEquals(0.99, StatisticsFormat.position("98", "-100", "100"), 0);
+        assertEquals(0.25, StatisticsFormat.position("9007199254740993", "9007199254740992", "9007199254740996"), 0);
+        assertEquals(1, StatisticsFormat.position("101", "0", "100"), 0);
+    }
 }

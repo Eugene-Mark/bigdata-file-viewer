@@ -180,3 +180,16 @@ distribution query. The chart covers all matching non-null rows, across pages.
   The overview should stay visible. Top values are limited to ten with the
   remainder grouped as Others. A distinct count or estimate above 100,000
   skips frequency grouping. A complete top list replaces the distinct estimate.
+
+### Chart interactions
+
+- Select `priceCents`. Check the row scale, bucket tooltips and the note
+  beneath the plot. Resize the dock to check tick spacing.
+- Hover or focus P25 through P99. The highlighted value should follow the
+  selected label. Compare **Show all values** with the plotted positions.
+  The band spans P25–P75, the vertical line marks the median and the diamond
+  marks the mean. The axis spans the observed minimum and maximum.
+- Select `status`. Switch **Bars** to **Pie** and check the legend. Apply
+  a filter and verify that Pie stays selected. Select `orderId` filtered
+  to `orderId <= 205` for ten values plus Others, then `orderId = 1` for
+  a single slice and coincident percentiles.
