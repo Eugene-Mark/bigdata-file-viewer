@@ -1,65 +1,50 @@
 package org.eugene.ui;
 
 import javafx.scene.Node;
-import javafx.scene.chart.PieChart;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.StackPane;
-import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import org.apache.hadoop.fs.Path;
-import org.eugene.config.Config;
 import org.eugene.model.TableMeta;
-import org.eugene.persistent.SqlliteWrapper;
 
 import java.io.File;
-import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 public class Dashboard {
     private final Stage stage;
     private final Label summary = new Label("Ready");
     private final SchemaExplorer schema;
     private final ParquetInspector inspector = new ParquetInspector();
-    private final StackPane analysis = new StackPane();
-    private long rows;
 
     public Dashboard(Stage stage, Table table) {
         this.stage = stage;
-        analysis.getChildren().add(new Label("Open a file and select a cell to analyze its column"));
         schema = new SchemaExplorer(table::highlightColumn);
         table.setOnColumnsChanged(schema::updateHighlight);
-        analysis.setMinSize(0, 0);
     }
 
     Node inspector() { return inspector; }
     Node schema() { return schema; }
-    Node analysis() { return analysis; }
 
     Node statusBar() {
         summary.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(summary, Priority.ALWAYS);
-        String mode = Config.getInstance().enableAnalytics() ? "Analytics mode" : "Viewer mode";
-        HBox bar = new HBox(12, summary, new Label(mode));
+        HBox bar = new HBox(12, summary);
         bar.getStyleClass().add("status-bar");
         return bar;
     }
 
     public void clear() {
-        rows = 0;
         inspector.load(null);
         schema.clear();
         stage.setTitle("Bigdata File Viewer");
         summary.setTooltip(null);
         summary.setText("Ready");
-        analysis.getChildren().setAll(new Label("Open a file and select a cell to analyze its column"));
     }
 
     public void refresh(String json, String path, TableMeta meta) {
-        rows = meta.getRow();
+        long rows = meta.getRow();
         inspector.load(meta.getParquetLayout());
         Path source = new Path(path);
         stage.setTitle(source.getName() + " — Bigdata File Viewer");
@@ -69,7 +54,6 @@ public class Dashboard {
         summary.setText(String.format(Locale.US, "%s    |    %,d rows    |    %,d columns%s",
                 format, rows, meta.getColumn(), localSize(source)));
         schema.load(json);
-        analysis.getChildren().setAll(new Label("Select a cell to analyze its column"));
     }
 
     static String localSize(Path source) {
@@ -85,39 +69,5 @@ public class Dashboard {
                 : String.format(Locale.US, "    |    %,.1f %s",
                         bytes < 1000000 ? bytes / 1000d : bytes / 1000000d,
                         bytes < 1000000 ? "KB" : "MB");
-    }
-
-    public void refreshAggregationPane(String column, Map<String, String> values) {
-        HBox metrics = new HBox(16);
-        for (String key : List.of(SqlliteWrapper.MIN, SqlliteWrapper.MAX, SqlliteWrapper.AVG, SqlliteWrapper.SUM)) {
-            Label value = new Label(values.get(key));
-            value.setTooltip(new Tooltip(value.getText()));
-            value.getStyleClass().add("metric");
-            VBox item = new VBox(6, new Label(key), value);
-            item.setMinWidth(0);
-            HBox.setHgrow(item, Priority.ALWAYS);
-            metrics.getChildren().add(item);
-        }
-        VBox content = new VBox(14, new Label(column), metrics);
-        content.getStyleClass().add("metrics");
-        analysis.getChildren().setAll(content);
-    }
-
-    public void refreshProportionPane(String column, Map<String, Integer> counts) {
-        PieChart chart = new PieChart();
-        chart.setAnimated(false);
-        chart.setTitle(column);
-        chart.setMinSize(0, 0);
-        chart.setLegendSide(javafx.geometry.Side.RIGHT);
-        chart.setLabelsVisible(false);
-        long remaining = rows;
-        for (var entry : counts.entrySet()) {
-            if (chart.getData().size() == 5) break;
-            int count = entry.getValue();
-            chart.getData().add(new PieChart.Data(entry.getKey() + " (" + count + ")", count));
-            remaining -= count;
-        }
-        if (remaining > 0) chart.getData().add(new PieChart.Data("Others (" + remaining + ")", remaining));
-        analysis.getChildren().setAll(chart);
     }
 }

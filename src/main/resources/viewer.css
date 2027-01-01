@@ -145,8 +145,6 @@
 }
 .status-bar, .pager { -fx-border-color: -line; -fx-border-width: 1 0 0 0; }
 .status-bar { -fx-padding: 7 14; }
-.metrics { -fx-padding: 14 20; }
-.metric { -fx-font-size: 17px; -fx-font-weight: bold; }
 .chart-title { -fx-font-size: 13px; }
 .chart-legend { -fx-background-color: -panel; }
 

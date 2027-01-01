@@ -72,7 +72,7 @@ public final class ViewerRows implements ExportRows {
 
     public void scanTyped(long offset, long count, List<String> columns, Sink<Map<String, Object>> sink)
             throws IOException {
-        if (pages == null) throw new IOException("Typed export requires a local Parquet file in viewer mode.");
+        if (pages == null) throw new IOException("Typed export requires a local Parquet file.");
         if (count == 0) return;
         int[] indexes = columns.stream().mapToInt(pages.schema()::getFieldIndex).toArray();
         pages.scan(offset, count, record -> {

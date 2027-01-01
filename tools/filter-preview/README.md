@@ -82,7 +82,7 @@ Run on a desktop with JDK 17. An optional file path opens the file at startup.
 java -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar docs/samples/orders-nested.parquet
 ```
 
-1. In normal viewer mode, open a local Parquet file. Enter `TRUE` and press
+1. Open a local Parquet file. Enter `TRUE` and press
    Return. Check that the final match count equals the file row count.
 2. Enter `FALSE` and click Apply. Expect no rows and disabled navigation.
 3. Try `1 >`. Check the inline error. Clear should restore the first unfiltered

@@ -4,18 +4,14 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.InputStreamReader;
 import java.nio.file.Paths;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.prefs.Preferences;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.SystemUtils;
 import org.apache.hadoop.fs.Path;
-import org.eugene.config.Config;
 import org.eugene.core.common.AWSS3Reader;
 import org.eugene.model.CommonData;
-import org.eugene.persistent.PhysicalDB;
 import org.eugene.persistent.VirtualDB;
 import org.eugene.ui.Dashboard;
 import org.eugene.ui.Main;
@@ -48,7 +44,7 @@ public class Renderer {
     }
 
     public void initUI() {
-        Table table = new Table(stage, this);
+        Table table = new Table(stage);
         Dashboard dashboard = new Dashboard(stage, table);
         tableRenderer.setTable(table);
         dashboardRenderer.setDashboard(dashboard);
@@ -62,7 +58,7 @@ public class Renderer {
             dataParser = new ORCDataParser();
         } else if (path.toString().toLowerCase().endsWith("avro")) {
             dataParser = new AVRODataParser();
-        } else if (usePaging(path, Config.getInstance().enableAnalytics())) {
+        } else if (usePaging(path)) {
             ParquetPages pages = FileProgress.run(stage, "Open Parquet", new Task<ParquetPages>() {
                 @Override protected ParquetPages call() throws Exception {
                     return new ParquetPages(path);
@@ -78,9 +74,9 @@ public class Renderer {
         return display(path, ViewerRows.loaded(path, VirtualDB.getInstance().getCommonData().getData()));
     }
 
-    static boolean usePaging(Path path, boolean analytics) {
+    static boolean usePaging(Path path) {
         var uri = path.toUri();
-        return !analytics && uri.getAuthority() == null
+        return uri.getAuthority() == null
                 && (uri.getScheme() == null || "file".equalsIgnoreCase(uri.getScheme()));
     }
 
@@ -178,44 +174,4 @@ public class Renderer {
     public List<String> columns() {
         return List.copyOf(VirtualDB.getInstance().getCommonData().getColumnToType().keySet());
     }
-
-    public void refreshAggregationPane(String columnName) {
-        if (!Config.getInstance().enableAnalytics()) {
-            return;
-        }
-        CommonData commonData = VirtualDB.getInstance().getCommonData();
-        List<String> typeList = new ArrayList<String>();
-        typeList.add("INTEGER");
-        typeList.add("INT");
-        typeList.add("LONG");
-        typeList.add("DOUBLE");
-        typeList.add("FLOAT");
-        typeList.add("UNION");
-        if (!typeList.contains(commonData.getColumnToType().get(columnName).toUpperCase())) {
-            return;
-        }
-        ;
-        Map<String, String> keyToValue = PhysicalDB.getInstance().getAggregation(columnName);
-        dashboardRenderer.refreshAggregationPane(columnName, keyToValue);
-    }
-
-    public void refreshProportionPane(String columnName) {
-        if (!Config.getInstance().enableAnalytics()) {
-            return;
-        }
-        CommonData commonData = VirtualDB.getInstance().getCommonData();
-        List<String> typeList = new ArrayList<String>();
-        typeList.add("INTEGER");
-        typeList.add("INT");
-        typeList.add("LONG");
-        typeList.add("DOUBLE");
-        typeList.add("FLOAT");
-        typeList.add("UNION");
-        if (typeList.contains(commonData.getColumnToType().get(columnName).toUpperCase())) {
-            return;
-        }
-        Map<String, Integer> itemToCount = PhysicalDB.getInstance().getProportion(columnName);
-        dashboardRenderer.refreshProportionPane(columnName, itemToCount);
-    }
-
 }

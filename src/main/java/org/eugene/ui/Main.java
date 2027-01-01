@@ -1,6 +1,5 @@
 package org.eugene.ui;
 
-import javafx.geometry.Orientation;
 import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -14,7 +13,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 import javafx.stage.Stage;
-import org.eugene.config.Config;
 
 public class Main {
     private final Stage stage;
@@ -41,14 +39,11 @@ public class Main {
         table.setVBox(grid);
 
         CustomizedMenuBar menu = new CustomizedMenuBar(stage, renderer, table);
-        Dock analytics = Config.getInstance().enableAnalytics()
-                ? new Dock(grid, dashboard.analysis(), "Analytics", Side.BOTTOM, .68, ViewerIcon.ANALYTICS) : null;
-        Dock inspector = new Dock(analytics == null ? grid : analytics, dashboard.inspector(),
+        Dock inspector = new Dock(grid, dashboard.inspector(),
                 "Parquet Inspector", Side.RIGHT, .68, ViewerIcon.INSPECTOR);
         Dock workspace = new Dock(inspector, dashboard.schema(), "Schema Explorer", Side.LEFT, .26, ViewerIcon.SCHEMA);
         VBox.setVgrow(workspace, Priority.ALWAYS);
-        var toolbar = menu.createToolbar(workspace.shortcut, inspector.shortcut,
-                analytics == null ? null : analytics.shortcut);
+        var toolbar = menu.createToolbar(workspace.shortcut, inspector.shortcut);
         root.getChildren().addAll(menu, toolbar, workspace, dashboard.statusBar());
         FileDrop.install(root, renderer::openLocalFile);
     }
@@ -69,11 +64,10 @@ public class Main {
             this.name = name;
             this.position = position;
             shortcut.setSelected(side != Side.RIGHT);
-            split.setOrientation(side == Side.BOTTOM ? Orientation.VERTICAL : Orientation.HORIZONTAL);
             split.getItems().add(content);
             setCenter(split);
             panel.setCenter(tool);
-            panel.setMinSize(side == Side.BOTTOM ? 0 : 224, side == Side.BOTTOM ? 110 : 0);
+            panel.setMinSize(224, 0);
             heading.setRight(toggle);
             heading.setLeft(new Label(name, icon.create()));
             heading.getStyleClass().add("heading");
@@ -94,7 +88,6 @@ public class Main {
             }
             setLeft(null);
             setRight(null);
-            setBottom(null);
             if (!shortcut.isVisible()) return;
 
             boolean expanded = shortcut.isSelected();
@@ -103,9 +96,6 @@ public class Main {
                 panel.setTop(heading);
                 split.getItems().add(side == Side.LEFT ? 0 : 1, panel);
                 split.setDividerPosition(0, position);
-            } else if (side == Side.BOTTOM) {
-                panel.setTop(null);
-                setBottom(heading);
             } else {
                 heading.setRight(null);
                 if (side == Side.LEFT) setLeft(toggle);
@@ -114,7 +104,6 @@ public class Main {
             ViewerIcon arrow = switch (side) {
                 case LEFT -> expanded ? ViewerIcon.LEFT : ViewerIcon.RIGHT;
                 case RIGHT -> expanded ? ViewerIcon.RIGHT : ViewerIcon.LEFT;
-                case BOTTOM -> expanded ? ViewerIcon.DOWN : ViewerIcon.UP;
                 default -> throw new IllegalStateException("Unsupported dock side " + side);
             };
             toggle.setGraphic(arrow.create());

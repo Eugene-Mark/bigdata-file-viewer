@@ -1,10 +1,8 @@
 package org.eugene.controller;
 
 import org.apache.hadoop.fs.Path;
-import org.eugene.config.Config;
 import org.eugene.model.CommonData;
 import org.eugene.model.TableMeta;
-import org.eugene.persistent.PhysicalDB;
 import org.eugene.persistent.VirtualDB;
 
 import java.util.List;
@@ -29,9 +27,6 @@ public class DataParser {
         VirtualDB.getInstance().setCommonData(commonData);
         VirtualDB.getInstance().setTableMeta(tableMeta);
 
-        if(Config.getInstance().enableAnalytics()){
-            PhysicalDB.getInstance().persist(commonData);
-        }
     }
     private String getName(Path path){
         String regex = ".*[\\/|\\\\]([\\w]+)[.]?";

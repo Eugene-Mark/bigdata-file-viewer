@@ -25,9 +25,8 @@ Open **Parquet, ORC and Avro** files on macOS, Windows and Linux. Browse records
 | [Inspect a Parquet file][layout] | Explore row groups, column chunks, footer fields and custom metadata. |
 | [Export rows][export] | Save CSV, JSON, JSON Lines or Excel. Choose rows and columns independently. |
 | [Customize the workspace][keys] | Switch light and dark themes, toggle panels and use keyboard shortcuts. |
-| [Analyze a column][advanced] | Launch with `-a` for experimental aggregations and value distributions. |
 
-**Format support** — On-demand paging and JSON, JSON Lines and Excel export require a local Parquet file in viewer mode. Remote sources, ORC, Avro and analytics mode can load the full dataset and support CSV export.
+**Format support** — On-demand paging and JSON, JSON Lines and Excel export require a local Parquet file. Remote sources, ORC and Avro can load the full dataset and support CSV export.
 
 ## Installation
 
