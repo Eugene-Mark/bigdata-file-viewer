@@ -53,7 +53,8 @@
     -fx-alignment: center-left;
 }
 /* The macOS default UI face can resolve bold headings to Regular. */
-.menlo .field-name, .menlo .heading > .label { -fx-font-family: "Arial"; }
+.menlo .field-name, .menlo .heading > .label,
+.menlo .statistics .statistics-title, .menlo .statistics .combo-box > .list-cell { -fx-font-family: "Arial"; }
 .viewer-toolbar {
     -fx-alignment: center-left;
     -fx-padding: 4 12;
@@ -360,7 +361,15 @@
     -fx-min-height: 36;
 }
 .statistics .combo-box:hover, .statistics .combo-box:focused { -fx-border-color: -fx-accent; }
-.statistics .combo-box .list-cell, .statistics-title { -fx-font-weight: bold; -fx-text-fill: -ink; }
+.statistics .combo-box > .list-cell, .statistics .statistics-title {
+    -fx-font-weight: bold;
+    -fx-text-fill: -ink;
+}
+.statistics .statistics-type {
+    -fx-font-size: 12px;
+    -fx-font-weight: normal;
+    -fx-text-fill: -muted;
+}
 .statistics .combo-box .arrow { -fx-background-color: -muted; }
 .statistics .statistics-caption { -fx-text-fill: -muted; }
 .statistics .statistics-scope { -fx-text-fill: -accent-hover; -fx-font-size: 13px; }

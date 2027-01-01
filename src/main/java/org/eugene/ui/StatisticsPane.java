@@ -4,7 +4,9 @@ import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Separator;
 import javafx.scene.control.Tooltip;
@@ -26,6 +28,7 @@ import static org.eugene.ui.StatisticsFormat.format;
 final class StatisticsPane extends ScrollPane {
     private final StatisticsSession session = new StatisticsSession(Platform::runLater);
     private final ComboBox<String> field = new ComboBox<>();
+    private final Label columnType = new Label();
     private final Label scope = new Label();
     private final VBox metrics = new VBox(12);
     private final Consumer<String> highlight;
@@ -45,7 +48,20 @@ final class StatisticsPane extends ScrollPane {
         field.setAccessibleText("Column");
         field.setMaxWidth(Double.MAX_VALUE);
         field.setMinWidth(0);
+        columnType.getStyleClass().add("statistics-type");
+        columnType.setMaxWidth(112);
+        field.setButtonCell(new ListCell<>() {
+            @Override protected void updateItem(String name, boolean empty) {
+                super.updateItem(name, empty);
+                setText(empty ? null : name);
+                setGraphic(empty || name == null ? null : columnType);
+            }
+        });
+        field.getButtonCell().setContentDisplay(ContentDisplay.RIGHT);
+        field.getButtonCell().setGraphicTextGap(10);
         field.valueProperty().addListener((o, before, after) -> {
+            columnType.setText("");
+            field.setTooltip(null);
             if (expanded && after != null) refresh();
         });
         scope.getStyleClass().add("statistics-scope");
@@ -59,6 +75,8 @@ final class StatisticsPane extends ScrollPane {
     void load(ViewerRows rows, List<String> columns) {
         session.cancel();
         source = null;
+        columnType.setText("");
+        field.setTooltip(null);
         field.getItems().setAll(columns);
         field.getSelectionModel().selectFirst();
         source = rows;
@@ -130,8 +148,9 @@ final class StatisticsPane extends ScrollPane {
 
     private void showResult(ColumnStatistics stats) {
         metrics.getChildren().clear();
+        columnType.setText(stats.type());
+        field.setTooltip(new Tooltip(field.getValue() + "  " + stats.type()));
         title("Overview");
-        metric("Type", stats.type());
         metric("Non-null", StatisticsFormat.countWithPercent(stats.present(), stats.rows()));
         metric("Null", StatisticsFormat.countWithPercent(stats.missing(), stats.rows()));
         if (stats.distinct() != null) {
