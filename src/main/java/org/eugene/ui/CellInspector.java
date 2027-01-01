@@ -17,7 +17,7 @@ import static org.eugene.ui.ExplorerSupport.*;
 final class CellInspector {
     private CellInspector() {}
 
-    static void show(Window owner, long row, String column, String type, String text, boolean pagedParquet) {
+    static void show(Window owner, long row, String column, String type, String text, java.nio.file.Path localParquet) {
         var dialog = new ViewerDialog<Void>(owner, "Cell Inspector");
         dialog.setResizable(true);
         var pane = dialog.getDialogPane();
@@ -32,12 +32,15 @@ final class CellInspector {
         header.setAlignment(Pos.CENTER_LEFT);
 
         var value = CellValue.parse(column, type, text);
-        var body = value == null ? scalar(text, pagedParquet && type.equals("BYTES")) : nested(value);
+        boolean binary = localParquet != null && type.equals("BYTES") && text != null
+                && text.length() % 2 == 0 && text.matches("[a-fA-F0-9]*");
+        var body = binary ? BinaryPreview.view(text, localParquet)
+                : value == null ? scalar(text) : nested(value, text);
         body.getStyleClass().add("explorer");
         body.setMinSize(0, 0);
         VBox.setVgrow(body, Priority.ALWAYS);
         var content = new VBox(12, header, body);
-        content.setPrefSize(Math.min(680, owner.getWidth() * .9), value == null ? 300 : 490);
+        content.setPrefSize(Math.min(680, owner.getWidth() * .9), value == null && !binary ? 320 : 490);
         pane.setContent(content);
         pane.getButtonTypes().add(ButtonType.CLOSE);
         pane.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
@@ -61,16 +64,17 @@ final class CellInspector {
         return bar;
     }
 
-    private static void modes(ToggleButton first, ToggleButton second) {
+    private static void modes(ToggleButton first, ToggleButton... others) {
         var group = new ToggleGroup();
-        group.getToggles().addAll(first, second);
+        group.getToggles().add(first);
+        group.getToggles().addAll(others);
         first.setSelected(true);
         group.selectedToggleProperty().addListener((obs, old, current) -> {
             if (current == null) group.selectToggle(old);
         });
     }
 
-    private static VBox scalar(String text, boolean binary) {
+    private static VBox scalar(String text) {
         var area = new TextArea(text == null ? "NULL" : text);
         area.setEditable(false);
         area.setWrapText(true);
@@ -78,22 +82,25 @@ final class CellInspector {
         area.getStyleClass().add("schema");
         VBox.setVgrow(area, Priority.ALWAYS);
         var bar = controls();
-        if (binary && text != null) {
-            var hex = new ToggleButton("Hex");
-            var base64 = new ToggleButton("Base64");
-            modes(hex, base64);
-            base64.selectedProperty().addListener((obs, old, selected) ->
-                    area.setText(selected ? CellValue.base64(text) : text));
-            bar.getChildren().addAll(hex, base64);
+        var visible = new ToggleButton("Show Invisible Characters");
+        if (text == null || text.isEmpty()) {
+            bar.getChildren().add(new Label(text == null ? "Null value" : "Empty string"));
         } else {
-            bar.getChildren().add(new Label(text == null ? "Null value" : text.isEmpty() ? "Empty string" : "Value"));
+            visible.selectedProperty().addListener((o, old, on) -> area.setText(on ? ColumnFormat.visible(text) : text));
+            bar.getChildren().add(visible);
         }
-        var copy = action("Copy value", ViewerIcon.COPY, () -> copy(area.getText()));
+        var copy = action("Copy original value", ViewerIcon.COPY, () -> copy(text == null ? "NULL" : text));
         bar.getChildren().addAll(spacer(), copy);
-        return new VBox(bar, area);
+        var box = new VBox(6, bar, area);
+        if (text != null) {
+            var size = new Label(CellValue.size(text));
+            size.getStyleClass().add("format-hint");
+            box.getChildren().add(size);
+        }
+        return box;
     }
 
-    private static VBox nested(CellValue value) {
+    private static VBox nested(CellValue value, String raw) {
         var tree = new TreeView<CellValue>();
         tree.setAccessibleText("Cell values");
         tree.setCellFactory(view -> new ValueCell());
@@ -158,7 +165,8 @@ final class CellInspector {
         var browser = new VBox(search, results, footer);
         var fields = new ToggleButton("Tree");
         var source = new ToggleButton("JSON");
-        modes(fields, source);
+        var original = new ToggleButton("Raw");
+        modes(fields, source, original);
         var expand = action("Expand all", ViewerIcon.EXPAND, () -> {
             if (tree.getRoot() != null) {
                 tree.getRoot().setExpanded(true);
@@ -167,7 +175,9 @@ final class CellInspector {
         });
         var collapse = action("Collapse all", ViewerIcon.COLLAPSE, () -> expandAll(tree.getRoot(), false));
         var copyJson = action("Copy JSON", ViewerIcon.COPY, () -> copy(value.json()));
-        var bar = controls(fields, source, spacer(), expand, collapse, copyJson);
+        var bar = controls(fields, source, original, spacer(), expand, collapse, copyJson);
+        copyJson.visibleProperty().bind(original.selectedProperty().not());
+        copyJson.managedProperty().bind(copyJson.visibleProperty());
         for (Node node : new Node[]{expand, collapse}) {
             node.visibleProperty().bind(fields.selectedProperty());
             node.managedProperty().bind(node.visibleProperty());
@@ -178,9 +188,9 @@ final class CellInspector {
         var json = jsonArea("Cell JSON");
         json.setWrapText(true);
         var scroll = new VirtualizedScrollPane<>(json);
-        source.selectedProperty().addListener((obs, old, selected) -> {
-            if (selected && json.getLength() == 0) renderJson(json, value.json());
-            body.setCenter(selected ? scroll : browser);
+        fields.getToggleGroup().selectedToggleProperty().addListener((obs, old, selected) -> {
+            if (selected == source && json.getLength() == 0) renderJson(json, value.json());
+            body.setCenter(selected == source ? scroll : selected == original ? scalar(raw) : browser);
         });
         return new VBox(bar, body);
     }

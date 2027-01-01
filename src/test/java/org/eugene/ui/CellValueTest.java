@@ -31,9 +31,18 @@ public class CellValueTest {
 
     @Test
     public void leavesScalarsAndUnparseableValuesAsText() {
-        assertNull(CellValue.parse("notes", "STRING", "[1,2]"));
+        assertNull(CellValue.parse("notes", "STRING", "[draft]"));
         assertNull(CellValue.parse("items", "ARRAY", null));
         assertNull(CellValue.parse("address", "STRUCT", "{"));
-        assertEquals("AP8=", CellValue.base64("00ff"));
+    }
+
+    @Test public void onlyPromotesBoundedJsonDocumentsFromText() {
+        var json = CellValue.parse("payload", "STRING", "  {\"items\":[1,null]} ");
+        assertEquals("payload.items[1]", json.children().get(0).children().get(1).path());
+        assertEquals(2, CellValue.parse("x", "STRING", "[1,2]").children().size());
+        for (String invalid : new String[]{"null", "42", "{unquoted:true}", "[1] trailing",
+                "[] []", "[1,]", "[".repeat(65) + "]".repeat(65)}) {
+            assertNull(invalid, CellValue.parse("x", "STRING", invalid));
+        }
     }
 }
