@@ -28,7 +28,7 @@
 <a href="#layout">Parquet Inspector</a>
 <a href="#export">Export data</a>
 <a href="#keys">Themes &amp; shortcuts</a>
-<a href="#advanced">Remote files &amp; analytics</a>
+<a href="#advanced">Remote files</a>
 <a href="#help">Troubleshooting</a>
 </div>
 <article>
@@ -52,7 +52,7 @@ java -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar</code></pre>
 <p>Check that Maven reports Java 17. Maven resolves JavaFX for your platform.</p>
 <h2 id="browse">Browse large Parquet files</h2>
 <p>Drop one local file onto the grid, even when a different file is open. The viewer accepts Parquet, ORC and Avro and treats an extensionless file as Parquet. The file chooser remembers the directory of the last successful local open.</p>
-<p><strong>Lazy loading</strong> lets you browse local Parquet files larger than the Java heap. In viewer mode, the app reads row counts from the footer and uses them to find the row groups containing your page. It skips earlier groups and keeps just the requested rows in the grid.</p>
+<p><strong>Lazy loading</strong> lets you browse local Parquet files larger than the Java heap. The app reads row counts from the footer and uses them to find the row groups containing your page. It skips earlier groups and keeps just the requested rows in the grid.</p>
 <p>In a test of lazy loading, we opened a <strong>2.05 GB file with 100 million orders</strong> using a <strong>1 GiB Java heap limit</strong>. With 1,000 rows per page, we checked pages 1, 50,001 and 100,000. The last page ran from order 99,999,001 to 100,000,000.</p>
 <a href="../images/large.png"><img loading="lazy" src="../images/large.png" alt="The final 1,000 rows of a 100-million-row local Parquet file"></a>
 <details><summary>Reproduce the lazy loading test</summary>
@@ -68,7 +68,7 @@ java -Xmx1g -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar</code></
 <li><strong>Adjust page size.</strong> Use the dropdown or <strong>View → Rows per Page…</strong>. The new page includes the first row you were viewing.</li>
 <li><strong>Choose columns.</strong> Open <strong>View → Select Columns…</strong>. Search by column name, check the fields you need and choose <strong>Apply</strong>. Select All and Deselect All affect the matches. Drag a column header to reorder it. Opening another file restores all columns.</li>
 </ul>
-<p class="callout">ORC, Avro, remote files and analytics mode can load the entire dataset into memory. For a large remote Parquet file, download a local copy and open it without <code>-a</code>.</p>
+<p class="callout">ORC, Avro and remote files can load the entire dataset into memory. For a large remote Parquet file, download a local copy and open it.</p>
 <h2 id="copy">Copy cells and rows</h2>
 <p>Select a cell and press <strong>Ctrl+C</strong> or <strong>⌘C</strong> to copy its complete text, including anything hidden by an ellipsis. Shift-click the opposite corner to select a rectangle. Click a row number to select the entire visible row.</p>
 <p>Right-click the selection and choose <strong>Copy with Headers</strong> to paste column names and tab-separated data into a spreadsheet. The selection follows the visible column order and excludes the row numbers. Use Export for multiple pages.</p>
@@ -92,7 +92,7 @@ java -Xmx1g -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar</code></
 <li><strong>Column Orders</strong> describes how column values are compared for statistics. It does not guarantee that rows are sorted.</li>
 </ul>
 <h2 id="export">Export data</h2>
-<p>Choose <strong>File → Export…</strong>. CSV works across formats. JSON, JSON Lines and Excel require a <strong>local Parquet file in viewer mode</strong>.</p>
+<p>Choose <strong>File → Export…</strong>. CSV works across formats. JSON, JSON Lines and Excel require a <strong>local Parquet file</strong>.</p>
 <ol>
 <li>Choose a format. Use CSV for a flat table, JSON for one array of records, JSON Lines for one object per line or Excel for a workbook.</li>
 <li>Select <strong>All rows</strong> or <strong>Current page</strong>. The page is the one on screen when the dialog opens.</li>
@@ -127,7 +127,7 @@ java -Xmx1g -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar</code></
 <tr><td>Close file</td><td>Ctrl+W</td><td>⌘W</td></tr>
 <tr><td>Close Cell Inspector</td><td>Esc</td><td>Esc</td></tr>
 </tbody></table>
-<h2 id="advanced">Remote files and analytics</h2>
+<h2 id="advanced">Remote files</h2>
 <p>Choose <strong>File → Open Remote</strong>. For HDFS, enter the full URI, for example <code>hdfs://localhost:9000/user/demo/orders.parquet</code>.</p>
 <p>In v1.5, choose <strong>Amazon S3…</strong> and enter the bucket, object key, access key, secret key and region. The following options are available in builds from source.</p>
 <details><summary>Connect to S3-compatible storage (source builds)</summary>
@@ -135,9 +135,8 @@ java -Xmx1g -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar</code></
 <p>For MinIO or Ceph RGW, enter the S3 API endpoint (for example, <code>https://storage.example.org:9000</code>), the signing region configured on the service and credentials for that service. Use the API address, not the web console. Enable path-style access if the bucket belongs in the path (<code>host/bucket/key</code>) instead of the hostname (<code>bucket.host/key</code>).</p>
 <p>For <code>s3://reports/daily/orders.parquet</code>, enter <code>reports</code> as the bucket and <code>daily/orders.parquet</code> as the object key. The viewer downloads the entire object to a temporary file before opening it. Allow enough free disk space.</p>
 </details>
-<p>For experimental analytics, append <code>-a</code> to the JAR launch command. Open <strong>View → Analytics</strong> and select a cell to explore its column. Numeric fields support aggregations. You can also <a href="../proportion-page.png">view value distributions</a>. Start with a small file because analytics loads the dataset into memory.</p>
 <h2 id="help">Troubleshooting</h2>
-<details><summary>Why do I see only CSV?</summary><p>Check the version in <strong>Help → About Bigdata File Viewer</strong>. For the extra formats, use a v1.5 build and open a local Parquet file without the analytics flag.</p></details>
+<details><summary>Why do I see only CSV?</summary><p>Check the version in <strong>Help → About Bigdata File Viewer</strong>. For the extra formats, open a local Parquet file in v1.5 or later.</p></details>
 <details><summary>Why is JavaFX missing?</summary><p>The packaged Windows and macOS releases include JavaFX. For source builds, ensure <code>java -version</code> and <code>mvn -v</code> both use JDK 17, run <code>mvn clean verify</code> and launch the JAR ending in <code>-jar-with-dependencies.jar</code>.</p></details>
 <details><summary>Why does a large file run out of memory?</summary><p>Check the mode and storage location under <a href="#browse">large files</a>. Reduce rows per page. If a single row group is unusually large, a smaller grid page may still need more heap.</p></details>
 <details><summary>Why do I see hexadecimal text?</summary><p>Raw bytes and invalid legacy INT96 timestamps appear as hex. Valid INT96 values are displayed without a time zone conversion. Use <a href="#schema">Schema Explorer</a> to check the physical type.</p></details>

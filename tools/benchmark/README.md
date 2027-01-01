@@ -2,7 +2,7 @@
 
 Compare three ways of consuming the same local file in Java 17. The runner starts a
 fresh JVM for each file, scenario and repetition, one at a time. It uses the viewer's
-reader and display conversion without opening JavaFX or writing to SQLite.
+reader and display conversion without opening JavaFX.
 
 ## Build and smoke test
 
@@ -74,7 +74,7 @@ All modes scan to EOF, including when the first 1,000 rows arrive quickly.
 - The monotonic clock starts immediately before creating the reader. It includes
   Hadoop initialization, opening the file, reading the footer, decoding and the
   selected consumer. It stops after reader close. Worker startup, table setup,
-  rendering and analytics are outside this interval.
+  and rendering are outside this interval.
 - `first_ns` and `first_1000_ns` measure arrival at the consumer after the
   scenario's work. Missing milestones stay blank. These are data preparation
   times. The current UI waits for the entire table before displaying a page.

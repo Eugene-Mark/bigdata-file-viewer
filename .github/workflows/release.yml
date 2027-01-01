@@ -118,7 +118,7 @@ jobs:
           # providers. On Liberica Full that set includes javafx.base,
           # javafx.graphics, and javafx.controls. Do not pass --add-modules
           # here; a short JavaFX list would replace ALL-DEFAULT and drop the
-          # JDK modules Hadoop, the AWS SDK, and SQLite need.
+          # JDK modules Hadoop and the AWS SDK need.
           java --list-modules | grep -q '^javafx.base@'
           java --list-modules | grep -q '^javafx.graphics@'
           java --list-modules | grep -q '^javafx.controls@'

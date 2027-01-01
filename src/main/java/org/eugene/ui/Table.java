@@ -28,7 +28,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.stage.Window;
-import org.eugene.controller.Renderer;
 import org.eugene.persistent.VirtualDB;
 
 import java.util.HashSet;
@@ -60,7 +59,7 @@ public class Table {
     private final FilterBar filter = new FilterBar(this::displayFilter, this::clearDraft);
     private boolean showingFilter;
 
-    public Table(Stage stage, Renderer renderer) {
+    public Table(Stage stage) {
         stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> {
             cancelRead();
             filter.open(null, List.of());
@@ -69,15 +68,6 @@ public class Table {
         grid.setMinSize(0, 0);
         grid.getSelectionModel().setCellSelectionEnabled(true);
         GridCopy.install(grid);
-        grid.getSelectionModel().getSelectedCells().addListener((javafx.beans.InvalidationListener) change -> {
-            var cells = grid.getSelectionModel().getSelectedCells();
-            if (cells.size() != 1) return;
-            var column = cells.get(0).getTableColumn();
-            if (column == null || column.getUserData() == null) return;
-            String name = (String) column.getUserData();
-            renderer.refreshAggregationPane(name);
-            renderer.refreshProportionPane(name);
-        });
     }
 
     public void setVBox(VBox box) {
