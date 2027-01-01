@@ -1,6 +1,7 @@
 package org.eugene.core.parquet.filter;
 
 import org.duckdb.DuckDBDriver;
+import org.eugene.controller.ExportRows;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -28,6 +29,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
     private final Connection connection;
     private final FilterExpression filters;
     private final List<String> columns = new ArrayList<>();
+    private final List<String> types = new ArrayList<>();
     private final String projection;
     private final String rowId;
 
@@ -96,6 +98,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
                 String name = schema.getString(1);
                 String type = schema.getString(2);
                 columns.add(name);
+                types.add(type);
                 String column = "\"" + name.replace("\"", "\"\"") + "\"";
                 // Format timestamps in SQL to avoid a second conversion to the JVM time zone.
                 String value;
@@ -110,6 +113,34 @@ public final class DuckDbFilterEngine implements AutoCloseable {
             }
         }
         return fields.toString();
+    }
+
+    List<String> columnTypes(List<String> expected) throws IOException {
+        if (!columns.equals(expected)) throw new IOException("Filter columns changed. Reopen the file.");
+        return List.copyOf(types);
+    }
+
+    /** One ordered scan, independent of the browsing connection and page index. */
+    void stream(String expression, FilterTask task, ExportRows.Sink<List<String>> sink)
+            throws SQLException, IOException {
+        String sql = "SELECT " + projection + " FROM bdf_input" + filters.where(connection, expression);
+        try (var stmt = connection.createStatement()) {
+            task.attach(stmt);
+            try (var rs = stmt.executeQuery(sql)) {
+                while (rs.next()) {
+                    task.check();
+                    sink.write(readRow(rs));
+                }
+            } finally {
+                task.detach();
+            }
+        }
+    }
+
+    private List<String> readRow(java.sql.ResultSet rs) throws SQLException {
+        var row = new ArrayList<String>(columns.size());
+        for (int i = 1; i <= columns.size(); i++) row.add(rs.getString(i));
+        return row;
     }
 
     /** Accept a condition without WHERE. The first 100 matches are returned in file order. */
@@ -190,9 +221,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
             try (var rs = stmt.executeQuery(sql)) {
                 while (rs.next()) {
                     task.check();
-                    var row = new ArrayList<String>(columns.size());
-                    for (int i = 1; i <= columns.size(); i++) row.add(rs.getString(i));
-                    rows.add(row);
+                    rows.add(readRow(rs));
                 }
             } finally {
                 task.detach();

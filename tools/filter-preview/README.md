@@ -90,6 +90,32 @@ java -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar docs/samples/or
 4. On a large file, change conditions while indexing, cancel a running
    filter, and close the file while indexing. Check for stale updates.
 5. With at least 201 matches, jump to page 3. Row numbers show match ranks.
-   Filtered pages use 100 rows. Export and page-size controls stay disabled
-   until the filter is cleared. Verify both light and dark themes.
+   Filtered pages use 100 rows. Page size stays locked until the filter is
+   cleared. Export becomes available when the exact count and page are ready.
+   Verify both light and dark themes.
 6. Open an ORC or Avro file. The filter bar should disappear.
+
+## Export filtered results
+
+With a local Parquet file open, apply a condition and wait for the exact
+match count. Choose **File → Export…**. Select **All matches** or **Current
+page**. All matches streams the applied filter in file order on a separate
+DuckDB connection. Current page uses the displayed result. Editing the input
+without applying it does not change either export. Use **Select Columns**
+before exporting to enable the selected-column option.
+
+For an orders file with consecutive orderId values starting at 1, apply
+`orderId <= 205` and jump to page 3. Export CSV, JSON, JSON Lines and Excel.
+Expect 205 records for all matches and IDs 201 through 205 for current page.
+For CSV and Excel, exclude the header when counting records. For zero results,
+JSON is an empty array, JSON Lines is empty and Excel has a header only.
+
+CSV uses unquoted NULL for missing values and quotes literal "NULL" with
+the default comma separator. Some CSV readers discard this distinction.
+Use JSON or JSON Lines to preserve nulls, nested objects and arrays.
+Excel stores nested values as JSON text and high-precision numbers as text.
+Filtered timestamps and binary values follow the preview representation.
+
+To test cancellation, export a large result to a disposable destination
+and cancel during the scan. Existing output should remain intact and no
+temporary export should remain. Clear the filter to export the original file.

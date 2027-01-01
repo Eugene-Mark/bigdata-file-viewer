@@ -11,6 +11,8 @@ import javafx.scene.layout.StackPane;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import org.eugene.controller.Renderer;
+import org.eugene.controller.ExportRows;
+import org.eugene.core.parquet.filter.FilteredRows;
 import org.eugene.util.RowExporter;
 import org.eugene.util.RowExporter.Format;
 import org.eugene.util.RowExporter.Options;
@@ -25,9 +27,11 @@ final class ExportDialog {
     static void show(Stage stage, Renderer renderer, Table table) {
         var preferences = Preferences.userNodeForPackage(Main.class);
         String delimiter = preferences.get("csvDelimiter", ",");
-        var source = renderer.rows();
+        var fileRows = renderer.rows();
         var columns = renderer.columns();
-        var options = choose(stage, source.supportsTypedExport(), source.size(), columns,
+        var filter = table.exportFilter();
+        ExportRows source = filter == null ? fileRows : new FilteredRows(fileRows, filter, columns);
+        var options = choose(stage, fileRows.supportsTypedExport(), filter != null, source.size(), columns,
                 table.displayedPage(), table.visibleColumns(), delimiter);
         if (options == null) return;
         var format = options.format();
@@ -48,7 +52,7 @@ final class ExportDialog {
                         n -> updateProgress(n, Math.max(1, options.count())));
                 return true;
             }
-        });
+        }, source::cancel);
         if (Boolean.TRUE.equals(saved) && format == Format.CSV
                 && options.delimiter().length() <= Preferences.MAX_VALUE_LENGTH) {
             preferences.put("csvDelimiter", options.delimiter());
@@ -56,9 +60,9 @@ final class ExportDialog {
     }
 
     // Snapshot the displayed rows before opening the dialog, even if another page is loading.
-    static Options choose(Stage stage, boolean typed, long size, List<String> columns,
+    static Options choose(Stage stage, boolean typed, boolean filtered, long size, List<String> columns,
                           Table.Page page, List<String> visible, String delimiter) {
-        var dialog = new ViewerDialog<Options>(stage, "Export data");
+        var dialog = new ViewerDialog<Options>(stage, filtered ? "Export filtered results" : "Export data");
         var pane = dialog.getDialogPane();
 
         var format = new ComboBox<Format>();
@@ -66,7 +70,7 @@ final class ExportDialog {
         if (typed) format.getItems().addAll(Format.JSON, Format.JSONL, Format.XLSX);
         format.setValue(Format.CSV);
         var rows = new ComboBox<String>();
-        rows.getItems().add(String.format(Locale.US, "All rows (%,d)", size));
+        rows.getItems().add(String.format(Locale.US, filtered ? "All matches (%,d)" : "All rows (%,d)", size));
         if (page.to() > page.from()) {
             rows.getItems().add(String.format(Locale.US, "Current page (%,d–%,d)", page.from() + 1, page.to()));
         }
