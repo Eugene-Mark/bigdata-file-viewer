@@ -35,7 +35,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         if (!Files.isRegularFile(path)) throw new IOException("Expected a local Parquet file: " + path);
         var config = new Properties();
         config.setProperty(DuckDBDriver.JDBC_STREAM_RESULTS, "true");
-        // 显式加载驱动，避免依赖打包后 JDBC ServiceLoader 的合并顺序。
+        // Load the driver explicitly because packaging can change JDBC service discovery.
         connection = new DuckDBDriver().connect("jdbc:duckdb:", config);
         try {
             configure(path);
@@ -59,10 +59,10 @@ public final class DuckDbFilterEngine implements AutoCloseable {
             stmt.execute("SET temp_directory = ''");
             stmt.execute("SET preserve_insertion_order = true");
             stmt.execute("SET TimeZone = 'UTC'");
-            stmt.execute("SET ieee_floating_point_ops = false"); // 除零返回 NULL
+            stmt.execute("SET ieee_floating_point_ops = false"); // Return NULL on division by zero.
             stmt.execute("SET autoinstall_known_extensions = false");
             stmt.execute("SET autoload_known_extensions = false");
-            // 必须先指定唯一可读文件，再关闭外部访问并锁定配置。
+            // Allow only the selected file before disabling external access and locking the configuration.
             stmt.execute("SET allowed_paths = [" + literal + "]");
             stmt.execute("SET enable_external_access = false");
             stmt.execute("SET lock_configuration = true");
@@ -80,7 +80,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
                 String type = schema.getString(2);
                 columns.add(name);
                 String column = "\"" + name.replace("\"", "\"\"") + "\"";
-                // SQL 层格式化时间，避免 JDBC getString 按 JVM 默认时区再次转换。
+                // Format timestamps in SQL to avoid a second conversion to the JVM time zone.
                 String value;
                 if (type.startsWith("STRUCT(") || type.startsWith("MAP(") || type.endsWith("]")) {
                     value = "to_json(" + column + ")";
@@ -99,7 +99,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
     public Preview preview(String expression) throws SQLException {
         String query = filters.select(connection, expression);
         var rows = new ArrayList<List<String>>(PREVIEW_ROWS);
-        // 保留原始类型做过滤，再对首屏做展示转换。失败的 Statement 不复用。
+        // Filter on native types before formatting the preview. Discard failed statements.
         String sql = "SELECT " + projection + " FROM (" + query + "\n LIMIT " + PREVIEW_ROWS + ") AS hits";
         try (var stmt = connection.createStatement(); var rs = stmt.executeQuery(sql)) {
             while (rs.next()) {
