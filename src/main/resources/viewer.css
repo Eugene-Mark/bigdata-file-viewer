@@ -350,3 +350,26 @@
 .column-choices:dark { -fx-background-color: #434852, #1b1c1e; }
 .column-choices:dark .label { -fx-text-fill: #dedee0; }
 .column-choices:dark .label:selected { -fx-background-color: #19374d; -fx-text-fill: #84c8ff; }
+
+.statistics, .statistics > .viewport { -fx-background-color: -surface; -fx-padding: 0; }
+.statistics-body { -fx-padding: 16; }
+.statistics .combo-box {
+    -fx-background-color: -surface;
+    -fx-border-color: -line;
+    -fx-border-radius: 5;
+    -fx-min-height: 36;
+}
+.statistics .combo-box:hover, .statistics .combo-box:focused { -fx-border-color: -fx-accent; }
+.statistics .combo-box .list-cell, .statistics-title { -fx-font-weight: bold; -fx-text-fill: -ink; }
+.statistics .combo-box .arrow { -fx-background-color: -muted; }
+.statistics .statistics-caption { -fx-text-fill: -muted; }
+.statistics .statistics-scope { -fx-text-fill: -accent-hover; -fx-font-size: 13px; }
+.statistics .button { -fx-background-color: -header; }
+.statistics .button:hover { -fx-background-color: -selection; }
+.table-view .column-header.statistics-match {
+    -fx-background-color: -selection;
+    -fx-border-color: transparent -line -fx-accent transparent;
+    -fx-border-width: 0 1 3 0;
+}
+.table-view .column-header.statistics-match .field-name { -fx-text-fill: -accent-hover; }
+.table-view .table-cell.statistics-match:filled { -fx-background-color: -selection; }

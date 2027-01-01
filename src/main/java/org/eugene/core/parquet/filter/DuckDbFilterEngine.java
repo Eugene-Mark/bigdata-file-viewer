@@ -120,6 +120,39 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         return List.copyOf(types);
     }
 
+    ColumnStatistics statistics(String name, String predicate, long expectedRows, FilterTask task)
+            throws SQLException {
+        task.check();
+        int index = columns.indexOf(name);
+        if (index < 0) throw new SQLException("Unknown column. Reopen the file.");
+        String column = "\"" + name.replace("\"", "\"\"") + "\"";
+        String type = types.get(index);
+        boolean numeric = ColumnStatistics.numeric(type);
+        boolean ordered = numeric || type.equals("DATE") || (type.startsWith("TIME") && !type.endsWith("]"));
+        boolean scalar = ordered || type.equals("VARCHAR") || type.equals("BOOLEAN") || type.equals("UUID");
+        // Bound the distinct hash table on large inputs, even for unique identifiers.
+        boolean approximate = scalar && !type.equals("BOOLEAN") && expectedRows > 100_000;
+        String distinct = !scalar ? "NULL" : approximate ? "approx_count_distinct(" + column + ")"
+                : "count(DISTINCT " + column + ")";
+        String range = ordered ? "min(" + column + ")::VARCHAR, max(" + column + ")::VARCHAR" : "NULL, NULL";
+        String totals = numeric ? "avg(" + column + ")::VARCHAR, sum(" + column + ")::VARCHAR" : "NULL, NULL";
+        String where = predicate.isEmpty() ? "" : filters.where(connection, predicate);
+        String sql = "SELECT count(*), count(" + column + "), " + distinct + ", " + range + ", " + totals
+                + " FROM bdf_input" + where;
+        try (var stmt = connection.createStatement()) {
+            task.attach(stmt);
+            try (var result = stmt.executeQuery(sql)) {
+                task.check();
+                if (!result.next()) throw new SQLException("Missing statistics result");
+                return new ColumnStatistics(type, result.getLong(1), result.getLong(2),
+                        scalar ? result.getLong(3) : null, approximate, result.getString(4),
+                        result.getString(5), result.getString(6), result.getString(7));
+            } finally {
+                task.detach();
+            }
+        }
+    }
+
     /** One ordered scan, independent of the browsing connection and page index. */
     void stream(String expression, FilterTask task, ExportRows.Sink<List<String>> sink)
             throws SQLException, IOException {

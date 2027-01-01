@@ -41,9 +41,10 @@ public class Main {
         CustomizedMenuBar menu = new CustomizedMenuBar(stage, renderer, table);
         Dock inspector = new Dock(grid, dashboard.inspector(),
                 "Parquet Inspector", Side.RIGHT, .68, ViewerIcon.INSPECTOR);
+        ToggleButton statistics = inspector.addStatistics(table.statistics);
         Dock workspace = new Dock(inspector, dashboard.schema(), "Schema Explorer", Side.LEFT, .26, ViewerIcon.SCHEMA);
         VBox.setVgrow(workspace, Priority.ALWAYS);
-        var toolbar = menu.createToolbar(workspace.shortcut, inspector.shortcut);
+        var toolbar = menu.createToolbar(workspace.shortcut, inspector.shortcut, statistics);
         root.getChildren().addAll(menu, toolbar, workspace, dashboard.statusBar());
         FileDrop.install(root, renderer::openLocalFile);
     }
@@ -58,10 +59,13 @@ public class Main {
         private final Side side;
         private final String name;
         private double position;
+        private ToggleButton active = shortcut;
+        private String activeName;
 
         Dock(Node content, Node tool, String name, Side side, double position, ViewerIcon icon) {
             this.side = side;
             this.name = name;
+            this.activeName = name;
             this.position = position;
             shortcut.setSelected(side != Side.RIGHT);
             split.getItems().add(content);
@@ -76,9 +80,36 @@ public class Main {
             shortcut.selectedProperty().addListener((observable, old, selected) -> update());
             shortcut.visibleProperty().bind(tool.visibleProperty());
             shortcut.managedProperty().bind(shortcut.visibleProperty());
-            toggle.setOnAction(event -> shortcut.fire());
+            toggle.setOnAction(event -> active.fire());
             shortcut.visibleProperty().addListener((observable, old, visible) -> update());
             update();
+        }
+
+        ToggleButton addStatistics(StatisticsPane statistics) {
+            Node inspector = panel.getCenter();
+            Node inspectorTitle = heading.getLeft();
+            var button = new ToggleButton("Statistics", ViewerIcon.STATISTICS.create());
+            button.setId("statistics-toggle");
+            button.setTooltip(new Tooltip("Column Statistics"));
+            button.visibleProperty().bind(statistics.visibleProperty());
+            button.managedProperty().bind(button.visibleProperty());
+            button.visibleProperty().addListener((o, old, visible) -> {
+                if (!visible) button.setSelected(false);
+            });
+            shortcut.selectedProperty().addListener((o, old, selected) -> {
+                if (selected) button.setSelected(false);
+            });
+            button.selectedProperty().addListener((o, old, selected) -> {
+                if (selected) shortcut.setSelected(false);
+                active = selected ? button : shortcut;
+                activeName = selected ? "Column Statistics" : name;
+                panel.setCenter(selected ? statistics : inspector);
+                panel.setMinWidth(selected ? 270 : 224);
+                heading.setLeft(selected ? new Label(activeName, ViewerIcon.STATISTICS.create()) : inspectorTitle);
+                statistics.expand(selected);
+                update();
+            });
+            return button;
         }
 
         private void update() {
@@ -88,9 +119,9 @@ public class Main {
             }
             setLeft(null);
             setRight(null);
-            if (!shortcut.isVisible()) return;
+            if (!active.isVisible()) return;
 
-            boolean expanded = shortcut.isSelected();
+            boolean expanded = active.isSelected();
             if (expanded) {
                 heading.setRight(toggle);
                 panel.setTop(heading);
@@ -107,8 +138,8 @@ public class Main {
                 default -> throw new IllegalStateException("Unsupported dock side " + side);
             };
             toggle.setGraphic(arrow.create());
-            String action = (expanded ? "Collapse " : "Expand ") + name;
-            shortcut.setTooltip(new Tooltip(action));
+            String action = (expanded ? "Collapse " : "Expand ") + activeName;
+            active.setTooltip(new Tooltip(action));
             toggle.setAccessibleText(action);
             toggle.setTooltip(new Tooltip(action));
         }
