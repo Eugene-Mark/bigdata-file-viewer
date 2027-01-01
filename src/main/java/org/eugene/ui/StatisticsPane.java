@@ -132,9 +132,8 @@ final class StatisticsPane extends ScrollPane {
         metrics.getChildren().clear();
         title("Overview");
         metric("Type", stats.type());
-        metric("Non-null", number(stats.present()));
-        metric("Null", number(stats.missing()) + String.format(Locale.US, "  ·  %.2f%%",
-                stats.rows() == 0 ? 0 : 100.0 * stats.missing() / stats.rows()));
+        metric("Non-null", StatisticsFormat.countWithPercent(stats.present(), stats.rows()));
+        metric("Null", StatisticsFormat.countWithPercent(stats.missing(), stats.rows()));
         if (stats.distinct() != null) {
             metric(stats.approximate() ? "Distinct (est.)" : "Distinct", number(stats.distinct()));
         }

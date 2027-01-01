@@ -7,6 +7,10 @@ import java.util.Locale;
 final class StatisticsFormat {
     private StatisticsFormat() {}
 
+    static String countWithPercent(long count, long total) {
+        return String.format(Locale.US, "%,d (%.2f%%)", count, total == 0 ? 0 : 100.0 * count / total);
+    }
+
     static String format(String value) {
         return format(value, false);
     }
