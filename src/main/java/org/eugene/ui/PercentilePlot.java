@@ -1,6 +1,9 @@
 package org.eugene.ui;
 
+import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.text.TextAlignment;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
@@ -33,25 +36,18 @@ final class PercentilePlot extends Pane {
     private final double meanPosition;
     private final Label detail = new Label();
     private final Label value = new Label();
+    private static final PseudoClass ACTIVE = PseudoClass.getPseudoClass("active");
+    private final Line left = new Line();
+    private final Line right = new Line();
+    private final Button min;
+    private final Button max;
+    private final Button key;
     private final Numeric summary;
 
     static VBox view(ColumnStatistics stats, Numeric summary, VBox values) {
         var plot = new PercentilePlot(stats, summary);
-        var min = new Label("Min");
-        var max = new Label("Max");
-        min.setTooltip(new Tooltip(StatisticsFormat.format(stats.minimum())));
-        max.setTooltip(new Tooltip(StatisticsFormat.format(stats.maximum())));
-        var key = new Label("Mean");
-        var diamond = new Rectangle(8, 8);
-        diamond.setRotate(45);
-        diamond.getStyleClass().add("mean-marker");
-        key.setGraphic(diamond);
-        key.setGraphicTextGap(6);
-        key.setAlignment(Pos.CENTER);
-        key.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(key, Priority.ALWAYS);
-        var legend = new HBox(min, key, max);
-        legend.getStyleClass().add("percentile-legend");
+        var legend = new HBox(4, plot.min, plot.key, plot.max);
+        legend.setAlignment(Pos.CENTER);
         var selection = new HBox(8, plot.detail, plot.value);
         selection.setAlignment(Pos.CENTER_LEFT);
         selection.getStyleClass().add("percentile-selection");
@@ -76,11 +72,20 @@ final class PercentilePlot extends Pane {
         meanPosition = position(stats.mean(), stats.minimum(), stats.maximum());
         average.setRotate(45);
         average.getStyleClass().add("mean-marker");
-        Tooltip.install(average, new Tooltip("Mean  " + mean(stats.mean())));
+        min = marker("Min", stats.minimum(), left, Pos.CENTER_LEFT);
+        max = marker("Max", stats.maximum(), right, Pos.CENTER_RIGHT);
+        key = marker("Mean", stats.mean(), average, Pos.CENTER);
+        var diamond = new Rectangle(8, 8);
+        diamond.setRotate(45);
+        diamond.getStyleClass().add("mean-marker");
+        key.setGraphic(diamond);
+        key.setMinWidth(USE_PREF_SIZE);
+        left.getStyleClass().add("percentile-end");
+        right.getStyleClass().add("percentile-end");
         axis.getStyleClass().add("percentile-axis");
         median.getStyleClass().add("percentile-median");
         middle.getStyleClass().add("percentile-band");
-        getChildren().addAll(axis, middle, median);
+        getChildren().addAll(axis, middle, median, left, right);
         detail.setMinWidth(USE_PREF_SIZE);
         value.setMinWidth(0);
         value.setWrapText(true);
@@ -112,16 +117,52 @@ final class PercentilePlot extends Pane {
         select(1);
     }
 
-    private void select(int index) {
-        for (int i = 0; i < buttons.length; i++) {
-            var active = javafx.css.PseudoClass.getPseudoClass("active");
-            buttons[i].pseudoClassStateChanged(active, i == index);
-            leaders[i].pseudoClassStateChanged(active, i == index);
-            points[i].setRadius(i == index ? 5 : 3.5);
+    private Button marker(String name, String raw, Node mark, Pos alignment) {
+        boolean endpoint = mark != average;
+        String formatted = endpoint ? StatisticsFormat.format(raw) : mean(raw);
+        var button = new Button(endpoint ? name + "\n" + formatted : name);
+        button.getStyleClass().add("percentile-key");
+        button.setAlignment(alignment);
+        button.setTooltip(new Tooltip(raw));
+        button.setAccessibleText(name + " " + raw);
+        if (endpoint) {
+            button.setTextAlignment(mark == left ? TextAlignment.LEFT : TextAlignment.RIGHT);
+            button.setMinWidth(0);
+            button.setPrefWidth(0);
+            button.setMaxWidth(Double.MAX_VALUE);
+            button.setWrapText(true);
+            HBox.setHgrow(button, Priority.ALWAYS);
         }
+        Runnable choose = () -> highlight(button, name, formatted, raw);
+        button.setOnAction(e -> choose.run());
+        button.setOnMouseEntered(e -> choose.run());
+        button.focusedProperty().addListener((o, old, focused) -> {
+            if (focused) choose.run();
+        });
+        mark.setCursor(javafx.scene.Cursor.HAND);
+        mark.setOnMouseEntered(e -> choose.run());
+        mark.setOnMouseClicked(e -> choose.run());
+        Tooltip.install(mark, new Tooltip(name + "  " + formatted));
+        return button;
+    }
+
+    private void select(int index) {
         String raw = summary.percentiles().get(index);
-        detail.setText(index == 1 ? "Median (P50)" : NAMES.get(index));
-        value.setText(mean(raw));
+        highlight(buttons[index], index == 1 ? "Median (P50)" : NAMES.get(index), mean(raw), raw);
+    }
+
+    private void highlight(Button selected, String name, String formatted, String raw) {
+        for (int i = 0; i < buttons.length; i++) {
+            boolean chosen = buttons[i] == selected;
+            buttons[i].pseudoClassStateChanged(ACTIVE, chosen);
+            leaders[i].pseudoClassStateChanged(ACTIVE, chosen);
+            points[i].setRadius(chosen ? 5 : 3.5);
+        }
+        for (var button : List.of(min, key, max)) button.pseudoClassStateChanged(ACTIVE, button == selected);
+        left.pseudoClassStateChanged(ACTIVE, selected == min);
+        right.pseudoClassStateChanged(ACTIVE, selected == max);
+        detail.setText(name);
+        value.setText(formatted);
         value.setTooltip(new Tooltip(raw));
     }
 
@@ -130,6 +171,12 @@ final class PercentilePlot extends Pane {
         double step = getWidth() / positions.length;
         axis.setStartX(7);
         axis.setEndX(width + 7);
+        for (var end : List.of(left, right)) {
+            end.setStartX(end == left ? axis.getStartX() : axis.getEndX());
+            end.setEndX(end.getStartX());
+            end.setStartY(52);
+            end.setEndY(83);
+        }
         axis.setStartY(60);
         axis.setEndY(60);
         middle.setX(7 + positions[0] * width);

@@ -404,7 +404,7 @@
     -fx-background-radius: 6;
     -fx-padding: 10;
 }
-.statistics .summary-key, .statistics .percentile-legend .label {
+.statistics .summary-key {
     -fx-text-fill: -muted;
     -fx-font-size: 12px;
 }
@@ -418,3 +418,5 @@
 .statistics .percentile-leader:active { -fx-stroke: -fx-accent; -fx-opacity: 1; -fx-stroke-width: 2; }
 .statistics .percentile-key { -fx-padding: 3 1; -fx-font-size: 12px; -fx-text-fill: -ink; }
 .statistics .percentile-key:active { -fx-background-color: -selection; -fx-text-fill: -accent-hover; -fx-font-weight: bold; }
+.statistics .percentile-end { -fx-stroke: -muted; -fx-stroke-width: 3; }
+.statistics .percentile-end:active { -fx-stroke: -fx-accent; -fx-stroke-width: 5; }
