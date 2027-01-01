@@ -53,9 +53,6 @@ final class PercentilePlot extends Pane {
         var selection = new HBox(8, plot.detail, plot.value);
         selection.setAlignment(Pos.CENTER_LEFT);
         selection.getStyleClass().add("percentile-selection");
-        var note = new Label("The band spans the middle 50% of values.");
-        note.setWrapText(true);
-        note.getStyleClass().add("statistics-caption");
         var toggle = new Button("Show all values");
         values.setVisible(false);
         values.managedProperty().bind(values.visibleProperty());
@@ -63,7 +60,7 @@ final class PercentilePlot extends Pane {
             values.setVisible(!values.isVisible());
             toggle.setText(values.isVisible() ? "Hide values" : "Show all values");
         });
-        return new VBox(7, plot, legend, selection, note, toggle, values);
+        return new VBox(7, plot, legend, selection, toggle, values);
     }
 
     private PercentilePlot(ColumnStatistics stats, Numeric summary) {
@@ -82,6 +79,7 @@ final class PercentilePlot extends Pane {
         axis.getStyleClass().add("percentile-axis");
         median.getStyleClass().add("percentile-median");
         middle.getStyleClass().add("percentile-band");
+        Tooltip.install(middle, new Tooltip("The band spans the middle 50% of values (P25–P75)."));
         getChildren().addAll(axis, middle, median, left, right);
         detail.setMinWidth(USE_PREF_SIZE);
         value.setMinWidth(0);

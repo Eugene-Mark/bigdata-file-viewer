@@ -170,10 +170,30 @@ public class ColumnStatisticsTest {
             var result = engine.distribution("id", "", stats, false, new FilterTask());
             assertTrue(result.numeric().approximate());
             assertTrue(result.skippedTop());
+            var manual = engine.distribution("id", "", stats, DistributionQuery.Mode.TOP_ONLY, new FilterTask());
+            assertFalse(manual.skippedTop());
+            assertEquals(10, manual.top().size());
+            assertEquals(99991, manual.others());
+            assertTrue(manual.buckets().isEmpty());
+            assertNull(manual.numeric());
             var task = new FilterTask();
             task.cancel();
             assertThrows(CancellationException.class, () -> engine.distribution("id", "", stats, false, task));
             assertThrows(SQLException.class, () -> engine.distribution("id", "true) LIMIT 1 --", stats, false, new FilterTask()));
+        }
+    }
+
+    @Test public void manualTopValuesHonorFiltersNullsAndCancellation() throws Exception {
+        try (var engine = new DuckDbFilterEngine(file)) {
+            var stats = engine.statistics("a\"b", "id < 5", 5, new FilterTask());
+            var result = engine.distribution("a\"b", "id < 5", stats,
+                    DistributionQuery.Mode.TOP_ONLY, new FilterTask());
+            assertEquals(List.of(new ColumnDistribution.Entry("1.25", 3)), result.top());
+            assertEquals(0, result.others());
+            var cancelled = new FilterTask();
+            cancelled.cancel();
+            assertThrows(CancellationException.class, () -> engine.distribution("a\"b", "id < 5", stats,
+                    DistributionQuery.Mode.TOP_ONLY, cancelled));
         }
     }
 }

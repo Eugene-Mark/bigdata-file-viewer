@@ -179,7 +179,8 @@ distribution query. The chart covers all matching non-null rows, across pages.
 - Switch columns during loading, then cancel and retry the distribution query.
   The overview should stay visible. Top values are limited to ten with the
   remainder grouped as Others. A distinct count or estimate above 100,000
-  skips frequency grouping. A complete top list replaces the distinct estimate.
+  defers grouping until you click **Calculate top values**. Cancel and retry
+  without losing the overview, histogram or percentiles. A complete top list replaces the distinct estimate.
 
 ### Chart interactions
 

@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Locale;
 
 final class DistributionQuery {
+    enum Mode { DEFAULT, UNIX_MILLIS, TOP_ONLY }
+
     private static final int MAX_GROUPS = 100_000;
     private static final int BINS = 20;
     private final Statement statement;
@@ -28,13 +30,17 @@ final class DistributionQuery {
         this.task = task;
     }
 
-    ColumnDistribution read(ColumnStatistics stats, boolean unixMillis) throws SQLException {
+    ColumnDistribution read(ColumnStatistics stats, Mode mode) throws SQLException {
         if (stats.distinct() == null || stats.present() == 0) {
             return new ColumnDistribution(List.of(), 0, false, List.of(), null, null);
         }
-        boolean skip = stats.distinct() > MAX_GROUPS;
+        boolean skip = mode != Mode.TOP_ONLY && stats.distinct() > MAX_GROUPS;
         List<Entry> top = skip ? List.of() : topValues();
         long others = skip ? 0 : stats.present() - top.stream().mapToLong(Entry::count).sum();
+        if (mode == Mode.TOP_ONLY) {
+            return new ColumnDistribution(top, others, false, List.of(), null, null);
+        }
+        boolean unixMillis = mode == Mode.UNIX_MILLIS;
         List<Entry> buckets = List.of();
         String title = null;
         Numeric numeric = null;

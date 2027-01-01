@@ -31,6 +31,12 @@ public final class StatisticsSession implements AutoCloseable {
         submit(source, (db, task) -> db.distribution(column, predicate, stats, unixMillis, task), success, failure);
     }
 
+    public void topValues(ViewerRows source, String column, String predicate, ColumnStatistics stats,
+                          Consumer<ColumnDistribution> success, Consumer<Throwable> failure) {
+        submit(source, (db, task) -> db.distribution(column, predicate, stats, DistributionQuery.Mode.TOP_ONLY, task),
+                success, failure);
+    }
+
     private interface Query<T> {
         T run(DuckDbFilterEngine db, FilterTask task) throws Exception;
     }

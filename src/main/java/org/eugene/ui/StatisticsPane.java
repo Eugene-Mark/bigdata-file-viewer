@@ -182,12 +182,11 @@ final class StatisticsPane extends ScrollPane {
                         cell("Maximum", format(stats.maximum()), stats.maximum()));
                 var totals = new HBox(12, cell("Mean", StatisticsFormat.mean(stats.mean()), stats.mean()),
                         cell("Sum", format(stats.sum()), stats.sum()));
-                var panel = new VBox(10, range, totals);
+                var panel = new VBox(10, range, totals, deviation);
                 panel.getStyleClass().add("numeric-panel");
                 metrics.getChildren().add(panel);
                 deviation.getChildren().clear();
                 deviation.setManaged(false);
-                metrics.getChildren().add(deviation);
             }
         }
         if (stats.present() == 0) message("All values are null.");
@@ -241,7 +240,11 @@ final class StatisticsPane extends ScrollPane {
         }
         var summary = result.numeric();
         if (summary != null) {
-            deviation.getChildren().setAll(metricRow("Std. dev. (pop.)", StatisticsFormat.mean(summary.deviation()), summary.deviation()));
+            var caption = new Label("Standard deviation");
+            String explanation = "Population standard deviation of all non-null values in scope.";
+            caption.setTooltip(new Tooltip(explanation));
+            deviation.getChildren().setAll(metricRow(caption, StatisticsFormat.mean(summary.deviation()),
+                    explanation + "\n" + summary.deviation()));
             deviation.setManaged(true);
             children.add(new Separator());
             title(summary.approximate() ? "Percentiles (est.)" : "Percentiles");
@@ -255,16 +258,48 @@ final class StatisticsPane extends ScrollPane {
         }
         if (result.chartTitle() != null) children.add(new Separator());
         if (result.skippedTop()) {
-            title("Top values");
-            message("Skipped because the distinct count exceeds 100,000.");
-            return;
+            var section = new VBox(9);
+            children.add(section);
+            offerTopValues(stats, section, "Many distinct values. Calculating frequencies may take longer.");
+        } else {
+            showTopValues(stats, result);
         }
+    }
+
+    private void offerTopValues(ColumnStatistics stats, VBox section, String text) {
+        var heading = new Label("Top values");
+        heading.getStyleClass().add("statistics-title");
+        var hint = new Label(text);
+        hint.setWrapText(true);
+        hint.getStyleClass().add("statistics-caption");
+        var calculate = new Button("Calculate top values");
+        section.getChildren().setAll(heading, hint, calculate);
+        calculate.setOnAction(e -> {
+            var cancel = new Button("Cancel");
+            section.getChildren().setAll(heading, new HBox(8, new Label("Calculating…"), cancel));
+            cancel.setOnAction(event -> {
+                session.cancel();
+                offerTopValues(stats, section, "Calculation cancelled.");
+            });
+            session.topValues(source, field.getValue(), predicate, stats, result -> {
+                metrics.getChildren().remove(section);
+                showTopValues(stats, result);
+            }, error -> {
+                String message = String.valueOf(error.getMessage());
+                offerTopValues(stats, section, message.toLowerCase(Locale.ROOT).contains("out of memory")
+                        ? "Memory limit reached. Narrow the filter and try again."
+                        : "Could not calculate top values. " + message);
+            });
+        });
+    }
+
+    private void showTopValues(ColumnStatistics stats, ColumnDistribution result) {
         // A complete frequency table gives the exact cardinality even for large files.
         if (result.others() == 0) {
             distinctName.setText("Distinct");
             distinctValue.setText(number(result.top().size()));
         }
-        children.add(StatisticsCharts.topValues(result, stats.present(), pie, selected -> pie = selected));
+        metrics.getChildren().add(StatisticsCharts.topValues(result, stats.present(), pie, selected -> pie = selected));
     }
 
     private static String number(long value) { return String.format(Locale.US, "%,d", value); }
