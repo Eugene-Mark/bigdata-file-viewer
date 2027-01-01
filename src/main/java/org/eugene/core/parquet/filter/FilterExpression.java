@@ -29,14 +29,14 @@ final class FilterExpression {
         String where = " WHERE (\n" + expression + "\n)";
         JsonObject node = parse(connection, SOURCE + where);
         JsonElement predicate = node.remove("where_clause");
-        // 移除谓词后必须仍是固定查询，拒绝 UNION、ORDER BY、LIMIT 等额外语句结构。
+        // Removing the predicate must leave the query template intact, ruling out UNION, ORDER BY and LIMIT.
         if (predicate == null || !template.equals(node)) throw unsupported();
         validate(predicate, 0);
         return where;
     }
 
     private static JsonObject parse(Connection connection, String query) throws SQLException {
-        // 解析阶段只绑定文本，不执行用户输入。AST 结构与 JDBC 版本一起测试。
+        // Bind the query as text for parsing only. The AST shape depends on the DuckDB version.
         try (var stmt = connection.prepareStatement(
                 "SELECT json_serialize_sql(?::VARCHAR, skip_empty := true, skip_null := true)")) {
             stmt.setString(1, query);

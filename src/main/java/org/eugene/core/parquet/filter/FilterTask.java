@@ -32,7 +32,7 @@ final class FilterTask {
     void cancel() {
         cancelled = true;
         if (active == null) return;
-        // JDBC cancel 可能等待驱动锁，不能占用 UI 线程。
+        // JDBC cancellation can block on a driver lock. Keep it off the UI thread.
         CompletableFuture.runAsync(this::interruptActive);
     }
 
@@ -40,10 +40,10 @@ final class FilterTask {
         if (active == null) return;
         try {
             active.cancel();
-            // 驱动在 execute 和流式 fetch 之间可能忽略单次 cancel。
+            // The driver can miss a cancellation between execution and streaming fetches.
             RETRY.execute(this::interruptActive);
         } catch (SQLException ignored) {
-            // 即使驱动拒绝中断，读行循环仍会检查 cancelled。
+            // The row loop still checks the cancellation flag if the driver rejects the interrupt.
         }
     }
 }

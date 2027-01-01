@@ -48,7 +48,7 @@ final class FilterEditor extends CodeArea {
             popup.hide();
             if (queued) return;
             queued = true;
-            // 等待文本、光标和选区完成同一次更新，再设置样式和计算补全。
+            // Wait for the text, caret and selection to settle before styling and suggesting columns.
             Platform.runLater(() -> {
                 queued = false;
                 setPrefHeight(34 + 19 * Math.min(3, getParagraphs().size() - 1));
