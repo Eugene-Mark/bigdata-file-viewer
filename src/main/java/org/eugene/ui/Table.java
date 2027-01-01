@@ -64,7 +64,7 @@ public class Table {
     public Table(Stage stage, Renderer renderer) {
         stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> {
             cancelRead();
-            filter.open(null);
+            filter.open(null, List.of());
             reader.shutdownNow();
         });
         grid.setMinSize(0, 0);
@@ -157,7 +157,7 @@ public class Table {
     }
 
     private void resetFilter() {
-        filter.open(null);
+        filter.open(null, List.of());
         showingFilter = false;
         sizeButton.setDisable(false);
         sizeButton.setText(String.format(Locale.US, "%,d", pageSize));
@@ -241,7 +241,7 @@ public class Table {
         initTable();
         rows = data;
         resetFilter();
-        if (data.supportsTypedExport()) filter.open(data.localFile());
+        if (data.supportsTypedExport()) filter.open(data.localFile(), names);
         TableColumn<List<String>, String> numbers = new TableColumn<>("#");
         numbers.setSortable(false);
         numbers.setReorderable(false);

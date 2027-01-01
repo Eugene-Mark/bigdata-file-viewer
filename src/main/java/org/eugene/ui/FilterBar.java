@@ -1,19 +1,19 @@
 package org.eugene.ui;
 
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.eugene.core.parquet.filter.FilterSession;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 
@@ -21,9 +21,9 @@ import static org.eugene.core.parquet.filter.FilterSession.State.*;
 
 /** Full-file predicates for the local Parquet grid. */
 final class FilterBar extends VBox {
-    private final TextField input = new TextField();
     private final Button apply = new Button("Apply");
     private final Button reset = new Button("Clear");
+    private final FilterEditor input = new FilterEditor(apply::fire, reset::fire);
     private final Label status = new Label();
     private final ReadOnlyBooleanWrapper active = new ReadOnlyBooleanWrapper();
     private final ReadOnlyBooleanWrapper exportBlocked = new ReadOnlyBooleanWrapper();
@@ -40,29 +40,18 @@ final class FilterBar extends VBox {
         caption.visibleProperty().bind(widthProperty().greaterThan(440));
         caption.managedProperty().bind(caption.visibleProperty());
         input.setId("filter-condition");
-        input.setAccessibleText("Filter all rows");
-        input.setMinWidth(40);
-        input.setPromptText("Enter a condition without WHERE");
-        input.setTooltip(new Tooltip("Search the entire file. Example: price > 100 AND status = 'PAID'"));
         HBox.setHgrow(input, Priority.ALWAYS);
         apply.setId("filter-apply");
         apply.getStyleClass().add("filter-primary");
-        apply.disableProperty().bind(input.textProperty().isEmpty());
+        apply.disableProperty().bind(Bindings.createBooleanBinding(() -> input.getText().isBlank(), input.textProperty()));
         apply.setOnAction(event -> {
             if (!input.getText().isBlank()) session.apply(input.getText().strip());
         });
-        input.setOnAction(event -> apply.fire());
         reset.setId("filter-reset");
         reset.setOnAction(event -> {
             input.clear();
             session.cancel();
             input.requestFocus();
-        });
-        input.setOnKeyPressed(event -> {
-            if (event.getCode() == KeyCode.ESCAPE) {
-                reset.fire();
-                event.consume();
-            }
         });
         input.textProperty().addListener((o, before, after) -> {
             if (active.get()) describe(session.snapshot());
@@ -77,11 +66,11 @@ final class FilterBar extends VBox {
         getChildren().addAll(line, status);
     }
 
-    void open(Path file) {
+    void open(Path file, List<String> names) {
         if (session != null) session.close();
         active.set(false);
         exportBlocked.set(false);
-        input.clear();
+        input.reset(names);
         reset.setText("Clear");
         session = file == null ? null : new FilterSession(file, Platform::runLater, event -> {
             if (event.state() == CLOSED) return;

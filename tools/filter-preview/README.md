@@ -119,3 +119,24 @@ Filtered timestamps and binary values follow the preview representation.
 To test cancellation, export a large result to a disposable destination
 and cancel during the scan. Existing output should remain intact and no
 temporary export should remain. Clear the filter to export the original file.
+
+## Filter editor
+
+The editor highlights the predicate locally. Typing does not run a query.
+Start typing a top-level column name, or press Ctrl+Space to request up to
+eight case-insensitive prefix matches in file order. Use Up/Down and Tab,
+or click a suggestion. Inserted identifiers are double-quoted, including
+escaped quotes inside names. Suggestions use the open file's full schema,
+including hidden columns.
+
+Enter applies the filter. Shift+Enter inserts a line break. Escape dismisses
+the suggestions first, then clears the filter. Switch files to check that the
+new suggestions and undo history only belong to the new file.
+
+For the orders sample, type `pri` then Tab and complete this predicate.
+Check both light and dark themes and confirm that typing inside a quoted
+string does not suggest columns.
+
+```sql
+"priceCents" > 100000 AND status = 'PAID'
+```
