@@ -102,6 +102,8 @@ public class FilterSessionTest {
         session.apply("missing > 1");
         await(FAILED);
         assertNotNull(session.snapshot().error());
+        session.cancel();
+        assertEquals(CANCELLED, session.snapshot().state());
         session.apply("FALSE");
         await(READY);
         assertEquals(0, session.snapshot().count());

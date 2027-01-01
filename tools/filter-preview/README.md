@@ -73,3 +73,23 @@ snapshot listener. Call apply, page, cancel and close on that same thread.
 - `close` is terminal and nonblocking. Observe `closed()` for actual cleanup.
   Keep the file unchanged until cleanup finishes. A queued callback from a
   superseded request cannot update the session.
+
+## Desktop filter smoke test
+
+Run on a desktop with JDK 17. An optional file path opens the file at startup.
+
+```sh
+java -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar docs/samples/orders-nested.parquet
+```
+
+1. In normal viewer mode, open a local Parquet file. Enter `TRUE` and press
+   Return. Check that the final match count equals the file row count.
+2. Enter `FALSE` and click Apply. Expect no rows and disabled navigation.
+3. Try `1 >`. Check the inline error. Clear should restore the original
+   page and page size. Escape in the input also clears the filter.
+4. On a large file, change conditions while indexing, cancel a running
+   filter, and close the file while indexing. Check for stale updates.
+5. With at least 201 matches, jump to page 3. Row numbers show match ranks.
+   Filtered pages use 100 rows. Export and page-size controls stay disabled
+   until the filter is cleared. Verify both light and dark themes.
+6. Open an ORC or Avro file. The filter bar should disappear.

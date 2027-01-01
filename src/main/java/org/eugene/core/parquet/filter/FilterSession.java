@@ -87,7 +87,10 @@ public final class FilterSession implements AutoCloseable {
     /** Discard the entire filter, including any completed index. The session remains reusable. */
     public void cancel() {
         checkOpen();
-        if (current == null) return;
+        if (current == null) {
+            if (snapshot.state == State.FAILED) update(empty(State.CANCELLED, "", null));
+            return;
+        }
         current.cancel();
         current = null;
         discard(empty(State.CANCELLED, "", null));
