@@ -36,7 +36,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         if (!Files.isRegularFile(path)) throw new IOException("Expected a local Parquet file: " + path);
         var config = new Properties();
         config.setProperty(DuckDBDriver.JDBC_STREAM_RESULTS, "true");
-        // 显式加载驱动，避免依赖打包后 JDBC ServiceLoader 的合并顺序。
+        // Load the driver explicitly because packaging can change JDBC service discovery.
         connection = new DuckDBDriver().connect("jdbc:duckdb:", config);
         try {
             String literal = configure(path);
@@ -61,10 +61,10 @@ public final class DuckDbFilterEngine implements AutoCloseable {
             stmt.execute("SET temp_directory = ''");
             stmt.execute("SET preserve_insertion_order = true");
             stmt.execute("SET TimeZone = 'UTC'");
-            stmt.execute("SET ieee_floating_point_ops = false"); // 除零返回 NULL
+            stmt.execute("SET ieee_floating_point_ops = false"); // Return NULL on division by zero.
             stmt.execute("SET autoinstall_known_extensions = false");
             stmt.execute("SET autoload_known_extensions = false");
-            // 必须先指定唯一可读文件，再关闭外部访问并锁定配置。
+            // Allow only the selected file before disabling external access and locking the configuration.
             stmt.execute("SET allowed_paths = [" + literal + "]");
             stmt.execute("SET enable_external_access = false");
             stmt.execute("SET lock_configuration = true");
@@ -77,7 +77,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
     private String createNumberedView(String literal) throws SQLException {
         String id = "__bdf_row";
         while (columns.stream().anyMatch(id::equalsIgnoreCase)) id += "_";
-        // 同名用户列会使 DuckDB 拒绝虚拟行号。先对原文件编号，再应用谓词。
+        // A name collision disables DuckDB's virtual row numbers. Number the rows before filtering.
         String numbered = columns.stream().anyMatch("file_row_number"::equalsIgnoreCase)
                 ? "SELECT *, row_number() OVER () - 1 AS " + id + " FROM bdf_input"
                 : "SELECT * RENAME (file_row_number AS " + id + ") FROM read_parquet("
@@ -97,7 +97,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
                 String type = schema.getString(2);
                 columns.add(name);
                 String column = "\"" + name.replace("\"", "\"\"") + "\"";
-                // SQL 层格式化时间，避免 JDBC getString 按 JVM 默认时区再次转换。
+                // Format timestamps in SQL to avoid a second conversion to the JVM time zone.
                 String value;
                 if (type.startsWith("STRUCT(") || type.startsWith("MAP(") || type.endsWith("]")) {
                     value = "to_json(" + column + ")";
@@ -115,7 +115,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
     /** Accept a condition without WHERE. The first 100 matches are returned in file order. */
     public Preview preview(String expression) throws SQLException {
         String query = "SELECT * FROM bdf_input" + filters.where(connection, expression);
-        // 保留原始类型做过滤，再对首屏做展示转换。失败的 Statement 不复用。
+        // Filter on native types before formatting the preview. Discard failed statements.
         String sql = "SELECT " + projection + " FROM (" + query + "\n LIMIT " + PREVIEW_ROWS + ") AS hits";
         return read(sql);
     }
@@ -125,7 +125,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         String where = filters.where(connection, expression);
         var builder = new MatchIndex.Builder();
         try (var stmt = connection.createStatement()) {
-            // 只允许原始文件的字段参与过滤，不向表达式暴露内部行号。
+            // Keep internal row numbers out of the predicate's scope.
             stmt.execute("EXPLAIN SELECT * FROM bdf_input" + where);
             String sql = "SELECT " + rowId + " FROM bdf_numbered AS bdf_input" + where;
             try (var rs = stmt.executeQuery(sql)) {
@@ -151,7 +151,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
             long[] ids = matches.rows((number - 1) * PREVIEW_ROWS, PREVIEW_ROWS);
             var values = new StringJoiner(",");
             for (long id : ids) values.add(Long.toString(id));
-            // 范围用于跳过无关 Row Group，IN 精确选行，显式排序保证跨组顺序。
+            // The range skips unrelated row groups, IN selects exact rows, and ORDER BY restores file order.
             String sql = "SELECT " + projection + " FROM bdf_numbered WHERE " + rowId
                     + " BETWEEN " + ids[0] + " AND " + ids[ids.length - 1]
                     + " AND " + rowId + " IN (" + values + ") ORDER BY " + rowId;

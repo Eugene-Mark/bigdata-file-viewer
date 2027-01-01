@@ -45,7 +45,7 @@ final class MatchIndex {
         if (rank < 0 || limit < 0) throw new IllegalArgumentException("Negative rank or limit");
         if (rank >= count || limit == 0) return new long[0];
         long[] result = new long[(int) Math.min(count - rank, limit)];
-        // 找到首个目标所在的块，避免从第一条匹配记录开始跳过。
+        // Jump to the block containing the first requested match.
         int low = 0, high = blocks.size();
         while (low + 1 < high) {
             int mid = (low + high) >>> 1;
