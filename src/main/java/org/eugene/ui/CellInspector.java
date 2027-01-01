@@ -103,8 +103,9 @@ final class CellInspector {
     private static VBox nested(CellValue value, String raw) {
         var tree = new TreeView<CellValue>();
         tree.setAccessibleText("Cell values");
-        tree.setCellFactory(view -> new ValueCell());
         var root = branch(value, "");
+        int fieldWidth = Math.max(160, 92 + depth(root) * ValueCell.INDENT);
+        tree.setCellFactory(view -> new ValueCell(fieldWidth));
         root.setExpanded(true);
         tree.setRoot(root);
         var empty = new Label("No matching fields or values");
@@ -207,21 +208,44 @@ final class CellInspector {
         return item;
     }
 
-    private static final class ValueCell extends TreeCell<CellValue> {
-        private final Label summary = new Label();
+    private static int depth(TreeItem<CellValue> node) {
+        int levels = 0;
+        for (var child : node.getChildren()) levels = Math.max(levels, 1 + depth(child));
+        return levels;
+    }
 
-        ValueCell() {
+    private static final class ValueCell extends TreeCell<CellValue> {
+        private static final int INDENT = 18;
+        private final int fieldWidth;
+        private final Label name = new Label();
+        private final Label summary = new Label();
+        private final HBox row = new HBox(14, name, summary);
+
+        ValueCell(int fieldWidth) {
+            this.fieldWidth = fieldWidth;
+            setStyle("-fx-indent: " + INDENT + ";");
+            setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            row.setAlignment(Pos.CENTER_LEFT);
+            name.setMinWidth(USE_PREF_SIZE);
             summary.getStyleClass().add("cell-summary");
-            setContentDisplay(ContentDisplay.RIGHT);
-            setGraphicTextGap(14);
         }
 
         @Override protected void updateItem(CellValue value, boolean empty) {
             super.updateItem(value, empty);
-            boolean blank = empty || value == null;
-            setText(blank ? null : value.name());
-            summary.setText(blank ? null : value.summary());
-            setGraphic(blank ? null : summary);
+            if (empty || value == null) {
+                setGraphic(null);
+                setTooltip(null);
+                setAccessibleText(null);
+                return;
+            }
+            // The tree skin already indents the row. Keep the value column stationary.
+            int level = getTreeView().getTreeItemLevel(getTreeItem());
+            name.setPrefWidth(fieldWidth - level * INDENT);
+            name.setText(value.name());
+            summary.setText(value.summary());
+            setGraphic(row);
+            setTooltip(new Tooltip(value.path()));
+            setAccessibleText(value.name() + " " + summary.getText());
         }
     }
 }
