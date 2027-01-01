@@ -114,25 +114,42 @@ public final class DuckDbFilterEngine implements AutoCloseable {
 
     /** Accept a condition without WHERE. The first 100 matches are returned in file order. */
     public Preview preview(String expression) throws SQLException {
+        return preview(expression, new FilterTask());
+    }
+
+    Preview preview(String expression, FilterTask task) throws SQLException {
+        task.check();
         String query = "SELECT * FROM bdf_input" + filters.where(connection, expression);
         // 保留原始类型做过滤，再对首屏做展示转换。失败的 Statement 不复用。
         String sql = "SELECT " + projection + " FROM (" + query + "\n LIMIT " + PREVIEW_ROWS + ") AS hits";
-        return read(sql);
+        return read(sql, task);
     }
 
     /** Scan matching row numbers once. The file must remain unchanged while the engine is open. */
     public Result index(String expression) throws SQLException {
+        return index(expression, new FilterTask());
+    }
+
+    Result index(String expression, FilterTask task) throws SQLException {
+        task.check();
         String where = filters.where(connection, expression);
         var builder = new MatchIndex.Builder();
         try (var stmt = connection.createStatement()) {
             // 只允许原始文件的字段参与过滤，不向表达式暴露内部行号。
             stmt.execute("EXPLAIN SELECT * FROM bdf_input" + where);
             String sql = "SELECT " + rowId + " FROM bdf_numbered AS bdf_input" + where;
+            task.attach(stmt);
             try (var rs = stmt.executeQuery(sql)) {
-                while (rs.next()) builder.add(rs.getLong(1));
+                while (rs.next()) {
+                    task.check();
+                    builder.add(rs.getLong(1));
+                }
+            } finally {
+                task.detach();
             }
         }
-        return new Result(builder.build());
+        task.check();
+        return new Result(builder.build(task));
     }
 
     /** Bound to this engine's connection. Pages are one-based, with at most 100 rows. */
@@ -146,6 +163,11 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         public long pageCount() { return count() == 0 ? 0 : 1 + (count() - 1) / PREVIEW_ROWS; }
 
         public Preview page(long number) throws SQLException {
+            return page(number, new FilterTask());
+        }
+
+        Preview page(long number, FilterTask task) throws SQLException {
+            task.check();
             if (number < 1) throw new IllegalArgumentException("Pages start at 1");
             if (number > pageCount()) return new Preview(columns, List.of());
             long[] ids = matches.rows((number - 1) * PREVIEW_ROWS, PREVIEW_ROWS);
@@ -155,19 +177,25 @@ public final class DuckDbFilterEngine implements AutoCloseable {
             String sql = "SELECT " + projection + " FROM bdf_numbered WHERE " + rowId
                     + " BETWEEN " + ids[0] + " AND " + ids[ids.length - 1]
                     + " AND " + rowId + " IN (" + values + ") ORDER BY " + rowId;
-            Preview page = read(sql);
+            Preview page = read(sql, task);
             if (page.rows().size() != ids.length) throw new SQLException("Incomplete page. Reopen the file.");
             return page;
         }
     }
 
-    private Preview read(String sql) throws SQLException {
+    private Preview read(String sql, FilterTask task) throws SQLException {
         var rows = new ArrayList<List<String>>(PREVIEW_ROWS);
-        try (var stmt = connection.createStatement(); var rs = stmt.executeQuery(sql)) {
-            while (rs.next()) {
-                var row = new ArrayList<String>(columns.size());
-                for (int i = 1; i <= columns.size(); i++) row.add(rs.getString(i));
-                rows.add(row);
+        try (var stmt = connection.createStatement()) {
+            task.attach(stmt);
+            try (var rs = stmt.executeQuery(sql)) {
+                while (rs.next()) {
+                    task.check();
+                    var row = new ArrayList<String>(columns.size());
+                    for (int i = 1; i <= columns.size(); i++) row.add(rs.getString(i));
+                    rows.add(row);
+                }
+            } finally {
+                task.detach();
             }
         }
         return new Preview(columns, rows);
