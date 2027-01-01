@@ -21,18 +21,18 @@ final class FilterExpression {
         template = parse(connection, SOURCE);
     }
 
-    String select(Connection connection, String expression) throws SQLException {
+    String where(Connection connection, String expression) throws SQLException {
         if (expression == null || expression.isBlank()) throw new SQLException("Enter a filter condition.");
         if (expression.length() > 8192 || expression.indexOf(0) >= 0) {
             throw new SQLException("Invalid filter text (maximum 8192 characters, no NUL).");
         }
-        String query = SOURCE + " WHERE (\n" + expression + "\n)";
-        JsonObject node = parse(connection, query);
+        String where = " WHERE (\n" + expression + "\n)";
+        JsonObject node = parse(connection, SOURCE + where);
         JsonElement predicate = node.remove("where_clause");
         // Removing the predicate must leave the query template intact, ruling out UNION, ORDER BY and LIMIT.
         if (predicate == null || !template.equals(node)) throw unsupported();
         validate(predicate, 0);
-        return query;
+        return where;
     }
 
     private static JsonObject parse(Connection connection, String query) throws SQLException {
