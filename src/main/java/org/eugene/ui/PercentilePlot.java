@@ -3,8 +3,9 @@ package org.eugene.ui;
 import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
-import javafx.scene.text.TextAlignment;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.text.TextAlignment;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
@@ -48,6 +49,7 @@ final class PercentilePlot extends Pane {
         var plot = new PercentilePlot(stats, summary);
         var legend = new HBox(4, plot.min, plot.key, plot.max);
         legend.setAlignment(Pos.CENTER);
+        legend.setFillHeight(true);
         var selection = new HBox(8, plot.detail, plot.value);
         selection.setAlignment(Pos.CENTER_LEFT);
         selection.getStyleClass().add("percentile-selection");
@@ -75,11 +77,6 @@ final class PercentilePlot extends Pane {
         min = marker("Min", stats.minimum(), left, Pos.CENTER_LEFT);
         max = marker("Max", stats.maximum(), right, Pos.CENTER_RIGHT);
         key = marker("Mean", stats.mean(), average, Pos.CENTER);
-        var diamond = new Rectangle(8, 8);
-        diamond.setRotate(45);
-        diamond.getStyleClass().add("mean-marker");
-        key.setGraphic(diamond);
-        key.setMinWidth(USE_PREF_SIZE);
         left.getStyleClass().add("percentile-end");
         right.getStyleClass().add("percentile-end");
         axis.getStyleClass().add("percentile-axis");
@@ -120,19 +117,28 @@ final class PercentilePlot extends Pane {
     private Button marker(String name, String raw, Node mark, Pos alignment) {
         boolean endpoint = mark != average;
         String formatted = endpoint ? StatisticsFormat.format(raw) : mean(raw);
-        var button = new Button(endpoint ? name + "\n" + formatted : name);
+        var title = new Label(name);
+        if (!endpoint) {
+            var diamond = new Rectangle(8, 8);
+            diamond.setRotate(45);
+            diamond.getStyleClass().add("mean-marker");
+            title.setGraphic(diamond);
+            title.setGraphicTextGap(6);
+        }
+        var button = new Button(formatted, title);
+        button.setContentDisplay(ContentDisplay.TOP);
+        button.setGraphicTextGap(2);
         button.getStyleClass().add("percentile-key");
         button.setAlignment(alignment);
+        button.setTextAlignment(mark == left ? TextAlignment.LEFT
+                : mark == right ? TextAlignment.RIGHT : TextAlignment.CENTER);
         button.setTooltip(new Tooltip(raw));
         button.setAccessibleText(name + " " + raw);
-        if (endpoint) {
-            button.setTextAlignment(mark == left ? TextAlignment.LEFT : TextAlignment.RIGHT);
-            button.setMinWidth(0);
-            button.setPrefWidth(0);
-            button.setMaxWidth(Double.MAX_VALUE);
-            button.setWrapText(true);
-            HBox.setHgrow(button, Priority.ALWAYS);
-        }
+        button.setMinWidth(0);
+        button.setPrefWidth(88);
+        button.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        button.setWrapText(true);
+        HBox.setHgrow(button, Priority.ALWAYS);
         Runnable choose = () -> highlight(button, name, formatted, raw);
         button.setOnAction(e -> choose.run());
         button.setOnMouseEntered(e -> choose.run());
