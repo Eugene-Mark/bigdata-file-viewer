@@ -315,6 +315,7 @@
 #filter-status:error { -fx-text-fill: #b33333; }
 .root:dark #filter-status:error { -fx-text-fill: #ff9999; }
 
+.filter-bar .filter-editor { -fx-padding: 9 9 6 9; }
 .filter-editor { -fx-font-family: "Monospaced"; }
 .menlo .filter-editor { -fx-font-family: "Menlo"; }
 .consolas .filter-editor { -fx-font-family: "Consolas"; }
