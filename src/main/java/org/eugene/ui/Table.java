@@ -1,5 +1,6 @@
 package org.eugene.ui;
 
+import javafx.beans.InvalidationListener;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Pos;
 import javafx.concurrent.Task;
@@ -65,6 +66,12 @@ public class Table {
     final StatisticsPane statistics = new StatisticsPane(this::markStatisticsColumn, filter::addCondition);
 
     private void markStatisticsColumn(String name) {
+        // Keep a selection made in this column, including deliberate multi-cell ranges.
+        var selection = grid.getSelectionModel();
+        if (name != null && !selection.isEmpty() && selection.getSelectedCells().stream().noneMatch(
+                pos -> pos.getTableColumn() != null && name.equals(pos.getTableColumn().getUserData()))) {
+            selection.clearSelection();
+        }
         for (var column : grid.getColumns()) {
             column.getStyleClass().remove("statistics-match");
             if (name != null && name.equals(column.getUserData())) {
@@ -83,14 +90,15 @@ public class Table {
         grid.setMinSize(0, 0);
         grid.getSelectionModel().setCellSelectionEnabled(true);
         GridCopy.install(grid, this::cellActions);
+        var selected = grid.getSelectionModel().getSelectedCells();
+        selected.addListener((InvalidationListener) change -> {
+            if (selected.size() != 1) return;
+            var column = selected.get(0).getTableColumn();
+            if (column != null && column.getUserData() instanceof String name) statistics.select(name);
+        });
         grid.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_CLICKED, event -> {
             if (event.getButton() != MouseButton.PRIMARY || !event.isStillSincePress()) return;
             for (var node = event.getPickResult().getIntersectedNode(); node != null; node = node.getParent()) {
-                if (node instanceof TableCell<?, ?> cell && !cell.isEmpty()
-                        && cell.getTableColumn().getUserData() instanceof String name) {
-                    statistics.select(name);
-                    return;
-                }
                 if (node instanceof javafx.scene.control.skin.TableColumnHeader header
                         && header.getTableColumn() != null && header.getTableColumn().getUserData() instanceof String name) {
                     statistics.select(name);
