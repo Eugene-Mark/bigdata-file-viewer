@@ -13,12 +13,12 @@
 <body>
 <header><nav class="wrap">
 <a class="brand" href="../"><svg width="35" height="36" viewBox="0 0 36 36" fill="#64e7ac" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 18l16 8 16-8v8l-16 8-16-8z"/><path d="M2 10l16-8 16 8v8l-16 8-16-8z"/><path d="M2 10l16 8 16-8M18 18v16" fill="none"/></svg>Bigdata File Viewer</a>
-<a class="wide" href="../#screens">Features</a><a class="wide" href="../#explore">Demo</a>
+<a class="wide" href="../#screens">Features</a><a class="wide" href="../#explore">Formats</a>
 <a href="../#download">Download</a><a class="repo wide" href="https://github.com/Eugene-Mark/bigdata-file-viewer">GitHub ↗</a>
 </nav></header>
 <main class="wrap manual">
 <div class="contents">
-<div class="tag">User guide · v1.5</div>
+<div class="tag">User guide</div>
 <a href="#start">Your first file</a>
 <a href="#install">Installation</a>
 <a href="#browse">Large files &amp; columns</a>
@@ -42,13 +42,13 @@
 </ol>
 <a href="../images/viewer.png"><img src="../images/viewer.png" alt="The items cell selected in order 71001, with the schema tree on the left"></a>
 <h2 id="install">Installation</h2>
-<p><strong>macOS and Windows.</strong> Open <a href="../#download">v1.5 downloads</a>. For macOS, choose the Apple Silicon (aarch64) or Intel (x86_64) DMG. For Windows x64, use the MSI. These unsigned installers include Java 17 and JavaFX.</p>
+<p><strong>macOS and Windows.</strong> Open <a href="../#download">v1.6 downloads</a>. For macOS, choose the Apple Silicon (aarch64) or Intel (x86_64) DMG. For Windows x64, use the MSI. These unsigned installers include Java 17 and JavaFX.</p>
 <p><strong>Linux or source build.</strong> Install Git, Maven and JDK 17. In a terminal, run the following commands.</p>
-<pre><code>git clone --branch v1.5 --depth 1 https://github.com/Eugene-Mark/bigdata-file-viewer.git
+<pre><code>git clone --branch v1.6 --depth 1 https://github.com/Eugene-Mark/bigdata-file-viewer.git
 cd bigdata-file-viewer
 mvn -v
 mvn clean verify
-java -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar</code></pre>
+java -jar target/BigdataFileViewer-*-jar-with-dependencies.jar</code></pre>
 <p>Check that Maven reports Java 17. Maven resolves JavaFX for your platform.</p>
 <h2 id="browse">Browse large Parquet files</h2>
 <p>Drop one local file onto the grid, even when a different file is open. The viewer accepts Parquet, ORC and Avro and treats an extensionless file as Parquet. The file chooser remembers the directory of the last successful local open.</p>
@@ -59,7 +59,7 @@ java -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar</code></pre>
 <p>Use the <a href="#install">source build</a> and run these commands from the repository root. Allow several gigabytes of free disk space. The generator writes a new file in your working directory.</p>
 <pre><code>mvn -f tools/data-generator/pom.xml clean verify
 java -jar tools/data-generator/target/data-generator.jar --template order --format parquet --rows 100000000
-java -Xmx1g -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar</code></pre>
+java -Xmx1g -jar target/BigdataFileViewer-*-jar-with-dependencies.jar</code></pre>
 <p>Open <code>order-100000000-rows.parquet</code> in the app. The test used seven columns, Snappy compression and an 8 MiB row group target. Our file occupied 2,053,741,125 bytes.</p>
 <p><code>-Xmx1g</code> caps the Java heap. The process also uses native memory. The reader can decode earlier rows within a matching group, so unusually large groups or wide records may still need more heap.</p>
 </details>
@@ -135,14 +135,14 @@ java -Xmx1g -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar</code></
 </tbody></table>
 <h2 id="advanced">Remote files</h2>
 <p>Choose <strong>File → Open Remote</strong>. For HDFS, enter the full URI, for example <code>hdfs://localhost:9000/user/demo/orders.parquet</code>.</p>
-<p>In v1.5, choose <strong>Amazon S3…</strong> and enter the bucket, object key, access key, secret key and region. The following options are available in builds from source.</p>
-<details><summary>Connect to S3-compatible storage (source builds)</summary>
+<p>For Amazon S3, choose <strong>S3-Compatible Storage…</strong> and enter the bucket, object key, access key, secret key and region.</p>
+<details><summary>Connect to S3-compatible storage</summary>
 <p>Choose <strong>File → Open Remote → S3-Compatible Storage…</strong>. For Amazon S3, leave <strong>Endpoint</strong> blank and keep <strong>Use path-style access</strong> unchecked.</p>
 <p>For MinIO or Ceph RGW, enter the S3 API endpoint (for example, <code>https://storage.example.org:9000</code>), the signing region configured on the service and credentials for that service. Use the API address, not the web console. Enable path-style access if the bucket belongs in the path (<code>host/bucket/key</code>) instead of the hostname (<code>bucket.host/key</code>).</p>
 <p>For <code>s3://reports/daily/orders.parquet</code>, enter <code>reports</code> as the bucket and <code>daily/orders.parquet</code> as the object key. The viewer downloads the entire object to a temporary file before opening it. Allow enough free disk space.</p>
 </details>
 <h2 id="help">Troubleshooting</h2>
-<details><summary>Why do I see only CSV?</summary><p>Check the version in <strong>Help → About Bigdata File Viewer</strong>. For the extra formats, open a local Parquet file in v1.5 or later.</p></details>
+<details><summary>Why do I see only CSV?</summary><p>Check the version in <strong>Help → About Bigdata File Viewer</strong>. For the extra formats, open a local Parquet file.</p></details>
 <details><summary>Why is JavaFX missing?</summary><p>The packaged Windows and macOS releases include JavaFX. For source builds, ensure <code>java -version</code> and <code>mvn -v</code> both use JDK 17, run <code>mvn clean verify</code> and launch the JAR ending in <code>-jar-with-dependencies.jar</code>.</p></details>
 <details><summary>Why does a large file run out of memory?</summary><p>Check the mode and storage location under <a href="#browse">large files</a>. Reduce rows per page. If a single row group is unusually large, a smaller grid page may still need more heap.</p></details>
 <details><summary>Why do I see hexadecimal text?</summary><p>Raw bytes and invalid legacy INT96 timestamps appear as hex. Valid INT96 values are displayed without a time zone conversion. Use <a href="#schema">Schema Explorer</a> to check the physical type.</p></details>
