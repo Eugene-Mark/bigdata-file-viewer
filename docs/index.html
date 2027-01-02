@@ -11,7 +11,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Bigdata File Viewer">
 <meta property="og:title" content="Free Parquet Viewer with ORC &amp; Avro Support | Bigdata File Viewer">
-<meta property="og:description" content="Browse folders of Parquet, ORC and Avro files. Filter Parquet datasets with SQL and explore top values and percentiles.">
+<meta property="og:description" content="Filter Parquet datasets with SQL, explore column statistics and inspect row groups and footer metadata.">
 <meta property="og:url" content="https://eugene-mark.github.io/bigdata-file-viewer/">
 <meta property="og:image" content="https://eugene-mark.github.io/bigdata-file-viewer/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -51,7 +51,7 @@
 <body>
 <header><nav class="wrap">
 <a class="brand" href="./"><svg width="35" height="36" viewBox="0 0 36 36" fill="#64e7ac" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 18l16 8 16-8v8l-16 8-16-8z"/><path d="M2 10l16-8 16 8v8l-16 8-16-8z"/><path d="M2 10l16 8 16-8M18 18v16" fill="none"/></svg>Bigdata File Viewer</a>
-<a class="wide" href="#screens">New in v1.6</a><a class="wide" href="#explore">Formats</a><a href="guide/">User guide</a><a class="wide" href="#download">Download</a>
+<a class="wide" href="#screens">New in v1.6</a><a class="wide" href="#explore">Inspector</a><a href="guide/">User guide</a><a class="wide" href="#download">Download</a>
 <a class="repo wide" href="https://github.com/Eugene-Mark/bigdata-file-viewer">GitHub ↗</a>
 </nav></header>
 <main>
@@ -86,10 +86,11 @@
 <a href="images/percentiles.png"><img loading="lazy" src="images/percentiles.png" alt="Dark mode price histogram and percentile plot with P50 selected and an estimated median of 100,120.7 cents"></a>
 </div>
 <div class="feature reverse" id="explore">
-<div><h2>Open a folder of Parquet, ORC and Avro files</h2>
-<p>Choose <strong>Open Folder</strong> to browse subfolders, search by filename and switch between files in the sidebar. Open a file to inspect its schema, explore nested cells or export rows to CSV.</p>
-<p>SQL filters, global sorting and column statistics are available for local Parquet files and datasets. ORC and Avro files can load fully into memory.</p></div>
-<a href="images/files.png"><img loading="lazy" src="images/files.png" alt="Dark mode file tree with events.orc selected alongside events.avro and partitioned Parquet orders"></a>
+<div><h2>Parquet Inspector</h2>
+<p>See how Parquet stores your data on disk. Open <strong>Inspector</strong> and expand a row group to check which rows it covers, how many column chunks it contains and how much space it uses.</p>
+<p>This file has seven top-level columns but 13 chunks in its row group. Expand <strong>Footer → Schema</strong> to see why. Each nested leaf field gets its own chunk.</p>
+<a href="guide/#layout">Explore the sample file →</a></div>
+<a href="images/inspector.png"><img loading="lazy" src="images/inspector.png" alt="Parquet Inspector in dark mode showing rows 1–24, 13 column chunks and the expanded footer for a nested orders file"></a>
 </div>
 </div></section>
 <section><div class="wrap">

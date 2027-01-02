@@ -13,7 +13,7 @@
 <body>
 <header><nav class="wrap">
 <a class="brand" href="../"><svg width="35" height="36" viewBox="0 0 36 36" fill="#64e7ac" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 18l16 8 16-8v8l-16 8-16-8z"/><path d="M2 10l16-8 16 8v8l-16 8-16-8z"/><path d="M2 10l16 8 16-8M18 18v16" fill="none"/></svg>Bigdata File Viewer</a>
-<a class="wide" href="../#screens">Features</a><a class="wide" href="../#explore">Formats</a>
+<a class="wide" href="../#screens">Features</a><a class="wide" href="../#explore">Inspector</a>
 <a href="../#download">Download</a><a class="repo wide" href="https://github.com/Eugene-Mark/bigdata-file-viewer">GitHub ↗</a>
 </nav></header>
 <main class="wrap manual">
@@ -86,8 +86,8 @@ java -Xmx1g -jar target/BigdataFileViewer-*-jar-with-dependencies.jar</code></pr
 </div>
 <p><strong>Copy Value</strong> copies the selected value. <strong>Copy Path</strong> keeps the original array index even when you search within the cell. The copy icon copies the entire JSON value. In the JSON view you can also select just part of the text. For raw byte columns in paged Parquet files, switch between <strong>Hex</strong> and <strong>Base64</strong>.</p>
 <h2 id="layout">Parquet Inspector</h2>
-<p>Open a Parquet file and choose <strong>View → Parquet Inspector</strong>. The right panel starts closed. Click a row to expand it and click again to collapse it.</p>
-<a href="../images/layout.png"><img loading="lazy" src="../images/layout.png" alt="The sample has one row group covering rows 1–24, 13 column chunks and one metadata entry"></a>
+<p>Open the <a href="../samples/orders-nested.parquet" download>nested orders sample</a> and click <strong>Inspector</strong> in the toolbar. Click a row to expand it and click again to collapse it.</p>
+<a href="../images/inspector.png"><img loading="lazy" src="../images/inspector.png" alt="The sample has one row group covering rows 1–24, 13 column chunks and one metadata entry"></a>
 <ul>
 <li><strong>Data</strong> shows physical row groups. The sample has one group spanning rows 1–24. Changing the grid page size leaves this structure intact. For files with many groups, the preview can skip intermediate groups.</li>
 <li><strong>Column Chunks</strong> counts the leaf columns in a group. The sample has seven top-level fields but 13 leaf columns because some fields are nested.</li>
