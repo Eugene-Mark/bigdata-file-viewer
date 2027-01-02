@@ -69,7 +69,7 @@ footer{font-size:12px}
 
 #screens .tag{margin-bottom:24px;color:#07664b}
 .feature{display:grid;grid-template-columns:31% minmax(0,1fr);gap:5%;align-items:center}
-.feature+.feature,#explore .wrap>h2{margin-top:72px}
+.feature+.feature{margin-top:72px}
 .feature h2{font-size:clamp(32px,3vw,44px)}
 .feature p{font-size:17px;margin-top:16px}
 .feature div a{display:inline-block;margin-top:20px;color:#075a42;font-weight:600;text-decoration:underline;text-underline-offset:4px}
@@ -81,7 +81,7 @@ footer{font-size:12px}
 }
 @media(max-width:960px){
   .feature{grid-template-columns:1fr;gap:24px}
-  .feature+.feature,#explore .wrap>h2{margin-top:48px}
+  .feature+.feature{margin-top:48px}
 }
 .proof{display:grid;grid-template-columns:repeat(3,1fr) auto;align-items:center;gap:20px;border-block:var(--line);padding:22px 0;margin-bottom:32px}
 .proof div{color:#37594c;font-size:15px;line-height:1.5}
