@@ -1,12 +1,13 @@
 .manual{display:grid;grid-template-columns:240px minmax(0,760px);gap:7%;padding:56px 0 72px;align-items:start}
 .contents{position:sticky;top:24px;max-height:calc(100vh - 48px);overflow:auto;border-left:1px solid #b8cec2}
 .contents .tag{padding:6px 16px 18px;color:#07664b;letter-spacing:.7px}
-.contents a{display:block;font-size:15px;padding:9px 16px;border-left:3px solid transparent}
+.contents a{display:block;font-size:15px;padding:7px 16px;border-left:3px solid transparent}
 .contents a:hover,.contents a:focus-visible{background:#e0f5e8;border-color:#007652;text-decoration:none}
 h1{font-size:clamp(38px,4vw,60px);letter-spacing:-.06em;line-height:1.04;margin:0 0 16px}
 h2{font-size:clamp(28px,3vw,36px);letter-spacing:-.045em;margin:48px 0 18px;padding-top:32px;border-top:1px solid #bfd0c7}
+article h3{font-size:22px;line-height:1.25;letter-spacing:-.03em;margin:30px 0 10px}
 [id]{scroll-margin-top:24px}
-article{font-size:17px;line-height:1.65;overflow-wrap:anywhere}
+article{min-width:0;font-size:17px;line-height:1.65;overflow-wrap:anywhere}
 p{margin:14px 0;line-height:1.65;color:#304b40}
 .intro{font-size:20px}
 .callout{background:#e2f6e9;border-left:4px solid #08845b;padding:14px 18px;margin:22px 0;font-size:16px}
@@ -20,8 +21,8 @@ code,pre{font: .91em/1.6 'SFMono-Regular',Consolas,monospace}
 code{background:#e6eee7;padding:2px 4px;border-radius:4px}
 pre{overflow:auto;background:var(--ink);color:#effff6;padding:18px;border-radius:8px}
 pre code{background:none;padding:0;font-size:inherit}
-article img{display:block;max-width:100%;margin:24px auto;box-shadow:3px 3px var(--ink);border:var(--line);border-radius:8px;cursor:zoom-in}
-.shots{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+article img{display:block;height:auto;max-width:100%;margin:24px auto;box-shadow:3px 3px var(--ink);border:var(--line);border-radius:8px;cursor:zoom-in}
+.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .shots img{margin:8px 0}
 details{border-bottom:1px solid #bfd0c7;padding:13px 0}
 summary{cursor:pointer;font-weight:bold}

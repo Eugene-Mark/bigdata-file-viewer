@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Parquet viewer user guide | Bigdata File Viewer</title>
-<meta name="description" content="Open a sample Parquet file, explore nested values, inspect row groups and export to Excel, CSV, JSON or JSON Lines. Includes shortcuts and ORC and Avro support.">
+<title>Parquet viewer user guide v1.6 | Bigdata File Viewer</title>
+<meta name="description" content="Open a folder of Parquet files, filter and sort rows, read column statistics and export matches. Includes sample data, screenshots and tips for ORC and Avro.">
 <link rel="canonical" href="https://eugene-mark.github.io/bigdata-file-viewer/guide/">
 <link rel="icon" href="../stack.svg">
 <link rel="stylesheet" href="../style.css">
@@ -17,14 +17,19 @@
 <a href="../index.html#download">Download</a><a class="repo wide" href="https://github.com/Eugene-Mark/bigdata-file-viewer">GitHub ↗</a>
 </nav></header>
 <main class="wrap manual">
-<div class="contents">
-<div class="tag">User guide</div>
+<div class="contents" role="navigation" aria-label="Guide topics">
+<div class="tag">User guide · v1.6</div>
 <a href="#start">Your first file</a>
 <a href="#install">Installation</a>
+<a href="#folders">Folders &amp; datasets</a>
+<a href="#filter">SQL filters &amp; sorting</a>
+<a href="#statistics">Column statistics</a>
 <a href="#browse">Large files &amp; columns</a>
+<a href="#format">Column formatting</a>
 <a href="#copy">Copy cells &amp; rows</a>
 <a href="#schema">Schema Explorer</a>
 <a href="#cell">Cell Inspector</a>
+<a href="#binary">Images &amp; binary data</a>
 <a href="#layout">Parquet Inspector</a>
 <a href="#export">Export data</a>
 <a href="#keys">Themes &amp; shortcuts</a>
@@ -33,14 +38,14 @@
 </div>
 <article>
 <h1 id="start">Your first Parquet file</h1>
-<p class="intro">Open the sample file, view the full contents of a cell and export the orders to Excel.</p>
+<p class="intro">Start with a single file below, or <a href="#folders">open a partitioned dataset</a> to try SQL filters, sorting and column statistics.</p>
 <a class="button" href="../samples/orders-nested.parquet" download>Download orders-nested.parquet ↓</a>
 <ol>
 <li>Drop the sample onto the desktop window or choose <strong>File → Open File…</strong>. Check the status bar for 24 rows and 7 columns.</li>
 <li>Double-click the first cell in the <strong>items</strong> column. In <strong>Cell Inspector</strong>, switch to <strong>JSON</strong> to see the full list of products.</li>
 <li>Press Esc. Choose <strong>File → Export…</strong>, select <strong>Excel (.xlsx)</strong> and click <strong>Save as…</strong> to save all 24 orders.</li>
 </ol>
-<a href="../images/viewer.png"><img src="../images/viewer.png" alt="The items cell selected in order 71001, with the schema tree on the left"></a>
+<a href="../images/viewer.png"><img src="../images/viewer.png" width="1830" height="1155" alt="The items cell selected in order 71001, with Schema Explorer on the right"></a>
 <h2 id="install">Installation</h2>
 <p><strong>macOS and Windows.</strong> Open <a href="../index.html#download">v1.6 downloads</a>. For macOS, choose the Apple Silicon (aarch64) or Intel (x86_64) DMG. For Windows x64, use the MSI. These unsigned installers include Java 17 and JavaFX.</p>
 <p><strong>Linux or source build.</strong> Install Git, Maven and JDK 17. In a terminal, run the following commands.</p>
@@ -50,11 +55,55 @@ mvn -v
 mvn clean verify
 java -jar target/BigdataFileViewer-*-jar-with-dependencies.jar</code></pre>
 <p>Check that Maven reports Java 17. Maven resolves JavaFX for your platform.</p>
+<h2 id="folders">Open a folder or a Parquet dataset</h2>
+<p>Choose <strong>Open Folder</strong> or drop a folder onto the viewer. The file tree on the left includes Parquet, ORC and Avro files in subfolders. Search by filename and click a file to open it on its own. Use <strong>Files</strong> to hide the tree, or <strong>Refresh folder</strong> to pick up changes on disk.</p>
+<h3>Query files together</h3>
+<p>Use a local Parquet folder for the next steps. SQL filtering, global sorting, column statistics and Parquet export work with a single local Parquet file or a compatible dataset.</p>
+<a class="button" href="../samples/orders-partitioned.zip" download>Download orders-partitioned.zip ↓</a>
+<ol>
+<li>Unzip the sample and open the <strong>orders</strong> folder. Expand <strong>year=2026</strong> to see the monthly folders.</li>
+<li>Right-click <strong>orders</strong> and choose <strong>Open as Dataset</strong>. Check the status bar for 4,500 rows. The viewer reads the files together without writing a merged file. A filename search only changes the tree. The dataset includes the whole selected folder.</li>
+<li>Look for <code>year</code> and <code>month</code> in Schema Explorer. These columns come from the folder names. To trace each row to its file, open <strong>Select Columns</strong>, check <strong>Source File</strong> and click <strong>Apply</strong>.</li>
+</ol>
+<details><summary>Which folders can I open as a dataset?</summary>
+<p>Choose a local folder whose supported data files are all Parquet. Files must have the same column names, types and order. Hive partition keys must follow the same layout across files and must not duplicate a column stored in a file. Partition values are strings, so February stays <code>'02'</code>.</p>
+<p>If the viewer offers to skip unreadable files, review the list first. An incomplete dataset only includes readable files in its row count, statistics and exports.</p></details>
+<h2 id="filter">Filter and sort rows</h2>
+<p>Open the <a href="#folders">orders dataset</a>. In <strong>Filter</strong>, enter just the condition below, without <code>SELECT</code> or <code>WHERE</code>. Press <strong>Enter</strong> or click <strong>Apply</strong>.</p>
+<pre><code>month = '02' AND quantity &gt;= 5</code></pre>
+<p>You should see <strong>900 matches</strong> across the February files. On large datasets, the viewer may show the first matches while counting the rest. Wait for the total before exporting all matches.</p>
+<a href="../images/filter.png"><img loading="lazy" src="../images/filter.png" width="1830" height="1155" alt="Filtering the partitioned orders dataset by month and quantity returns 900 matches"></a>
+<ul>
+<li><strong>Complete a column name.</strong> Start typing, use ↑ or ↓ to select a suggestion and press Tab to insert it. Press Shift+Enter for a new line. The editor highlights SQL as you type.</li>
+<li><strong>Quote identifiers and values.</strong> Use double quotes for names with spaces and single quotes for strings, as in <code>"First Name" = 'Sam'</code>. Use <code>IS NULL</code> for missing values.</li>
+<li><strong>Filter from a cell.</strong> Right-click a supported cell and choose <strong>Filter by This Value</strong> or <strong>Exclude This Value</strong>. If there is already a condition in the editor, the viewer combines it with the new one using <code>AND</code>. It applies the result immediately. Delete all text to remove the filter while keeping an active sort.</li>
+</ul>
+<h3>Sort by order ID</h3>
+<p>With the 900 matches still visible, click <strong>orderId</strong> twice. The first result should be <strong>3000</strong>. You can now <a href="#export">export the matches in this order</a>.</p>
+<a href="../images/sorted.png"><img loading="lazy" src="../images/sorted.png" width="1830" height="1155" alt="Descending orderId sort with order 3000 first, across all nine pages of filtered results"></a>
+<ul>
+<li><strong>Sort a local Parquet file.</strong> Click a column header to sort all rows or all filter matches. Click again for descending order and a third time for file order. Sorting uses the underlying values, keeps equal values in file order and places nulls last in both directions. Right-click to format the column.</li>
+<li>Sorted and filtered results show 100 rows per page. Large sorts can use temporary disk space. Choose <strong>Cancel</strong> to stop sorting, or <strong>Clear</strong> to reset both the filter and sort once complete.</li>
+</ul>
+<h2 id="statistics">Analyze a column</h2>
+<p>Click <strong>Statistics</strong> and choose a column from the dropdown or click a cell in the grid. Check <strong>All rows</strong> or <strong>Filtered</strong> above the results. With the February filter applied, the summary covers all 900 matches, even though the grid shows only 100 at a time.</p>
+<h3>Compare categories</h3>
+<p>Choose <strong>status</strong> in the sample. <strong>Overview</strong> separates missing values from non-null values and shows how many different values occur. <strong>Distinct (est.)</strong> marks an estimate. Some complex types support counts only.</p>
+<p>In <strong>Top values</strong>, switch between <strong>Bars</strong> and <strong>Pie</strong>. Each percentage is a share of non-null rows. Click a bar or slice to filter the grid. The example below compares products in a larger orders file.</p>
+<a href="../images/pie.png"><img loading="lazy" src="../images/pie.png" width="1830" height="1155" alt="Top values for productName with a pie chart, counts and percentages for five products"></a>
+<p>For columns with many distinct values, choose <strong>Calculate top values</strong> to run the extra query. You can cancel a calculation and retry after narrowing the filter.</p>
+<h3>Read a numeric distribution</h3>
+<p>Select <strong>quantity</strong>. The numeric summary gives the minimum, maximum, mean, sum and population standard deviation. Each histogram bar counts rows in a value range. Hover for the boundaries and count, or click a non-empty bar to filter to that range.</p>
+<a href="../images/percentiles.png"><img loading="lazy" src="../images/percentiles.png" width="1830" height="1155" alt="Price histogram with the estimated median selected and the middle half of prices shaded"></a>
+<p>In the price example, <strong>P50</strong> marks the median. The shaded band runs from P25 to P75 and covers the middle half of the values. Select <strong>P95</strong> or <strong>P99</strong> to examine the upper end. Use <strong>Show all values</strong> to compare the numbers. The label <strong>(est.)</strong> indicates approximate percentiles.</p>
+<h3>Look for changes over time</h3>
+<p>Choose a date or timestamp column. The viewer groups rows by day, month, year or a longer interval depending on the range. Time-only values are grouped by hour. For a <code>BIGINT</code> that stores epoch milliseconds, check <strong>View as Unix milliseconds (UTC)</strong> in Statistics. This setting controls the chart separately from the grid format.</p>
+<a href="../images/timeline.png"><img loading="lazy" src="../images/timeline.png" width="1830" height="1155" alt="Daily UTC distribution for createdAtMillis with three days of orders"></a>
 <h2 id="browse">Browse large Parquet files</h2>
 <p>Drop one local file onto the grid, even when a different file is open. The viewer accepts Parquet, ORC and Avro and treats an extensionless file as Parquet. The file chooser remembers the directory of the last successful local open.</p>
 <p><strong>Lazy loading</strong> lets you browse local Parquet files larger than the Java heap. The app reads row counts from the footer and uses them to find the row groups containing your page. It skips earlier groups and keeps just the requested rows in the grid.</p>
-<p>In a test of lazy loading, we opened a <strong>2.05 GB file with 100 million orders</strong> using a <strong>1 GiB Java heap limit</strong>. With 1,000 rows per page, we checked pages 1, 50,001 and 100,000. The last page ran from order 99,999,001 to 100,000,000.</p>
-<a href="../images/large.png"><img loading="lazy" src="../images/large.png" alt="The final 1,000 rows of a 100-million-row local Parquet file"></a>
+<a href="../images/large.png"><img loading="lazy" src="../images/large.png" width="1830" height="1155" alt="Page 48,600 showing the last 71 of 48,599,071 rows in a local Parquet file"></a>
+<p>The screenshot shows page 48,600 of a file with 48,599,071 rows. In a separate test of lazy loading, we opened a <strong>2.05 GB file with 100 million orders</strong> using a <strong>1 GiB Java heap limit</strong>. With 1,000 rows per page, we checked pages 1, 50,001 and 100,000. The last page ran from order 99,999,001 to 100,000,000.</p>
 <details><summary>Reproduce the lazy loading test</summary>
 <p>Use the <a href="#install">source build</a> and run these commands from the repository root. Allow several gigabytes of free disk space. The generator writes a new file in your working directory.</p>
 <pre><code>mvn -f tools/data-generator/pom.xml clean verify
@@ -66,46 +115,62 @@ java -Xmx1g -jar target/BigdataFileViewer-*-jar-with-dependencies.jar</code></pr
 <ul>
 <li><strong>Jump to a page.</strong> Enter the page number below the grid and press Enter. Use the arrows for first, previous, next and last.</li>
 <li><strong>Adjust page size.</strong> Use the dropdown or <strong>View → Rows per Page…</strong>. The new page includes the first row you were viewing.</li>
-<li><strong>Sort a local Parquet file.</strong> Click a column header to sort all rows or all filter matches. Click again for descending order and a third time for file order. Sorting uses the underlying values, keeps equal values in file order and places nulls last in both directions. Right-click to format the column.</li>
-<li>Sorted and filtered results show 100 rows per page. Large sorts can use temporary disk space. Choose <strong>Cancel</strong> to stop sorting, or <strong>Clear</strong> to reset both the filter and sort once complete.</li>
 <li><strong>Choose columns.</strong> Open <strong>View → Select Columns…</strong>. Search by column name, check the fields you need and choose <strong>Apply</strong>. Select All and Deselect All affect the matches. Drag a column header to reorder it. Opening another file restores all columns.</li>
 </ul>
 <p class="callout">ORC, Avro and remote files can load the entire dataset into memory. For a large remote Parquet file, download a local copy and open it.</p>
+<h2 id="format">Format a column</h2>
+<p>Right-click a column header to change how values appear. A dot beside the column name marks a custom format. Filters, sorting and exports use the underlying values. Choose <strong>Reset Column Format</strong> to undo the display changes.</p>
+<a href="../images/formatted.png"><img loading="lazy" src="../images/formatted.png" width="1830" height="1155" alt="Grid showing Unix milliseconds as dates, rates as percentages, file sizes in GiB, durations and scientific notation"></a>
+<ul>
+<li><strong>Unix timestamps.</strong> For an integer such as <code>createdAtMillis</code>, choose <strong>Display As → Unix Timestamp → Milliseconds</strong>. Match the unit to the data. Seconds, microseconds and nanoseconds are also available.</li>
+<li><strong>Dates and zones.</strong> Reopen the menu for <strong>Date / Time Format</strong>. Unix timestamps and UTC-adjusted timestamps also offer <strong>Time Zone</strong>. Choose UTC, local time or <strong>Other…</strong> for a named zone. A local timestamp without a zone has no instant to convert.</li>
+<li><strong>Numbers.</strong> Use <strong>Display As</strong> for Scientific, Percentage, File Size (Bytes) or Duration (ms). For example, 0.25 displays as 25% and 1,073,741,824 bytes as 1 GiB. Enable <strong>Thousands Separator</strong> where available.</li>
+<li><strong>Text.</strong> Use <strong>Word Wrap</strong> for long values. <strong>Show Invisible Characters</strong> marks spaces with <code>·</code>, tabs with <code>→</code> and line breaks with <code>↵</code>. Empty strings look blank. Missing values appear as gray italic <em>NULL</em>.</li>
+</ul>
 <h2 id="copy">Copy cells and rows</h2>
 <p>Select a cell and press <strong>Ctrl+C</strong> or <strong>⌘C</strong> to copy its complete text, including anything hidden by an ellipsis. Shift-click the opposite corner to select a rectangle. Click a row number to select the entire visible row.</p>
 <p>Right-click the selection and choose <strong>Copy with Headers</strong> to paste column names and tab-separated data into a spreadsheet. The selection follows the visible column order and excludes the row numbers. Use Export for multiple pages.</p>
+<p>To copy the displayed version of a formatted cell, right-click it and choose <strong>Copy Formatted Value</strong>. The regular copy command keeps the original value.</p>
 <h2 id="schema">Schema Explorer</h2>
 <p>Choose <strong>View → Schema Explorer</strong> to see the fields a record can contain. In <strong>Tree</strong>, type <code>sku</code> to find that field in the schema. Use the arrows to expand individual branches or the toolbar to expand or collapse all. Copy a selected field path with Ctrl+C or ⌘C.</p>
 <p>Switch to <strong>JSON</strong> to select a fragment with the mouse. The copy icon copies the complete formatted schema. To see the actual products in a specific order, open Cell Inspector.</p>
-<p>For a local Parquet file, choose <strong>SQL</strong> to generate a DuckDB <code>CREATE TABLE</code> statement. The file name supplies the table name. The copy icon copies the full statement, including hidden columns. Filtering leaves the schema unchanged. The viewer does not execute the statement.</p>
+<p>For a local Parquet file or dataset, choose <strong>SQL</strong> to generate a DuckDB <code>CREATE TABLE</code> statement. The file or dataset name supplies the table name. The copy icon copies the full statement, including hidden columns. Filtering leaves the schema unchanged. The viewer does not execute the statement.</p>
+<a href="../images/schema-sql.png"><img loading="lazy" src="../images/schema-sql.png" width="1830" height="1155" alt="Schema Explorer SQL tab with a highlighted DuckDB CREATE TABLE statement for nested orders"></a>
 <h2 id="cell">Cell Inspector</h2>
-<p>Double-click a data cell. Long text wraps in the resizable dialog. For nested objects and arrays, switch between <strong>Tree</strong> and formatted <strong>JSON</strong>. The search box in Tree looks only inside the open cell. It leaves the grid unchanged. In the sample, compare row 6’s empty array <code>[]</code> with row 7’s missing <code>NULL</code> value.</p>
+<p>Double-click a data cell. Long text wraps in the resizable dialog. For nested objects and arrays, switch between <strong>Tree</strong> and formatted <strong>JSON</strong>. The search box in Tree looks only inside the open cell. It leaves the grid unchanged. In the <a href="../samples/orders-nested.parquet" download>nested orders sample</a>, compare row 6’s empty array <code>[]</code> with row 7’s missing <code>NULL</code> value.</p>
 <div class="shots">
-<a href="../images/cell.png"><img loading="lazy" src="../images/cell.png" alt="Tree showing navy and mint under the two products"></a>
-<a href="../images/json.png"><img loading="lazy" src="../images/json.png" alt="The same items array displayed as formatted JSON"></a>
+<a href="../images/cell.png"><img loading="lazy" src="../images/cell.png" width="1020" height="822" alt="Tree showing navy and mint under the two products"></a>
+<a href="../images/json.png"><img loading="lazy" src="../images/json.png" width="1020" height="822" alt="The same items array displayed as formatted JSON"></a>
 </div>
-<p><strong>Copy Value</strong> copies the selected value. <strong>Copy Path</strong> keeps the original array index even when you search within the cell. The copy icon copies the entire JSON value. In the JSON view you can also select just part of the text. For raw byte columns in paged Parquet files, switch between <strong>Hex</strong> and <strong>Base64</strong>.</p>
+<p><strong>Copy Value</strong> copies the selected value. <strong>Copy Path</strong> keeps the original array index even when you search within the cell. The copy icon copies the entire JSON value. In the JSON view you can also select just part of the text. Choose <strong>Raw</strong> to see the original text.</p>
+<h2 id="binary">Preview images and save binary data</h2>
+<p>Double-click a <strong>BYTES</strong> cell in local Parquet data. If the viewer recognizes an image, open <strong>Image</strong> and choose <strong>Save Image…</strong>. The saved file contains the original bytes even when the preview is scaled down.</p>
+<a href="../images/binary.png"><img loading="lazy" src="../images/binary.png" width="1020" height="822" alt="An image stored in an attachment cell with Image, Hex, Base64 and UTF-8 tabs"></a>
+<p>For other binary values, use <strong>Hex</strong> or <strong>Base64</strong>, or try <strong>UTF-8</strong> for encoded text. A long preview may be truncated. Choose <strong>Save Binary…</strong> to write the complete value.</p>
 <h2 id="layout">Parquet Inspector</h2>
 <p>Open the <a href="../samples/orders-nested.parquet" download>nested orders sample</a> and click <strong>Inspector</strong> in the toolbar. Click a row to expand it and click again to collapse it.</p>
-<a href="../images/inspector.png"><img loading="lazy" src="../images/inspector.png" alt="The sample has one row group covering rows 1–24, 13 column chunks and one metadata entry"></a>
+<a href="../images/inspector.png"><img loading="lazy" src="../images/inspector.png" width="1830" height="1155" alt="The sample has one row group covering rows 1–24, 13 column chunks and one metadata entry"></a>
 <ul>
 <li><strong>Data</strong> shows physical row groups. The sample has one group spanning rows 1–24. Changing the grid page size leaves this structure intact. For files with many groups, the preview can skip intermediate groups.</li>
 <li><strong>Column Chunks</strong> counts the leaf columns in a group. The sample has seven top-level fields but 13 leaf columns because some fields are nested.</li>
 <li><strong>Footer</strong> contains the schema and row group metadata. Expand Row Groups for column details. When present, Key-Value Metadata lists extra information supplied by the writer.</li>
 <li><strong>Column Orders</strong> describes how column values are compared for statistics. It does not guarantee that rows are sorted.</li>
 </ul>
+<p>For a dataset, use <strong>Dataset overview</strong> to check file and row counts, disk size and partition keys. Choose an individual file from the dropdown to inspect its row groups and footer.</p>
 <h2 id="export">Export data</h2>
-<p>Choose <strong>File → Export…</strong>. CSV works across formats. JSON, JSON Lines, Excel and Parquet require a <strong>local Parquet file</strong>.</p>
+<p>Choose <strong>File → Export…</strong>. CSV works across formats. JSON, JSON Lines, Excel and Parquet require a <strong>local Parquet file or dataset</strong>.</p>
 <ol>
-<li>Choose a format. Use CSV for a flat table, JSON for one array of records, JSON Lines for one object per line Excel for a workbook or Parquet for typed data.</li>
-<li>Select <strong>All rows</strong> or <strong>Current page</strong>. With a filter applied, choose <strong>All matches</strong> or the current page of matches. The page is the one on screen when the dialog opens.</li>
+<li>Choose a format. CSV gives a flat table and Excel creates a workbook. JSON writes one array of records. JSON Lines writes one object per line. Use Parquet to preserve typed columns.</li>
+<li>Select <strong>All rows</strong> or <strong>Current page</strong>. With a filter applied, choose <strong>All matches</strong> or the current page of matches. The page is the one on screen when the dialog opens. For the <a href="#filter">February example</a>, choose <strong>All matches (900)</strong> to save all nine pages.</li>
 <li>Choose <strong>All columns</strong> for the original file order. <strong>Selected columns</strong> appears after hiding or reordering columns and follows the grid order. Highlighting cells does not change the export.</li>
 <li>Choose <strong>Save as…</strong> and a destination. Exports follow the active sort order, even if the sort column is hidden. Otherwise they follow file order. Allow disk space for a temporary file beside the destination. A successful export replaces the destination. Cancellation or failure discards the temporary file.</li>
 </ol>
-<a href="../images/excel.png"><img loading="lazy" src="../images/excel.png" alt="Excel export with all columns selected and a single sheet"></a>
-<details><summary>Parquet output</summary>
-<p>Choose Snappy (default), Zstandard (ZSTD), GZIP or Uncompressed. The choice applies to all exported columns, independent of the source compression. DuckDB writes the original values, even if the grid displays a number as a date or percentage. Nested fields and binary data remain typed. Physical encodings, row groups and custom file metadata may change. Choose a different destination from the open file.</p>
-</details>
+<div class="shots">
+<a href="../images/excel.png"><img loading="lazy" src="../images/excel.png" width="644" height="399" alt="Excel export with all columns selected and a single sheet"></a>
+<a href="../images/filtered-export.png"><img loading="lazy" src="../images/filtered-export.png" width="644" height="399" alt="Parquet export with 900 matches, seven columns and Snappy compression"></a>
+</div>
+<h3>Parquet output</h3>
+<p>Choose Snappy (default), Zstandard (ZSTD), GZIP or Uncompressed. The choice applies to all exported columns, independent of the source compression. DuckDB writes the original values, even if the grid displays a number as a date or percentage. Nested fields and binary data remain typed. Physical encodings, row groups and custom file metadata may change. Save outside the source dataset folder so a future scan does not include the exported rows a second time. To include the source path, enable <strong>Source File</strong> in <strong>Select Columns</strong> before exporting.</p>
 <details><summary>CSV and JSON options</summary>
 <p>Text exports use UTF-8. CSV can include a header and a custom delimiter. The app remembers the delimiter after a successful export. Enable <strong>Pretty-print JSON</strong> for indentation. An empty file produces <code>[]</code> in JSON and zero lines in JSON Lines.</p>
 </details>
@@ -122,7 +187,7 @@ java -Xmx1g -jar target/BigdataFileViewer-*-jar-with-dependencies.jar</code></pr
 <p>Apache POI SXSSF keeps 100 rows in memory and writes compressed sheet data to the JVM temporary directory. The staged workbook needs additional space at the destination. In one test with a 1 GiB heap, 1,048,600 seven-column orders needed about 45 MiB for temporary sheets and 44 MiB for the workbook. Your data may differ.</p>
 </details>
 <h2 id="keys">Themes and shortcuts</h2>
-<p>Choose <strong>View → Theme</strong> or use the sun or moon on the toolbar. Your theme persists between sessions. Use the toolbar or View menu to reopen collapsed panels.</p>
+<p>Choose <strong>View → Theme</strong> or use the sun or moon on the toolbar. Your theme persists between sessions. Schema Explorer, Inspector and Statistics share the right panel. Click the active toolbar button to collapse it, or another to switch panels.</p>
 <table>
 <thead><tr><th>Action</th><th>Windows / Linux</th><th>macOS</th></tr></thead>
 <tbody>
@@ -131,6 +196,9 @@ java -Xmx1g -jar target/BigdataFileViewer-*-jar-with-dependencies.jar</code></pr
 <tr><td>Copy</td><td>Ctrl+C</td><td>⌘C</td></tr>
 <tr><td>Export</td><td>Ctrl+E</td><td>⌘E</td></tr>
 <tr><td>Close file</td><td>Ctrl+W</td><td>⌘W</td></tr>
+<tr><td>Complete a filter suggestion</td><td>Tab</td><td>Tab</td></tr>
+<tr><td>Apply a filter</td><td>Enter</td><td>Return</td></tr>
+<tr><td>New filter line</td><td>Shift+Enter</td><td>⇧Return</td></tr>
 <tr><td>Close Cell Inspector</td><td>Esc</td><td>Esc</td></tr>
 </tbody></table>
 <h2 id="advanced">Remote files</h2>
@@ -142,6 +210,8 @@ java -Xmx1g -jar target/BigdataFileViewer-*-jar-with-dependencies.jar</code></pr
 <p>For <code>s3://reports/daily/orders.parquet</code>, enter <code>reports</code> as the bucket and <code>daily/orders.parquet</code> as the object key. The viewer downloads the entire object to a temporary file before opening it. Allow enough free disk space.</p>
 </details>
 <h2 id="help">Troubleshooting</h2>
+<details><summary>Where are Filter and Statistics?</summary><p>Open a local Parquet file or dataset. ORC, Avro and remote files support browsing and CSV export. For a remote Parquet file, download it and open the local copy to filter, sort and analyze it.</p></details>
+<details><summary>Why did a timestamp lose precision?</summary><p>Direct browsing can display nanoseconds for legacy INT96 values. DuckDB operations such as filtering, sorting, statistics and Parquet export can reduce INT96 and UTC-adjusted nanosecond timestamps to microsecond precision. Keep the source files if you need the original precision.</p></details>
 <details><summary>Why do I see only CSV?</summary><p>Check the version in <strong>Help → About Bigdata File Viewer</strong>. For the extra formats, open a local Parquet file.</p></details>
 <details><summary>Why is JavaFX missing?</summary><p>The packaged Windows and macOS releases include JavaFX. For source builds, ensure <code>java -version</code> and <code>mvn -v</code> both use JDK 17, run <code>mvn clean verify</code> and launch the JAR ending in <code>-jar-with-dependencies.jar</code>.</p></details>
 <details><summary>Why does a large file run out of memory?</summary><p>Check the mode and storage location under <a href="#browse">large files</a>. Reduce rows per page. If a single row group is unusually large, a smaller grid page may still need more heap.</p></details>
