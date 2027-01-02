@@ -471,3 +471,11 @@
     -fx-font-size: 12px;
     -fx-text-fill: -muted;
 }
+
+/* Local file tree */
+.folder-explorer .schema-controls { -fx-padding: 6 7 6 12; }
+.folder-explorer .schema-controls .label { -fx-font-weight: bold; -fx-text-fill: -ink; }
+.folder-explorer .tree-cell { -fx-graphic-text-gap: 7; -fx-alignment: center-left; }
+.folder-explorer .tree-cell .viewer-icon { -fx-stroke: -muted; -fx-stroke-width: 1.35; }
+.folder-explorer .tree-cell:current { -fx-text-fill: -accent-hover; -fx-font-weight: bold; }
+.folder-explorer .tree-cell:current .viewer-icon { -fx-stroke: -fx-accent; }

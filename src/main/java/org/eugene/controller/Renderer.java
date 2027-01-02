@@ -43,13 +43,14 @@ public class Renderer {
         dashboardRenderer = new DashboardRenderer();
     }
 
-    public void initUI() {
+    public Main initUI() {
         Table table = new Table(stage);
         Dashboard dashboard = new Dashboard(stage, table);
         tableRenderer.setTable(table);
         dashboardRenderer.setDashboard(dashboard);
         Main main = new Main(stage, table, dashboard);
         main.initUI(this);
+        return main;
     }
 
     private boolean load(Path path) {
@@ -88,13 +89,13 @@ public class Renderer {
         return true;
     }
 
-    public void openS3(AWSS3Reader.Request request) {
+    public boolean openS3(AWSS3Reader.Request request) {
         Path path = FileProgress.run(stage, "Download from S3", new Task<Path>() {
             @Override protected Path call() throws Exception {
                 return AWSS3Reader.read(request);
             }
         });
-        if (path != null) load(path);
+        return path != null && load(path);
     }
 
     public boolean loadAndShow(Path path) {
@@ -119,7 +120,7 @@ public class Renderer {
         return true;
     }
 
-    private File initialDirectory() {
+    public File initialDirectory() {
         String path = preferences.get(LAST_DIRECTORY, "");
         if (path.isEmpty()) return null;
         File directory = new File(path);

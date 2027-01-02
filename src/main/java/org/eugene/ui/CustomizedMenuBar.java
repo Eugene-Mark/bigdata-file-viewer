@@ -23,24 +23,40 @@ public class CustomizedMenuBar extends MenuBar {
     private final Menu view = new Menu("View");
     private final Menu themeMenu;
     private final MenuItem open;
+    private final MenuItem folder;
+    private final ToggleButton files;
     private final MenuItem export;
     private final MenuItem columns;
 
-    public CustomizedMenuBar(Stage stage, Renderer renderer, Table table) {
-        open = action("Open File…", renderer::loadAndShow, KeyCode.O);
+    CustomizedMenuBar(Stage stage, Renderer renderer, Table table, FolderExplorer explorer) {
+        files = explorer.toggle;
+        open = action("Open File…", () -> {
+            if (renderer.loadAndShow()) explorer.close();
+        }, KeyCode.O);
+        folder = action("Open Folder…", explorer::choose);
+        var closeFolder = action("Close Folder", explorer::close);
+        closeFolder.disableProperty().bind(files.visibleProperty().not());
         Menu remote = new Menu("Open Remote");
         remote.getItems().addAll(action("HDFS…", () -> {
             var dialog = new SetHDFSDialog();
             dialog.init(stage, renderer);
-            dialog.getDialog().showAndWait().map(Path::new).ifPresent(renderer::loadAndShow);
+            dialog.getDialog().showAndWait().map(Path::new).ifPresent(path -> {
+                if (renderer.loadAndShow(path)) explorer.close();
+            });
         }), action("S3-Compatible Storage…", () ->
-                SetAWSDialog.show(stage).ifPresent(renderer::openS3)));
+                SetAWSDialog.show(stage).ifPresent(request -> {
+                    if (renderer.openS3(request)) explorer.close();
+                })));
         export = action("Export…", () -> ExportDialog.show(stage, renderer, table), KeyCode.E);
-        var close = action("Close File", renderer::closeFile, KeyCode.W);
+        var close = action("Close File", () -> {
+            renderer.closeFile();
+            explorer.clearActive();
+        }, KeyCode.W);
         var exit = action("Exit", stage::close, KeyCode.Q);
         if (SystemUtils.IS_OS_WINDOWS) exit.setAccelerator(new KeyCodeCombination(KeyCode.F4, ALT_DOWN));
         Menu file = new Menu("File");
-        file.getItems().addAll(open, remote, new SeparatorMenuItem(), export, close, new SeparatorMenuItem(), exit);
+        file.getItems().addAll(open, folder, remote, new SeparatorMenuItem(), export, close, closeFolder,
+                new SeparatorMenuItem(), exit);
 
         columns = action("Select Columns…", () -> ColumnDialog.show(stage,
                 VirtualDB.getInstance().getCommonData().getColumnToType(), table.visibleColumns())
@@ -109,22 +125,30 @@ public class CustomizedMenuBar extends MenuBar {
     }
 
     HBox createToolbar(ToggleButton schema, ToggleButton inspector, ToggleButton statistics) {
-        view.getItems().addAll(new SeparatorMenuItem(), panel("Schema Explorer", schema),
+        view.getItems().addAll(new SeparatorMenuItem(), panel("File Explorer", files),
+                panel("Schema Explorer", schema),
                 panel("Parquet Inspector", inspector), panel("Column Statistics", statistics));
         view.getItems().addAll(new SeparatorMenuItem(), themeMenu);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         HBox bar = new HBox(5,
-                shortcut("Open", "Open local file", ViewerIcon.OPEN, open),
+                files,
+                shortcut("Open File", "Open local file", ViewerIcon.OPEN, open),
+                shortcut("Open Folder", "Open folder", ViewerIcon.FOLDER, folder),
                 shortcut("Export", "Export data", ViewerIcon.EXPORT, export),
                 new Separator(Orientation.VERTICAL),
                 shortcut("Select Columns", "Select columns", ViewerIcon.COLUMNS, columns),
                 spacer, schema, inspector, statistics);
         bar.getStyleClass().add("viewer-toolbar");
-        var display = javafx.beans.binding.Bindings.when(bar.widthProperty().lessThan(840))
+        var display = javafx.beans.binding.Bindings.when(bar.widthProperty().lessThan(1080))
                 .then(ContentDisplay.GRAPHIC_ONLY).otherwise(ContentDisplay.LEFT);
-        for (var tool : List.of(schema, inspector, statistics)) {
+        var compact = javafx.beans.binding.Bindings.when(bar.widthProperty().lessThan(740))
+                .then(ContentDisplay.GRAPHIC_ONLY).otherwise(ContentDisplay.LEFT);
+        for (var node : bar.getChildren()) {
+            if (node instanceof Button button) button.contentDisplayProperty().bind(compact);
+        }
+        for (var tool : List.of(files, schema, inspector, statistics)) {
             tool.contentDisplayProperty().bind(display);
         }
 
