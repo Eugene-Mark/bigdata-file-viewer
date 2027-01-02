@@ -38,7 +38,13 @@ public final class FilteredRows implements ExportRows {
     @Override public void writeParquet(Path output, long offset, long count, List<String> columns,
                                        ParquetCompression compression) throws IOException {
         if (!snapshot.page().columns().equals(schema)) throw new IOException("Filter schema differs from file.");
-        new ParquetExport(task).write(file, output, columns, snapshot.expression(), offset, count, size(), compression);
+        long start = (snapshot.number() - 1) * DuckDbFilterEngine.PREVIEW_ROWS;
+        boolean current = offset == start && count == snapshot.page().rows().size();
+        if (!current && (offset != 0 || count != size())) {
+            throw new IOException("Select all matches or the displayed page.");
+        }
+        var export = new ParquetExport(task, snapshot.sort(), snapshot.page().sourceRows());
+        export.write(file, output, columns, snapshot.expression(), offset, count, size(), compression);
     }
 
     @Override public void scanDisplay(long offset, long count, Sink<List<String>> sink) throws IOException {
@@ -65,7 +71,7 @@ public final class FilteredRows implements ExportRows {
     private void scan(long offset, long count, Consumer consumer) throws IOException {
         file.verifyUnchanged();
         if (!snapshot.page().columns().equals(schema)) throw new IOException("Filter schema differs from file.");
-        try (var engine = new DuckDbFilterEngine(localFile())) {
+        try (var engine = new DuckDbFilterEngine(localFile(), null, snapshot.sort())) {
             task.check();
             var types = engine.columnTypes(schema);
             var displayed = snapshot.page().rows();

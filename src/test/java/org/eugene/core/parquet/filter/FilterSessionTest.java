@@ -147,4 +147,37 @@ public class FilterSessionTest {
         builder.add(1);
         assertThrows(CancellationException.class, () -> builder.build(task));
     }
+
+    @Test public void sortsWholeFileAndSupersedesQueuedPages() throws Exception {
+        var asc = ColumnSort.next(null, "id");
+        var desc = ColumnSort.next(asc, "id");
+        assertNull(ColumnSort.next(desc, "id"));
+        assertEquals(new ColumnSort("other", false), ColumnSort.next(desc, "other"));
+        session.apply("", desc);
+        await(READY);
+        assertEquals(10000, session.snapshot().count());
+        assertEquals("9999", session.snapshot().page().rows().get(0).get(0));
+        session.page(100);
+        await(READY);
+        assertEquals("0", session.snapshot().page().rows().get(99).get(0));
+        session.page(2);
+        var stale = next();
+        session.apply("id < 205", asc);
+        stale.run();
+        await(READY);
+        assertEquals(asc, session.snapshot().sort());
+        assertEquals(205, session.snapshot().count());
+        session.page(3);
+        await(READY);
+        assertEquals("204", session.snapshot().page().rows().get(4).get(0));
+        session.apply("FALSE", desc);
+        await(READY);
+        assertEquals(0, session.snapshot().count());
+        session.apply("", desc);
+        session.cancel();
+        session.apply("id = 7");
+        await(READY);
+        assertNull(session.snapshot().sort());
+        assertEquals("7", session.snapshot().page().rows().get(0).get(0));
+    }
 }

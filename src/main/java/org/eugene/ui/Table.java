@@ -41,6 +41,7 @@ public class Table {
     private final TableView<List<String>> grid = new TableView<>();
     private final Map<String, ColumnFormat> formats = new HashMap<>();
     private final Map<String, Integer> indexes = new HashMap<>();
+    private final Map<String, Label> sortArrows = new HashMap<>();
     private final Label range = new Label();
     private final TextField current = new TextField();
     private final Label total = new Label();
@@ -102,6 +103,7 @@ public class Table {
                 if (node instanceof javafx.scene.control.skin.TableColumnHeader header
                         && header.getTableColumn() != null && header.getTableColumn().getUserData() instanceof String name) {
                     statistics.select(name);
+                    filter.sort(name);
                     return;
                 }
             }
@@ -274,6 +276,7 @@ public class Table {
     }
 
     private void initTable() {
+        sortArrows.clear();
         formats.clear();
         indexes.clear();
         grid.getSelectionModel().clearSelection();
@@ -332,7 +335,17 @@ public class Table {
             var format = new ColumnFormat(type.getText(), field);
             formats.put(name, format);
             indexes.put(name, index);
-            title.setTooltip(new Tooltip(name + " · Right-click to format"));
+            if (data.supportsTypedExport()) {
+                var arrow = new Label();
+                arrow.getStyleClass().add("sort-arrow");
+                arrow.visibleProperty().bind(arrow.textProperty().isNotEmpty());
+                arrow.managedProperty().bind(arrow.visibleProperty());
+                title.setGraphic(arrow);
+                title.setContentDisplay(javafx.scene.control.ContentDisplay.RIGHT);
+                sortArrows.put(name, arrow);
+            }
+            title.setTooltip(new Tooltip(name + (data.supportsTypedExport() ? " · Click to sort" : "")
+                    + " · Right-click to format"));
             column.setContextMenu(new ColumnMenu(column, format, () -> {
                 boolean temporal = format.epoch() || format.style != ColumnFormat.Style.ORIGINAL;
                 if (temporal && column.getWidth() < 320) column.setPrefWidth(320);
@@ -450,6 +463,9 @@ public class Table {
     }
 
     private void displayFilter(FilterSession.Snapshot event) {
+        var sort = event.sort();
+        sortArrows.forEach((name, arrow) -> arrow.setText(sort != null && name.equals(sort.column())
+                ? (sort.descending() ? "↓" : "↑") : ""));
         statistics.filter(event);
         if (event.state() == FilterSession.State.CANCELLED) {
             showingFilter = false;
@@ -481,15 +497,15 @@ public class Table {
                 grid.scrollTo(0);
             }
             grid.setPlaceholder(new Label(switch (state) {
-                case FAILED -> "Check the condition above and try again";
-                case PREVIEWING, INDEXING -> "Searching…";
+                case FAILED -> sort == null ? "Check the condition above and try again" : "Could not sort rows";
+                case PREVIEWING, INDEXING -> sort == null ? "Searching…" : "Sorting…";
                 default -> "No matching rows";
             }));
         }
         boolean known = event.count() >= 0;
         boolean canPage = event.pageCount() > 0;
         range.setText(paging ? "Loading page " + (requested + 1) + "…" :
-                known ? String.format(Locale.US, "%,d–%,d of %,d matches",
+                known ? String.format(Locale.US, event.expression().isEmpty() ? "%,d–%,d of %,d" : "%,d–%,d of %,d matches",
                         canPage ? start + 1 : 0, start + grid.getItems().size(), event.count())
                         : state == FilterSession.State.INDEXING ? grid.getItems().size() + " preview rows" : "");
         current.setDisable(!canPage);

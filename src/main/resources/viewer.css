@@ -47,6 +47,7 @@
     -fx-border-color: -line;
     -fx-border-width: 0 0 1 0;
 }
+.table-view .column-header .sort-arrow { -fx-text-fill: -accent-hover; -fx-font-weight: bold; -fx-font-size: 15px; }
 .table-view .column-header .field-name {
     -fx-font-size: 14px;
     -fx-graphic-text-gap: 8;

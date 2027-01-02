@@ -23,7 +23,12 @@ public final class FilterSession implements AutoCloseable {
 
     /** Number identifies the displayed page, zero when absent. Count is -1 until indexed. */
     public record Snapshot(State state, String expression, Preview page, long number,
-                           long count, long pageCount, Exception error) {}
+                           long count, long pageCount, Exception error, ColumnSort sort) {
+        public Snapshot(State state, String expression, Preview page, long number,
+                        long count, long pageCount, Exception error) {
+            this(state, expression, page, number, count, pageCount, error, null);
+        }
+    }
 
     private final Thread owner = Thread.currentThread();
     private final Path file;
@@ -54,18 +59,27 @@ public final class FilterSession implements AutoCloseable {
     }
 
     public void apply(String expression) {
+        apply(expression, null);
+    }
+
+    public void apply(String expression, ColumnSort sort) {
         checkOpen();
         Objects.requireNonNull(expression);
         FilterTask task = replace();
-        worker.execute(() -> run(task, expression, () -> {
+        worker.execute(() -> run(task, expression, sort, () -> {
             release();
-            engine = new DuckDbFilterEngine(file);
+            engine = new DuckDbFilterEngine(file, null, sort);
+            if (sort != null) {
+                result = engine.index(expression, task);
+                publish(task, ready(expression, result.page(1, task), 1, sort));
+                return;
+            }
             Preview preview = engine.preview(expression, task);
             publish(task, new Snapshot(State.INDEXING, expression, preview, preview.rows().isEmpty() ? 0 : 1, -1, 0, null));
             result = engine.index(expression, task);
-            publish(task, ready(expression, preview, 1));
+            publish(task, ready(expression, preview, 1, null));
         }));
-        update(empty(State.PREVIEWING, expression, null));
+        update(new Snapshot(State.PREVIEWING, expression, null, 0, -1, 0, null, sort));
     }
 
     /** A second jump supersedes a pending page read without rebuilding the index. */
@@ -77,11 +91,11 @@ public final class FilterSession implements AutoCloseable {
         }
         if (number < 1 || number > last.pageCount) throw new IllegalArgumentException("Page out of range");
         FilterTask task = replace();
-        worker.execute(() -> run(task, last.expression, () -> {
+        worker.execute(() -> run(task, last.expression, last.sort, () -> {
             Preview page = result.page(number, task);
-            publish(task, ready(last.expression, page, number));
+            publish(task, ready(last.expression, page, number, last.sort));
         }));
-        update(new Snapshot(State.PAGING, last.expression, last.page, last.number, last.count, last.pageCount, null));
+        update(new Snapshot(State.PAGING, last.expression, last.page, last.number, last.count, last.pageCount, null, last.sort));
     }
 
     /** Discard the entire filter, including any completed index. The session remains reusable. */
@@ -118,24 +132,24 @@ public final class FilterSession implements AutoCloseable {
     @FunctionalInterface
     private interface Operation { void run() throws Exception; }
 
-    private void run(FilterTask task, String expression, Operation operation) {
+    private void run(FilterTask task, String expression, ColumnSort sort, Operation operation) {
         try {
             task.check();
             operation.run();
         } catch (LinkageError failure) {
             // Stop waiting even if the native driver fails to load.
-            publish(task, empty(State.FAILED, expression,
-                    new IllegalStateException("Could not load the DuckDB filter runtime", failure)));
+            publish(task, new Snapshot(State.FAILED, expression, null, 0, -1, 0,
+                    new IllegalStateException("Could not load the DuckDB filter runtime", failure), sort));
         } catch (Exception failure) {
             // Cancelling a page read leaves the index available for the next request.
             if (failure instanceof CancellationException) return;
-            publish(task, empty(State.FAILED, expression, failure));
+            publish(task, new Snapshot(State.FAILED, expression, null, 0, -1, 0, failure, sort));
         }
     }
 
-    private Snapshot ready(String expression, Preview page, long number) {
+    private Snapshot ready(String expression, Preview page, long number, ColumnSort sort) {
         return new Snapshot(State.READY, expression, page, result.count() == 0 ? 0 : number,
-                result.count(), result.pageCount(), null);
+                result.count(), result.pageCount(), null, sort);
     }
 
     private static Snapshot empty(State state, String expression, Exception error) {

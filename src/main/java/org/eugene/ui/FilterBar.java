@@ -11,6 +11,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.eugene.core.parquet.filter.FilterSession;
+import org.eugene.core.parquet.filter.ColumnSort;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -45,18 +46,27 @@ final class FilterBar extends VBox {
         apply.getStyleClass().add("filter-primary");
         apply.disableProperty().bind(Bindings.createBooleanBinding(() -> input.getText().isBlank(), input.textProperty()));
         apply.setOnAction(event -> {
-            if (!input.getText().isBlank()) session.apply(input.getText().strip());
+            if (!input.getText().isBlank()) session.apply(input.getText().strip(), session.snapshot().sort());
         });
         reset.setId("filter-reset");
         reset.setOnAction(event -> {
-            input.clear();
+            if (session != null && active() && session.snapshot().sort() != null
+                    && busy(session.snapshot().state())) {
+                restoreFileOrder(session.snapshot().expression());
+            } else {
+                if (active()) session.cancel();
+                input.clear();
+            }
             input.requestFocus();
         });
         input.textProperty().addListener((o, before, after) -> {
             if (session == null) return;
             if (after.isBlank()) {
-                if (active.get()) session.cancel();
-                else if (!before.isBlank()) clearDraft.run();
+                if (active() && !session.snapshot().expression().isEmpty()) {
+                    var sort = session.snapshot().sort();
+                    if (sort == null) session.cancel();
+                    else session.apply("", sort);
+                } else if (!before.isBlank()) clearDraft.run();
             } else if (active.get()) {
                 describe(session.snapshot());
             }
@@ -69,6 +79,20 @@ final class FilterBar extends VBox {
         status.managedProperty().bind(status.visibleProperty());
         status.visibleProperty().bind(active);
         getChildren().addAll(line, status);
+    }
+
+    void sort(String column) {
+        if (session == null) return;
+        var last = session.snapshot();
+        var next = ColumnSort.next(last.sort(), column);
+        // Keep unapplied editor changes separate from the rows currently on screen.
+        if (next == null) restoreFileOrder(last.expression());
+        else session.apply(last.expression(), next);
+    }
+
+    private void restoreFileOrder(String expression) {
+        if (expression.isEmpty()) session.cancel();
+        else session.apply(expression);
     }
 
     void addCondition(String condition) {
@@ -107,20 +131,25 @@ final class FilterBar extends VBox {
     FilterSession.Snapshot snapshot() { return session.snapshot(); }
     void page(long number) { session.page(number); }
 
+    private static boolean busy(FilterSession.State state) {
+        return state == PREVIEWING || state == INDEXING || state == PAGING;
+    }
+
     private void describe(FilterSession.Snapshot event) {
-        boolean busy = event.state() == PREVIEWING || event.state() == INDEXING || event.state() == PAGING;
-        reset.setText(busy ? "Cancel" : "Clear");
+        reset.setText(busy(event.state()) ? "Cancel" : "Clear");
+        var sort = event.sort();
+        String order = sort == null ? "" : sort.column() + (sort.descending() ? " ↓" : " ↑");
         String message = switch (event.state()) {
-            case PREVIEWING -> "Searching all rows…";
+            case PREVIEWING -> sort == null ? "Searching all rows…" : "Sorting by " + order + "…";
             case INDEXING -> "Showing preview  ·  Counting all matches…";
-            case READY -> String.format(Locale.US, "%,d %s in entire file", event.count(),
+            case READY -> sort != null ? "Sorted by " + order : String.format(Locale.US, "%,d %s in entire file", event.count(),
                     event.count() == 1 ? "match" : "matches");
-            case PAGING -> "Loading matching rows…";
-            case FAILED -> "Filter failed  ·  " + event.error().getMessage();
+            case PAGING -> "Loading rows…";
+            case FAILED -> (sort == null ? "Filter failed" : "Sort failed") + "  ·  " + event.error().getMessage();
             default -> "";
         };
         if (!input.getText().strip().equals(event.expression()) && event.state() != FAILED) {
-            message += "  ·  Applied: " + event.expression();
+            message += event.expression().isEmpty() ? "  ·  Filter not applied" : "  ·  Applied: " + event.expression();
         }
         status.setText(message.lines().findFirst().orElse(""));
         var detail = new Tooltip(message);
