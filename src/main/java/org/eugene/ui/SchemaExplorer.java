@@ -2,6 +2,7 @@ package org.eugene.ui;
 
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParser;
+import javafx.concurrent.Task;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
@@ -9,9 +10,11 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.layout.StackPane;
+import org.eugene.core.parquet.filter.DuckDbFilterEngine;
 import org.fxmisc.flowless.VirtualizedScrollPane;
 import org.fxmisc.richtext.StyleClassedTextArea;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -25,6 +28,10 @@ final class SchemaExplorer extends VBox {
     private final Label path = new Label();
     private final ToggleButton fields = new ToggleButton("Tree");
     private final ToggleButton source = new ToggleButton("JSON");
+    private final ToggleButton sql = new ToggleButton("SQL");
+    private final StyleClassedTextArea ddl = jsonArea("DuckDB CREATE TABLE");
+    private Path file;
+    private Task<String> generation;
     private final Predicate<String> highlight;
     private TreeItem<SchemaField> original;
     private List<SchemaField> roots = List.of();
@@ -37,17 +44,26 @@ final class SchemaExplorer extends VBox {
         ToggleGroup modes = new ToggleGroup();
         fields.setToggleGroup(modes);
         source.setToggleGroup(modes);
+        sql.setToggleGroup(modes);
+        sql.setTooltip(new Tooltip("Generate CREATE TABLE for DuckDB"));
+        sql.setVisible(false);
+        sql.managedProperty().bind(sql.visibleProperty());
+        sql.setOnAction(event -> {
+            if (sql.isSelected() && ddl.getLength() == 0 && generation == null) generateSql();
+        });
         fields.setSelected(true);
         modes.selectedToggleProperty().addListener((obs, old, selected) -> {
             if (selected == null) modes.selectToggle(old);
         });
         Button expand = action("Expand all", ViewerIcon.EXPAND, () -> expandAll(tree.getRoot(), true));
         Button collapse = action("Collapse all", ViewerIcon.COLLAPSE, () -> expandAll(tree.getRoot(), false));
-        Button copy = action("Copy schema", ViewerIcon.COPY, () -> copy(formatted));
-        copy.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(() -> json.getLength() == 0, json.lengthProperty()));
+        Button copy = action("Copy schema", ViewerIcon.COPY, () -> copy(sql.isSelected() ? ddl.getText() : formatted));
+        copy.disableProperty().bind(javafx.beans.binding.Bindings.createBooleanBinding(
+                () -> (sql.isSelected() ? ddl : json).getLength() == 0,
+                sql.selectedProperty(), ddl.lengthProperty(), json.lengthProperty()));
         Region space = new Region();
         HBox.setHgrow(space, Priority.ALWAYS);
-        HBox controls = new HBox(2, fields, source, space, expand, collapse, copy);
+        HBox controls = new HBox(2, fields, source, sql, space, expand, collapse, copy);
         controls.getStyleClass().add("schema-controls");
 
         VBox.setMargin(search, new javafx.geometry.Insets(0, 9, 6, 9));
@@ -98,7 +114,55 @@ final class SchemaExplorer extends VBox {
         }
         jsonPane.visibleProperty().bind(source.selectedProperty());
         jsonPane.managedProperty().bind(jsonPane.visibleProperty());
-        getChildren().addAll(controls, browser, jsonPane);
+        var sqlPane = new VirtualizedScrollPane<>(ddl);
+        sqlPane.setMinSize(0, 0);
+        VBox.setVgrow(sqlPane, Priority.ALWAYS);
+        sqlPane.visibleProperty().bind(sql.selectedProperty());
+        sqlPane.managedProperty().bind(sqlPane.visibleProperty());
+        getChildren().addAll(controls, browser, jsonPane, sqlPane);
+    }
+
+    private void generateSql() {
+        Path input = file;
+        ddl.setPlaceholder(new Label("Reading schema…"));
+        var work = new Task<String>() {
+            @Override protected String call() throws Exception {
+                String name = input.getFileName().toString();
+                int dot = name.lastIndexOf('.');
+                try (var engine = new DuckDbFilterEngine(input)) {
+                    return engine.createTableSql(dot > 0 ? name.substring(0, dot) : name);
+                }
+            }
+        };
+        generation = work;
+        work.setOnSucceeded(event -> {
+            if (generation != work) return;
+            generation = null;
+            ddl.replaceText(work.getValue());
+            ddl.setStyleSpans(0, FilterSyntax.highlightDdl(work.getValue()));
+            ddl.getUndoManager().forgetHistory();
+            ddl.moveTo(0);
+        });
+        work.setOnFailed(event -> {
+            if (generation != work) return;
+            generation = null;
+            var message = new Label("Cannot generate SQL. " + work.getException().getMessage());
+            message.setWrapText(true);
+            ddl.setPlaceholder(message);
+        });
+        var worker = new Thread(work, "schema-sql");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void resetSql(Path input) {
+        if (generation != null) generation.cancel();
+        generation = null;
+        if (sql.isSelected()) fields.setSelected(true);
+        ddl.clear();
+        ddl.getUndoManager().forgetHistory();
+        file = input;
+        sql.setVisible(input != null);
     }
 
     void updateHighlight() {
@@ -111,6 +175,7 @@ final class SchemaExplorer extends VBox {
     }
 
     void clear() {
+        resetSql(null);
         formatted = "";
         json.clear();
         json.getUndoManager().forgetHistory();
@@ -120,7 +185,8 @@ final class SchemaExplorer extends VBox {
         filter("");
     }
 
-    void load(String raw) {
+    void load(String raw, Path input) {
+        resetSql(input);
         var parsed = JsonParser.parseString(raw);
         formatted = new GsonBuilder().setPrettyPrinting().serializeNulls().disableHtmlEscaping().create().toJson(parsed);
         renderJson(json, formatted);

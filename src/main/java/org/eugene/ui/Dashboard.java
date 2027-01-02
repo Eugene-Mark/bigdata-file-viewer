@@ -55,7 +55,9 @@ public class Dashboard {
         String format = lower.endsWith("orc") ? "ORC" : lower.endsWith("avro") ? "Avro" : "Parquet";
         summary.setText(String.format(Locale.US, "%s    |    %,d rows    |    %,d columns%s",
                 format, rows, meta.getColumn(), localSize(source)));
-        schema.load(json);
+        var uri = source.toUri();
+        boolean local = uri.getAuthority() == null && (uri.getScheme() == null || "file".equals(uri.getScheme()));
+        schema.load(json, local && meta.getParquetLayout() != null ? java.nio.file.Path.of(uri.getPath()) : null);
     }
 
     static String localSize(Path source) {

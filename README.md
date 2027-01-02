@@ -23,10 +23,10 @@ Open **Parquet, ORC and Avro** files on macOS, Windows and Linux. Browse records
 | [Explore a schema][schema] | Search the field tree or select part of the formatted JSON schema. |
 | [Inspect a cell][cell] | Double-click a value to explore arrays, structs and maps. Copy a path or switch between hex and Base64 for local Parquet bytes. |
 | [Inspect a Parquet file][layout] | Explore row groups, column chunks, footer fields and custom metadata. |
-| [Export rows][export] | Save CSV, JSON, JSON Lines or Excel. Choose rows and columns independently. |
+| [Export rows][export] | Save CSV, JSON, JSON Lines, Excel or Parquet. Choose rows and columns independently. |
 | [Customize the workspace][keys] | Switch light and dark themes, toggle panels and use keyboard shortcuts. |
 
-**Format support** — On-demand paging and JSON, JSON Lines and Excel export require a local Parquet file. Remote sources, ORC and Avro can load the full dataset and support CSV export.
+**Format support** — Local Parquet files support on-demand paging, DuckDB CREATE TABLE generation and export to JSON, JSON Lines, Excel and Parquet. Remote sources, ORC and Avro can load the full dataset and support CSV export.
 
 ## Installation
 

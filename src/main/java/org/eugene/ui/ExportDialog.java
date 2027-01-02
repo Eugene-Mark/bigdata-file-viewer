@@ -1,5 +1,6 @@
 package org.eugene.ui;
 
+import org.eugene.core.parquet.ParquetCompression;
 import javafx.concurrent.Task;
 import java.util.prefs.Preferences;
 import javafx.beans.binding.Bindings;
@@ -67,7 +68,7 @@ final class ExportDialog {
 
         var format = new ComboBox<Format>();
         format.getItems().add(Format.CSV);
-        if (typed) format.getItems().addAll(Format.JSON, Format.JSONL, Format.XLSX);
+        if (typed) format.getItems().addAll(Format.JSON, Format.JSONL, Format.XLSX, Format.PARQUET);
         format.setValue(Format.CSV);
         var rows = new ComboBox<String>();
         rows.getItems().add(String.format(Locale.US, filtered ? "All matches (%,d)" : "All rows (%,d)", size));
@@ -106,10 +107,23 @@ final class ExportDialog {
             return total == 1 ? "1 sheet with a frozen header"
                     : String.format(Locale.US, "%,d sheets. Consider CSV or JSONL.", total);
         }, rows.valueProperty()));
-        var options = new StackPane(csv, pretty, lines, sheets);
+        var parquet = new ComboBox<ParquetCompression>();
+        parquet.getItems().setAll(ParquetCompression.values());
+        parquet.setValue(ParquetCompression.SNAPPY);
+        parquet.setAccessibleText("Compression");
+        parquet.visibleProperty().bind(format.valueProperty().isEqualTo(Format.PARQUET));
+        var options = new StackPane(csv, pretty, lines, sheets, parquet);
         options.setAlignment(Pos.CENTER_LEFT);
-        var optionLabel = new Label();
-        optionLabel.textProperty().bind(Bindings.when(csv.visibleProperty()).then("Delimiter").otherwise("Layout"));
+        // Reserve the widest label before the dialog is sized, including while CSV is selected.
+        var compression = new Label("Compression");
+        compression.visibleProperty().bind(parquet.visibleProperty());
+        var layout = new Label("Layout");
+        layout.visibleProperty().bind(csv.visibleProperty().or(parquet.visibleProperty()).not());
+        var delimiterLabel = new Label("Delimiter");
+        delimiterLabel.visibleProperty().bind(csv.visibleProperty());
+        var optionLabel = new StackPane(delimiterLabel, layout, compression);
+        optionLabel.setAlignment(Pos.CENTER_LEFT);
+        optionLabel.setMinWidth(StackPane.USE_PREF_SIZE);
         separator.setAccessibleText("Delimiter");
 
         var form = new GridPane();
@@ -122,7 +136,7 @@ final class ExportDialog {
         format.setAccessibleText("Format");
         rows.setAccessibleText("Rows");
         fields.setAccessibleText("Columns");
-        for (var combo : List.of(format, rows, fields)) combo.setPrefWidth(282);
+        for (var combo : List.of(format, rows, fields, parquet)) combo.setPrefWidth(282);
         pane.setContent(form);
         var save = new ButtonType("Save as…", ButtonBar.ButtonData.OK_DONE);
         pane.getButtonTypes().addAll(save, ButtonType.CANCEL);
@@ -133,7 +147,7 @@ final class ExportDialog {
             return new Options(format.getValue(), current ? page.from() : 0,
                     current ? page.to() - page.from() : size,
                     fields.getSelectionModel().getSelectedIndex() == 1 ? visible : columns,
-                    separator.getText(), header.isSelected(), pretty.isSelected());
+                    separator.getText(), header.isSelected(), pretty.isSelected(), parquet.getValue());
         });
         return dialog.showAndWait().orElse(null);
     }

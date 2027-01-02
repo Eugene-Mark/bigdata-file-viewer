@@ -59,7 +59,6 @@ final class BinaryPreview {
         var text = new TextArea();
         text.setEditable(false);
         text.setWrapText(true);
-        text.getStyleClass().add("schema");
         text.setAccessibleText("Binary value");
         var image = new ImageView();
         image.setPreserveRatio(true);
@@ -85,11 +84,14 @@ final class BinaryPreview {
             if (current == null) { modes.selectToggle(old); return; }
             copy.setDisable(current == picture);
             if (current == picture) return;
+            text.getStyleClass().removeAll("schema", "cell-text", "cell-hint");
             try {
                 String content = current == raw ? hex : current == base ? Base64.getEncoder().encodeToString(bytes) : utf8(bytes);
+                text.getStyleClass().add(current == utf ? "cell-text" : "schema");
                 text.setText(content.length() > 65536 ? content.substring(0, 65536) + "… (preview)" : content);
                 copy.setOnAction(e -> ExplorerSupport.copy(content));
             } catch (CharacterCodingException invalid) {
+                text.getStyleClass().add("cell-hint");
                 text.setText("Not valid UTF-8. Use Hex or Base64 to inspect the bytes.");
                 copy.setDisable(true);
             }
