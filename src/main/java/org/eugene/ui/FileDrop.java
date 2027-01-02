@@ -8,7 +8,6 @@ import javafx.scene.input.TransferMode;
 
 import java.io.File;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Consumer;
 
 final class FileDrop {
@@ -40,13 +39,12 @@ final class FileDrop {
     }
 
     static String validate(List<File> files) {
-        if (files.size() != 1) return "Drop one file at a time.";
+        if (files.size() != 1) return "Drop one file or folder at a time.";
         File file = files.get(0);
-        if (file.isDirectory()) return "Drop a file instead of a folder.";
+        if (file.isDirectory() && file.canRead()) return null;
         if (!file.isFile() || !file.canRead()) return "Cannot read " + file.getName();
-        String name = file.getName().toLowerCase(Locale.ROOT);
-        if (name.endsWith(".parquet") || name.endsWith(".avro") || name.endsWith(".orc")
-                || !name.contains(".")) return null;
+        String name = file.getName();
+        if (FolderIndex.supported(name) || !name.contains(".")) return null;
         return "Choose a Parquet, ORC or Avro file.";
     }
 }

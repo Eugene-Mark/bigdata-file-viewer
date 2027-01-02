@@ -220,6 +220,15 @@ public class Table {
         current.setDisable(false);
     }
 
+    private final Label emptyHint = new Label("Drop a file or folder here, or choose Open File or Open Folder");
+
+    void bindFolderHint(javafx.beans.value.ObservableBooleanValue showing) {
+        emptyHint.setWrapText(true);
+        emptyHint.textProperty().bind(Bindings.when(showing)
+                .then("Select a file on the left to view its data")
+                .otherwise("Drop a file or folder here, or choose Open File or Open Folder"));
+    }
+
     public void clear() {
         resetFilter();
         statistics.load(null, List.of());
@@ -228,7 +237,7 @@ public class Table {
         initTable();
         rows = null;
         start = page = requested = 0;
-        grid.setPlaceholder(new Label("Drop a Parquet, ORC or Avro file here, or choose File → Open File…"));
+        grid.setPlaceholder(emptyHint);
     }
 
     void choosePageSize(Window owner) {

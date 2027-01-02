@@ -28,12 +28,12 @@ public class FXApplication extends Application {
         stage.getIcons().add(new Image(getClass().getResourceAsStream("/icons8-owl-64.png")));
         stage.setTitle("Bigdata File Viewer");
         Renderer renderer = new Renderer(stage);
-        renderer.initUI();
+        var main = renderer.initUI();
         stage.show();
         var args = getParameters().getUnnamed();
         if (args.size() == 1 && !args.get(0).startsWith("-")) {
             var file = new java.io.File(args.get(0));
-            if (file.isFile()) javafx.application.Platform.runLater(() -> renderer.openLocalFile(file));
+            if (file.isFile() || file.isDirectory()) javafx.application.Platform.runLater(() -> main.open(file));
         }
     }
 }

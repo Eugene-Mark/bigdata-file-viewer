@@ -16,6 +16,13 @@ public class Main {
     private final Stage stage;
     private final Table table;
     private final Dashboard dashboard;
+    private FolderExplorer files;
+    private Renderer renderer;
+
+    public void open(java.io.File file) {
+        if (file.isDirectory()) files.open(file.toPath());
+        else if (renderer.openLocalFile(file)) files.close();
+    }
 
     public Main(Stage stage, Table table, Dashboard dashboard) {
         this.stage = stage;
@@ -36,7 +43,10 @@ public class Main {
         grid.setAlignment(javafx.geometry.Pos.CENTER);
         table.setVBox(grid);
 
-        CustomizedMenuBar menu = new CustomizedMenuBar(stage, renderer, table);
+        this.renderer = renderer;
+        files = new FolderExplorer(stage, renderer);
+        table.bindFolderHint(files.toggle.selectedProperty());
+        CustomizedMenuBar menu = new CustomizedMenuBar(stage, renderer, table, files);
         Dock workspace = new Dock(grid);
         var schema = workspace.addTool("Schema Explorer", "Schema Explorer", dashboard.schema(),
                 ViewerIcon.SCHEMA);
@@ -48,11 +58,22 @@ public class Main {
             if (selected) dashboard.schema().updateHighlight();
             else table.highlightColumn(null);
         });
-        VBox.setVgrow(workspace, Priority.ALWAYS);
+        var layout = new SplitPane(workspace);
+        SplitPane.setResizableWithParent(files, false);
+        files.toggle.selectedProperty().addListener((o, old, selected) -> {
+            if (selected) {
+                layout.getItems().add(0, files);
+                layout.setDividerPosition(0, layout.getWidth() > 0 ? files.getPrefWidth() / layout.getWidth() : .22);
+            } else {
+                if (files.getWidth() > 0) files.setPrefWidth(files.getWidth());
+                layout.getItems().remove(files);
+            }
+        });
+        VBox.setVgrow(layout, Priority.ALWAYS);
         var toolbar = menu.createToolbar(schema, inspector, statistics);
         schema.setSelected(true);
-        root.getChildren().addAll(menu, toolbar, workspace, dashboard.statusBar());
-        FileDrop.install(root, renderer::openLocalFile);
+        root.getChildren().addAll(menu, toolbar, layout, dashboard.statusBar());
+        FileDrop.install(root, this::open);
     }
 
     /** A single optional right pane. Keep tool instances alive while switching. */
