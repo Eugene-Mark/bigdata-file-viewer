@@ -11,7 +11,7 @@
     <dependency>
       <groupId>org.eugene</groupId>
       <artifactId>BigdataFileViewer</artifactId>
-      <version>1.5</version>
+      <version>1.6</version>
       <classifier>jar-with-dependencies</classifier>
       <exclusions>
         <exclusion><groupId>*</groupId><artifactId>*</artifactId></exclusion>

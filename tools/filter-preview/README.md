@@ -5,7 +5,7 @@ JAR, including the native DuckDB JDBC driver, without starting JavaFX.
 
 ```sh
 mvn -Dtest=DuckDbFilterEngineTest package
-java -cp target/BigdataFileViewer-1.5-jar-with-dependencies.jar tools/filter-preview/FilterPreview.java docs/samples/orders-nested.parquet "TRUE"
+java -cp target/BigdataFileViewer-1.6-jar-with-dependencies.jar tools/filter-preview/FilterPreview.java docs/samples/orders-nested.parquet "TRUE"
 ```
 
 Replace the path and condition to test another local file. Supply a predicate
@@ -34,7 +34,7 @@ Append one or more **one-based** page numbers to build a single index and
 read those pages in the requested order. Omit page numbers for preview only.
 
 ```sh
-java -cp target/BigdataFileViewer-1.5-jar-with-dependencies.jar tools/filter-preview/FilterPreview.java docs/samples/orders-nested.parquet "TRUE" 1 2 1
+java -cp target/BigdataFileViewer-1.6-jar-with-dependencies.jar tools/filter-preview/FilterPreview.java docs/samples/orders-nested.parquet "TRUE" 1 2 1
 ```
 
 Call `engine.index(condition)` once on a worker thread. The returned result
@@ -56,7 +56,7 @@ preview arrives, waits for the replacement index, jumps to its last page
 when available, clears the result and closes the file.
 
 ```sh
-java -cp target/BigdataFileViewer-1.5-jar-with-dependencies.jar tools/filter-preview/SessionDemo.java docs/samples/orders-nested.parquet "TRUE" "FALSE"
+java -cp target/BigdataFileViewer-1.6-jar-with-dependencies.jar tools/filter-preview/SessionDemo.java docs/samples/orders-nested.parquet "TRUE" "FALSE"
 ```
 
 Create one `FilterSession` per open file on the owner thread. Supply a FIFO
@@ -79,7 +79,7 @@ snapshot listener. Call apply, page, cancel and close on that same thread.
 Run on a desktop with JDK 17. An optional file path opens the file at startup.
 
 ```sh
-java -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar docs/samples/orders-nested.parquet
+java -jar target/BigdataFileViewer-1.6-jar-with-dependencies.jar docs/samples/orders-nested.parquet
 ```
 
 1. Open a local Parquet file. Enter `TRUE` and press
