@@ -66,6 +66,8 @@ java -Xmx1g -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar</code></
 <ul>
 <li><strong>Jump to a page.</strong> Enter the page number below the grid and press Enter. Use the arrows for first, previous, next and last.</li>
 <li><strong>Adjust page size.</strong> Use the dropdown or <strong>View → Rows per Page…</strong>. The new page includes the first row you were viewing.</li>
+<li><strong>Sort a local Parquet file.</strong> Click a column header to sort all rows or all filter matches. Click again for descending order and a third time for file order. Sorting uses the underlying values, keeps equal values in file order and places nulls last in both directions. Right-click to format the column.</li>
+<li>Sorted and filtered results show 100 rows per page. Large sorts can use temporary disk space. Choose <strong>Cancel</strong> to stop sorting, or <strong>Clear</strong> to reset both the filter and sort once complete.</li>
 <li><strong>Choose columns.</strong> Open <strong>View → Select Columns…</strong>. Search by column name, check the fields you need and choose <strong>Apply</strong>. Select All and Deselect All affect the matches. Drag a column header to reorder it. Opening another file restores all columns.</li>
 </ul>
 <p class="callout">ORC, Avro and remote files can load the entire dataset into memory. For a large remote Parquet file, download a local copy and open it.</p>
@@ -98,7 +100,7 @@ java -Xmx1g -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar</code></
 <li>Choose a format. Use CSV for a flat table, JSON for one array of records, JSON Lines for one object per line Excel for a workbook or Parquet for typed data.</li>
 <li>Select <strong>All rows</strong> or <strong>Current page</strong>. With a filter applied, choose <strong>All matches</strong> or the current page of matches. The page is the one on screen when the dialog opens.</li>
 <li>Choose <strong>All columns</strong> for the original file order. <strong>Selected columns</strong> appears after hiding or reordering columns and follows the grid order. Highlighting cells does not change the export.</li>
-<li>Choose <strong>Save as…</strong> and a destination. Rows are written incrementally in source order. Allow disk space for a temporary file beside the destination. A successful export replaces the destination. Cancellation or failure discards the temporary file.</li>
+<li>Choose <strong>Save as…</strong> and a destination. Exports follow the active sort order, even if the sort column is hidden. Otherwise they follow file order. Allow disk space for a temporary file beside the destination. A successful export replaces the destination. Cancellation or failure discards the temporary file.</li>
 </ol>
 <a href="../images/excel.png"><img loading="lazy" src="../images/excel.png" alt="Excel export with all columns selected and a single sheet"></a>
 <details><summary>Parquet output</summary>

@@ -114,6 +114,8 @@ final class StatisticsPane extends ScrollPane {
     }
 
     void filter(FilterSession.Snapshot event) {
+        // Changing order alone leaves the population and its statistics unchanged.
+        if (event.sort() != null && event.expression().equals(predicate)) return;
         switch (event.state()) {
             case PREVIEWING, FAILED -> {
                 predicate = null;
@@ -121,7 +123,7 @@ final class StatisticsPane extends ScrollPane {
                 session.cancel();
                 metrics.getChildren().clear();
                 scope.setText(event.state() == FilterSession.State.FAILED
-                        ? "Fix or clear the filter to see statistics." : "Waiting for filter…");
+                        ? "Fix or clear the filter to see statistics." : event.sort() == null ? "Waiting for filter…" : "Waiting for sort…");
             }
             case READY, CANCELLED -> {
                 if (event.expression().equals(predicate)) return;

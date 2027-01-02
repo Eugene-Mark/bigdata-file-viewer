@@ -19,10 +19,15 @@ import java.util.StringJoiner;
 public final class DuckDbFilterEngine implements AutoCloseable {
     public static final int PREVIEW_ROWS = 100;
 
-    /** Detached display values. SQL NULL stays null even when a string contains the text "NULL". */
-    public record Preview(List<String> columns, List<List<String>> rows) {
+    /** Only sorted pages carry their bounded list of physical row ids for typed page exports. */
+    public record Preview(List<String> columns, List<List<String>> rows, List<Long> sourceRows) {
+        public Preview(List<String> columns, List<List<String>> rows) {
+            this(columns, rows, List.of());
+        }
+
         public Preview {
             columns = List.copyOf(columns);
+            sourceRows = List.copyOf(sourceRows);
             rows = rows.stream().map(row -> Collections.unmodifiableList(new ArrayList<>(row))).toList();
         }
     }
@@ -33,26 +38,33 @@ public final class DuckDbFilterEngine implements AutoCloseable {
     private final List<String> types = new ArrayList<>();
     private final String projection;
     private final String rowId;
+    private final ColumnSort sort;
+    private final Path workspace;
 
     public DuckDbFilterEngine(Path file) throws IOException, SQLException {
-        this(file, null);
+        this(file, null, null);
     }
 
-    DuckDbFilterEngine(Path file, Path output) throws IOException, SQLException {
+    DuckDbFilterEngine(Path file, Path output, ColumnSort sort) throws IOException, SQLException {
         Path path = file.toRealPath();
         if (!Files.isRegularFile(path)) throw new IOException("Expected a local Parquet file: " + path);
+        this.sort = sort;
         var config = new Properties();
         config.setProperty(DuckDBDriver.JDBC_STREAM_RESULTS, "true");
         // Load the driver explicitly because packaging can change JDBC service discovery.
         connection = new DuckDBDriver().connect("jdbc:duckdb:", config);
+        Path directory = null;
         try {
+            if (sort != null) directory = Files.createTempDirectory("bdf-sort-").toRealPath();
+            workspace = directory;
             String literal = configure(path, output);
             filters = new FilterExpression(connection);
             projection = displayProjection();
             rowId = createNumberedView(literal);
-        } catch (SQLException | RuntimeException | Error failure) {
+            if (sort != null && !columns.contains(sort.column())) throw new SQLException("Unknown sort column.");
+        } catch (IOException | SQLException | RuntimeException | Error failure) {
             try {
-                connection.close();
+                close(directory);
             } catch (SQLException cleanup) {
                 failure.addSuppressed(cleanup);
             }
@@ -73,13 +85,18 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         try (var stmt = connection.createStatement()) {
             stmt.execute("SET threads = 2");
             stmt.execute("SET memory_limit = '256MB'");
-            stmt.execute("SET temp_directory = ''");
+            if (workspace == null) {
+                stmt.execute("SET temp_directory = ''");
+            } else {
+                stmt.execute("SET temp_directory = " + literal(workspace.resolve("spill")));
+                stmt.execute("SET allowed_directories = [" + literal(workspace) + "]");
+            }
             stmt.execute("SET preserve_insertion_order = true");
             stmt.execute("SET TimeZone = 'UTC'");
             stmt.execute("SET ieee_floating_point_ops = false"); // Return NULL on division by zero.
             stmt.execute("SET autoinstall_known_extensions = false");
             stmt.execute("SET autoload_known_extensions = false");
-            // Allow only the input and optional export staging file before disabling external access and locking the configuration.
+            // No access outside the input, optional staged export and private sort workspace.
             String paths = output == null ? literal : literal + ", " + literal(output);
             stmt.execute("SET allowed_paths = [" + paths + "]");
             stmt.execute("SET enable_external_access = false");
@@ -138,13 +155,15 @@ public final class DuckDbFilterEngine implements AutoCloseable {
     }
 
     long copyParquet(Path output, List<String> selected, String predicate, long offset, long count,
-                     boolean all, ParquetCompression compression, FilterTask task) throws SQLException {
+                     boolean all, List<Long> pageIds, ParquetCompression compression, FilterTask task) throws SQLException {
         var fields = new StringJoiner(", ");
         selected.forEach(name -> fields.add(identifier(name)));
-        String where = predicate.isEmpty() ? "" : filters.where(connection, predicate);
-        String range = all ? "" : " LIMIT " + count + " OFFSET " + offset;
+        // Deep OFFSET after ORDER BY can build a heap as large as the entire result.
+        boolean indexedPage = !all && !pageIds.isEmpty();
+        String from = indexedPage ? pageSource(pageIds) : source(predicate);
+        String range = all || indexedPage ? "" : " LIMIT " + count + " OFFSET " + offset;
         // RowExporter already stages the file. A second temporary path is outside the allowlist.
-        String sql = "COPY (SELECT " + fields + " FROM bdf_input" + where + range + ") TO "
+        String sql = "COPY (SELECT " + fields + from + range + ") TO "
                 + literal(output) + " (FORMAT PARQUET, USE_TMP_FILE false, COMPRESSION " + compression.name() + ","
                 + " ROW_GROUP_SIZE 16384, RETURN_STATS)";
         try (var stmt = connection.createStatement()) {
@@ -221,10 +240,63 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         }
     }
 
+    private String orderBy() {
+        return " ORDER BY bdf_input." + identifier(sort.column())
+                + (sort.descending() ? " DESC" : " ASC") + " NULLS LAST, bdf_input." + rowId;
+    }
+
+    private String source(String expression) throws SQLException {
+        String where = expression.isEmpty() ? "" : filters.where(connection, expression);
+        if (sort == null) return " FROM bdf_input" + where;
+        // Bind the user predicate against the original schema before exposing the internal row id.
+        if (!where.isEmpty()) {
+            try (var stmt = connection.createStatement()) {
+                stmt.execute("EXPLAIN SELECT * FROM bdf_input" + where);
+            }
+        }
+        return " FROM bdf_numbered AS bdf_input" + where + orderBy();
+    }
+
+    private Result sortedIndex(String expression, FilterTask task) throws SQLException {
+        String sql = "CREATE TEMP TABLE bdf_order AS SELECT " + rowId + " AS id" + source(expression);
+        try (var stmt = connection.createStatement()) {
+            task.attach(stmt);
+            try {
+                stmt.execute(sql);
+                task.check();
+                try (var rs = stmt.executeQuery("SELECT count(*) FROM bdf_order")) {
+                    rs.next();
+                    return new Result(null, rs.getLong(1));
+                }
+            } finally {
+                task.detach();
+            }
+        }
+    }
+
+    // DuckDB assigns contiguous rowids in the insertion order of the sorted query.
+    private long[] sortedIds(long offset, int length, FilterTask task) throws SQLException {
+        var ids = new long[length];
+        String sql = "SELECT id FROM bdf_order WHERE rowid BETWEEN " + offset + " AND "
+                + (offset + length - 1) + " ORDER BY rowid";
+        try (var stmt = connection.createStatement()) {
+            task.attach(stmt);
+            try (var rs = stmt.executeQuery(sql)) {
+                for (int i = 0; i < length; i++) {
+                    if (!rs.next()) throw new SQLException("Incomplete sort index.");
+                    ids[i] = rs.getLong(1);
+                }
+            } finally {
+                task.detach();
+            }
+        }
+        return ids;
+    }
+
     /** One ordered scan, independent of the browsing connection and page index. */
     void stream(String expression, FilterTask task, ExportRows.Sink<List<String>> sink)
             throws SQLException, IOException {
-        String sql = "SELECT " + projection + " FROM bdf_input" + filters.where(connection, expression);
+        String sql = "SELECT " + projection + source(expression);
         try (var stmt = connection.createStatement()) {
             task.attach(stmt);
             try (var rs = stmt.executeQuery(sql)) {
@@ -254,7 +326,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         String query = "SELECT * FROM bdf_input" + filters.where(connection, expression);
         // Filter on native types before formatting the preview. Discard failed statements.
         String sql = "SELECT " + projection + " FROM (" + query + "\n LIMIT " + PREVIEW_ROWS + ") AS hits";
-        return read(sql, task);
+        return read(sql, task, List.of());
     }
 
     /** Scan matching row numbers once. The file must remain unchanged while the engine is open. */
@@ -264,6 +336,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
 
     Result index(String expression, FilterTask task) throws SQLException {
         task.check();
+        if (sort != null) return sortedIndex(expression, task);
         String where = filters.where(connection, expression);
         var builder = new MatchIndex.Builder();
         try (var stmt = connection.createStatement()) {
@@ -281,16 +354,22 @@ public final class DuckDbFilterEngine implements AutoCloseable {
             }
         }
         task.check();
-        return new Result(builder.build(task));
+        var matches = builder.build(task);
+        return new Result(matches, matches.count());
     }
 
     /** Bound to this engine's connection. Pages are one-based, with at most 100 rows. */
     public final class Result {
         private final MatchIndex matches;
 
-        private Result(MatchIndex matches) { this.matches = matches; }
+        private final long count;
 
-        public long count() { return matches.count(); }
+        private Result(MatchIndex matches, long count) {
+            this.matches = matches;
+            this.count = count;
+        }
+
+        public long count() { return count; }
 
         public long pageCount() { return count() == 0 ? 0 : 1 + (count() - 1) / PREVIEW_ROWS; }
 
@@ -302,20 +381,32 @@ public final class DuckDbFilterEngine implements AutoCloseable {
             task.check();
             if (number < 1) throw new IllegalArgumentException("Pages start at 1");
             if (number > pageCount()) return new Preview(columns, List.of());
-            long[] ids = matches.rows((number - 1) * PREVIEW_ROWS, PREVIEW_ROWS);
-            var values = new StringJoiner(",");
-            for (long id : ids) values.add(Long.toString(id));
-            // The range skips unrelated row groups, IN selects exact rows, and ORDER BY restores file order.
-            String sql = "SELECT " + projection + " FROM bdf_numbered WHERE " + rowId
-                    + " BETWEEN " + ids[0] + " AND " + ids[ids.length - 1]
-                    + " AND " + rowId + " IN (" + values + ") ORDER BY " + rowId;
-            Preview page = read(sql, task);
+            long offset = (number - 1) * PREVIEW_ROWS;
+            long[] ids = sort == null ? matches.rows(offset, PREVIEW_ROWS)
+                    : sortedIds(offset, (int) Math.min(count - offset, PREVIEW_ROWS), task);
+            var pageIds = java.util.Arrays.stream(ids).boxed().toList();
+            Preview page = read("SELECT " + projection + pageSource(pageIds), task,
+                    sort == null ? List.of() : pageIds);
             if (page.rows().size() != ids.length) throw new SQLException("Incomplete page. Reopen the file.");
             return page;
         }
     }
 
-    private Preview read(String sql, FilterTask task) throws SQLException {
+    private String pageSource(List<Long> ids) {
+        var values = new StringJoiner(",");
+        long min = ids.get(0), max = ids.get(0);
+        for (long id : ids) {
+            values.add(Long.toString(id));
+            min = Math.min(min, id);
+            max = Math.max(max, id);
+        }
+        // Restrict the scan to indexed rows, then restore the same total order within the page.
+        return " FROM bdf_numbered AS bdf_input WHERE " + rowId
+                + " BETWEEN " + min + " AND " + max + " AND " + rowId + " IN (" + values + ")"
+                + (sort == null ? " ORDER BY " + rowId : orderBy());
+    }
+
+    private Preview read(String sql, FilterTask task, List<Long> ids) throws SQLException {
         var rows = new ArrayList<List<String>>(PREVIEW_ROWS);
         try (var stmt = connection.createStatement()) {
             task.attach(stmt);
@@ -328,11 +419,25 @@ public final class DuckDbFilterEngine implements AutoCloseable {
                 task.detach();
             }
         }
-        return new Preview(columns, rows);
+        return new Preview(columns, rows, ids);
     }
 
     @Override
     public void close() throws SQLException {
-        connection.close();
+        close(workspace);
+    }
+
+    private void close(Path directory) throws SQLException {
+        try {
+            connection.close();
+        } finally {
+            if (directory != null) {
+                try (var paths = Files.walk(directory)) {
+                    for (var path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
+                } catch (IOException ex) {
+                    throw new SQLException("Could not remove sort workspace", ex);
+                }
+            }
+        }
     }
 }
