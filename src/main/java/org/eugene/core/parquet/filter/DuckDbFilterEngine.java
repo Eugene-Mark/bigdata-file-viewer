@@ -34,6 +34,10 @@ public final class DuckDbFilterEngine implements AutoCloseable {
     private final String rowId;
 
     public DuckDbFilterEngine(Path file) throws IOException, SQLException {
+        this(file, null);
+    }
+
+    DuckDbFilterEngine(Path file, Path output) throws IOException, SQLException {
         Path path = file.toRealPath();
         if (!Files.isRegularFile(path)) throw new IOException("Expected a local Parquet file: " + path);
         var config = new Properties();
@@ -41,7 +45,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         // Load the driver explicitly because packaging can change JDBC service discovery.
         connection = new DuckDBDriver().connect("jdbc:duckdb:", config);
         try {
-            String literal = configure(path);
+            String literal = configure(path, output);
             filters = new FilterExpression(connection);
             projection = displayProjection();
             rowId = createNumberedView(literal);
@@ -55,8 +59,16 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         }
     }
 
-    private String configure(Path path) throws SQLException {
-        String literal = "'" + path.toString().replace("'", "''") + "'";
+    private static String literal(Path path) {
+        return "'" + path.toString().replace("'", "''") + "'";
+    }
+
+    private static String identifier(String name) {
+        return "\"" + name.replace("\"", "\"\"") + "\"";
+    }
+
+    private String configure(Path path, Path output) throws SQLException {
+        String literal = literal(path);
         try (var stmt = connection.createStatement()) {
             stmt.execute("SET threads = 2");
             stmt.execute("SET memory_limit = '256MB'");
@@ -66,8 +78,9 @@ public final class DuckDbFilterEngine implements AutoCloseable {
             stmt.execute("SET ieee_floating_point_ops = false"); // Return NULL on division by zero.
             stmt.execute("SET autoinstall_known_extensions = false");
             stmt.execute("SET autoload_known_extensions = false");
-            // Allow only the selected file before disabling external access and locking the configuration.
-            stmt.execute("SET allowed_paths = [" + literal + "]");
+            // Allow only the input and optional export staging file before disabling external access and locking the configuration.
+            String paths = output == null ? literal : literal + ", " + literal(output);
+            stmt.execute("SET allowed_paths = [" + paths + "]");
             stmt.execute("SET enable_external_access = false");
             stmt.execute("SET lock_configuration = true");
             stmt.execute("CREATE VIEW bdf_input AS SELECT * FROM read_parquet("
@@ -99,7 +112,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
                 String type = schema.getString(2);
                 columns.add(name);
                 types.add(type);
-                String column = "\"" + name.replace("\"", "\"\"") + "\"";
+                String column = identifier(name);
                 // Format timestamps in SQL to avoid a second conversion to the JVM time zone.
                 String value;
                 if (type.startsWith("STRUCT(") || type.startsWith("MAP(") || type.endsWith("]")) {
@@ -115,6 +128,36 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         return fields.toString();
     }
 
+    public String createTableSql(String name) {
+        var fields = new StringJoiner(",\n", "CREATE TABLE " + identifier(name) + " (\n", "\n);");
+        for (int i = 0; i < columns.size(); i++) {
+            fields.add("    " + identifier(columns.get(i)) + " " + types.get(i));
+        }
+        return fields.toString();
+    }
+
+    long copyParquet(Path output, List<String> selected, String predicate, long offset, long count,
+                     boolean all, FilterTask task) throws SQLException {
+        var fields = new StringJoiner(", ");
+        selected.forEach(name -> fields.add(identifier(name)));
+        String where = predicate.isEmpty() ? "" : filters.where(connection, predicate);
+        String range = all ? "" : " LIMIT " + count + " OFFSET " + offset;
+        // RowExporter already stages the file. A second temporary path is outside the allowlist.
+        String sql = "COPY (SELECT " + fields + " FROM bdf_input" + where + range + ") TO "
+                + literal(output) + " (FORMAT PARQUET, USE_TMP_FILE false, COMPRESSION ZSTD,"
+                + " ROW_GROUP_SIZE 16384, RETURN_STATS)";
+        try (var stmt = connection.createStatement()) {
+            task.attach(stmt);
+            try (var result = stmt.executeQuery(sql)) {
+                task.check();
+                if (!result.next()) throw new SQLException("Missing Parquet export row count.");
+                return result.getLong("count");
+            } finally {
+                task.detach();
+            }
+        }
+    }
+
     List<String> columnTypes(List<String> expected) throws IOException {
         if (!columns.equals(expected)) throw new IOException("Filter columns changed. Reopen the file.");
         return List.copyOf(types);
@@ -125,7 +168,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         task.check();
         int index = columns.indexOf(name);
         if (index < 0) throw new SQLException("Unknown column. Reopen the file.");
-        String column = "\"" + name.replace("\"", "\"\"") + "\"";
+        String column = identifier(name);
         String type = types.get(index);
         boolean numeric = ColumnStatistics.numeric(type);
         boolean ordered = numeric || type.equals("DATE") || (type.startsWith("TIME") && !type.endsWith("]"));
@@ -164,7 +207,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         task.check();
         int index = columns.indexOf(name);
         if (index < 0 || !types.get(index).equals(stats.type())) throw new SQLException("Column changed.");
-        String column = "\"" + name.replace("\"", "\"\"") + "\"";
+        String column = identifier(name);
         String where = predicate.isEmpty() ? "" : filters.where(connection, predicate);
         String from = " FROM (SELECT " + column + " AS v FROM bdf_input" + where + ") src WHERE v IS NOT NULL";
         try (var stmt = connection.createStatement()) {

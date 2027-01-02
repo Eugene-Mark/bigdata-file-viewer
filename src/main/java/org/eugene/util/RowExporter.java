@@ -25,7 +25,7 @@ public final class RowExporter {
 
     public enum Format {
         CSV("CSV", ".csv"), JSON("JSON", ".json"), JSONL("JSON Lines", ".jsonl"),
-        XLSX("Excel", ".xlsx");
+        XLSX("Excel", ".xlsx"), PARQUET("Parquet", ".parquet");
 
         public final String label;
         public final String extension;
@@ -63,6 +63,13 @@ public final class RowExporter {
         Path input = source.localFile();
         if (input != null && Files.exists(target) && Files.isSameFile(input, target)) {
             throw new IOException("Choose a destination different from the source file.");
+        }
+        if (options.format == Format.PARQUET) {
+            publishFile(target, temp -> {
+                source.writeParquet(temp.toRealPath(), options.offset, options.count, options.columns);
+                progress.accept(options.count);
+            });
+            return;
         }
         publish(target, stream -> {
             var tracker = new Progress(progress);
@@ -157,11 +164,18 @@ public final class RowExporter {
 
     /** Publish only after flush and close succeed. Fail safely on filesystems without atomic move. */
     static void publish(Path target, Output output) throws IOException {
-        Path temp = Files.createTempFile(target.toAbsolutePath().getParent(), ".bdf-export-", ".tmp");
-        try {
-            try (var stream = Files.newOutputStream(temp)) {
+        publishFile(target, file -> {
+            try (var stream = Files.newOutputStream(file)) {
                 output.write(stream);
             }
+        });
+    }
+
+    private static void publishFile(Path target, ExportRows.Sink<Path> output) throws IOException {
+        checkCancelled();
+        Path temp = Files.createTempFile(target.toAbsolutePath().getParent(), ".bdf-export-", ".tmp");
+        try {
+            output.write(temp);
             checkCancelled();
             Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException | RuntimeException | Error failure) {

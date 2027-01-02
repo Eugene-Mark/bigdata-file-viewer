@@ -1,6 +1,7 @@
 package org.eugene.controller;
 
 import org.apache.hadoop.fs.Path;
+import org.eugene.core.parquet.filter.ParquetExport;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -11,6 +12,7 @@ import java.util.Map;
 /** One open file. The table requests a page and exports traverse the full source. */
 public final class ViewerRows implements ExportRows {
     private final Path path;
+    private volatile ParquetExport activeExport;
     private final ParquetPages pages;
     private final List<List<String>> memory;
 
@@ -63,6 +65,23 @@ public final class ViewerRows implements ExportRows {
         if (attrs.size() != source.length() || attrs.lastModifiedTime().toMillis() != source.modified()) {
             throw new IOException("Source file changed. Reopen it before exporting.");
         }
+    }
+
+    @Override public void writeParquet(java.nio.file.Path output, long offset, long count, List<String> columns)
+            throws IOException {
+        if (pages == null) throw new IOException("Parquet export requires a local Parquet file.");
+        var export = new ParquetExport();
+        activeExport = export;
+        try {
+            export.write(this, output, columns, "", offset, count, size());
+        } finally {
+            activeExport = null;
+        }
+    }
+
+    @Override public void cancel() {
+        var export = activeExport;
+        if (export != null) export.cancel();
     }
 
     public void scanDisplay(long offset, long count, Sink<List<String>> sink) throws IOException {

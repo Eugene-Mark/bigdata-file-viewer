@@ -16,5 +16,8 @@ public interface ExportRows {
     Path localFile();
     void scanDisplay(long offset, long count, Sink<List<String>> sink) throws IOException;
     void scanTyped(long offset, long count, List<String> columns, Sink<Map<String, Object>> sink) throws IOException;
+    default void writeParquet(Path output, long offset, long count, List<String> columns) throws IOException {
+        throw new IOException("Parquet export requires a local Parquet file.");
+    }
     default void cancel() {}
 }

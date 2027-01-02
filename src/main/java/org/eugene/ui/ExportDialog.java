@@ -67,7 +67,7 @@ final class ExportDialog {
 
         var format = new ComboBox<Format>();
         format.getItems().add(Format.CSV);
-        if (typed) format.getItems().addAll(Format.JSON, Format.JSONL, Format.XLSX);
+        if (typed) format.getItems().addAll(Format.JSON, Format.JSONL, Format.XLSX, Format.PARQUET);
         format.setValue(Format.CSV);
         var rows = new ComboBox<String>();
         rows.getItems().add(String.format(Locale.US, filtered ? "All matches (%,d)" : "All rows (%,d)", size));
@@ -106,10 +106,14 @@ final class ExportDialog {
             return total == 1 ? "1 sheet with a frozen header"
                     : String.format(Locale.US, "%,d sheets. Consider CSV or JSONL.", total);
         }, rows.valueProperty()));
-        var options = new StackPane(csv, pretty, lines, sheets);
+        var parquet = new Label("Zstandard (ZSTD)");
+        parquet.getStyleClass().add("format-hint");
+        parquet.visibleProperty().bind(format.valueProperty().isEqualTo(Format.PARQUET));
+        var options = new StackPane(csv, pretty, lines, sheets, parquet);
         options.setAlignment(Pos.CENTER_LEFT);
         var optionLabel = new Label();
-        optionLabel.textProperty().bind(Bindings.when(csv.visibleProperty()).then("Delimiter").otherwise("Layout"));
+        optionLabel.textProperty().bind(Bindings.when(csv.visibleProperty()).then("Delimiter")
+                .otherwise(Bindings.when(parquet.visibleProperty()).then("Compression").otherwise("Layout")));
         separator.setAccessibleText("Delimiter");
 
         var form = new GridPane();

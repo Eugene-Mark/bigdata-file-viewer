@@ -34,6 +34,11 @@ public final class FilteredRows implements ExportRows {
     @Override public Path localFile() { return file.localFile(); }
     @Override public void cancel() { task.cancel(); }
 
+    @Override public void writeParquet(Path output, long offset, long count, List<String> columns) throws IOException {
+        if (!snapshot.page().columns().equals(schema)) throw new IOException("Filter schema differs from file.");
+        new ParquetExport(task).write(file, output, columns, snapshot.expression(), offset, count, size());
+    }
+
     @Override public void scanDisplay(long offset, long count, Sink<List<String>> sink) throws IOException {
         scan(offset, count, (row, types) -> sink.write(row));
     }
