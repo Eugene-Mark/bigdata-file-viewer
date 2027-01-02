@@ -11,7 +11,11 @@ public class FilterSyntaxTest {
             "Order Date", "a\"b", "中文", "order", "user.name");
 
     private static void style(String text, String token, String expected) {
-        var spans = FilterSyntax.highlight(text);
+        style(text, token, expected, false);
+    }
+
+    private static void style(String text, String token, String expected, boolean ddl) {
+        var spans = ddl ? FilterSyntax.highlightDdl(text) : FilterSyntax.highlight(text);
         assertEquals(text.length(), spans.length());
         int position = text.indexOf(token);
         for (var span : spans) {
@@ -22,6 +26,18 @@ public class FilterSyntaxTest {
             position -= span.getLength();
         }
         fail(token);
+    }
+
+    @Test public void highlightsGeneratedDdlWithoutTreatingQuotedNamesAsTypes() {
+        String text = "CREATE TABLE \"TABLE\" (\n  \"BIGINT\" DECIMAL(25,4), \"a\"\"b\" STRUCT(id INTEGER[])\n);";
+        style(text, "CREATE", "keyword", true);
+        style(text, "BIGINT", "identifier", true);
+        style(text, "a\"\"b", "identifier", true);
+        style(text, "DECIMAL", "type", true);
+        style(text, "25", "number", true);
+        style(text, "STRUCT", "type", true);
+        style(text, "INTEGER", "type", true);
+        style("BIGINT", "BIGINT", "column");
     }
 
     @Test public void highlightsPredicatesAndLeavesQuotedStringsIntact() {

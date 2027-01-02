@@ -4,6 +4,7 @@ import com.google.gson.JsonParser;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.duckdb.DuckDBDriver;
 import org.eugene.controller.ExportRows;
+import org.eugene.core.parquet.ParquetCompression;
 import org.eugene.controller.ParquetPages;
 import org.eugene.controller.ViewerRows;
 import org.eugene.core.parquet.filter.DuckDbFilterEngine;
@@ -195,6 +196,26 @@ public class FilteredExportTest {
                     assertEquals(2, rs.getInt(3));
                     assertEquals(3456789, rs.getLong(4));
                 }
+            }
+        }
+    }
+
+    @Test public void writesSelectedCompressionToEveryColumnChunk() throws Exception {
+        var target = input.resolveSibling("codec.parquet");
+        var rows = matches("id < 5", 1);
+        try (var db = new DuckDBDriver().connect("jdbc:duckdb:", new Properties());
+             var stmt = db.createStatement()) {
+            for (var codec : ParquetCompression.values()) {
+                var options = new RowExporter.Options(PARQUET, 0, 5, schema, "", false, false, codec);
+                RowExporter.write(target, rows, schema, options, n -> {});
+                try (var rs = stmt.executeQuery("SELECT DISTINCT compression FROM parquet_metadata('"
+                        + target.toString().replace("'", "''") + "')")) {
+                    assertTrue(rs.next());
+                    assertEquals(codec.name(), rs.getString(1));
+                    assertFalse(rs.next());
+                }
+                var pages = new ParquetPages(new org.apache.hadoop.fs.Path(target.toUri()));
+                assertEquals(file.read(0, 5), ViewerRows.paged(pages).read(0, 5));
             }
         }
     }

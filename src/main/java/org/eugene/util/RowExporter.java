@@ -1,5 +1,6 @@
 package org.eugene.util;
 
+import org.eugene.core.parquet.ParquetCompression;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.stream.JsonWriter;
@@ -39,7 +40,12 @@ public final class RowExporter {
     }
 
     public record Options(Format format, long offset, long count, List<String> columns,
-                          String delimiter, boolean header, boolean pretty) {
+                          String delimiter, boolean header, boolean pretty, ParquetCompression compression) {
+        public Options(Format format, long offset, long count, List<String> columns,
+                       String delimiter, boolean header, boolean pretty) {
+            this(format, offset, count, columns, delimiter, header, pretty, ParquetCompression.SNAPPY);
+        }
+
         public Options {
             columns = List.copyOf(columns);
         }
@@ -66,7 +72,7 @@ public final class RowExporter {
         }
         if (options.format == Format.PARQUET) {
             publishFile(target, temp -> {
-                source.writeParquet(temp.toRealPath(), options.offset, options.count, options.columns);
+                source.writeParquet(temp.toRealPath(), options.offset, options.count, options.columns, options.compression);
                 progress.accept(options.count);
             });
             return;

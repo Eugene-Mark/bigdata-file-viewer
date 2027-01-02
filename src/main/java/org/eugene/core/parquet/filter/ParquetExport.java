@@ -1,5 +1,6 @@
 package org.eugene.core.parquet.filter;
 
+import org.eugene.core.parquet.ParquetCompression;
 import org.eugene.controller.ViewerRows;
 
 import java.io.IOException;
@@ -19,7 +20,7 @@ public final class ParquetExport {
     public void cancel() { task.cancel(); }
 
     public void write(ViewerRows file, Path output, List<String> columns, String predicate,
-                      long offset, long count, long total) throws IOException {
+                      long offset, long count, long total, ParquetCompression compression) throws IOException {
         file.verifyUnchanged();
         try (var engine = new DuckDbFilterEngine(file.localFile(), output)) {
             task.check();
@@ -29,7 +30,7 @@ public final class ParquetExport {
             if (!schema.containsAll(columns) || columns.stream().distinct().count() != columns.size()) {
                 throw new IOException("Select valid, unique columns.");
             }
-            long written = engine.copyParquet(output, columns, predicate, offset, count, count == total, task);
+            long written = engine.copyParquet(output, columns, predicate, offset, count, count == total, compression, task);
             task.check();
             if (written != count) throw new IOException("Row count changed. Reopen the file.");
             file.verifyUnchanged();

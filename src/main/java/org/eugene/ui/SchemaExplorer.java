@@ -139,6 +139,7 @@ final class SchemaExplorer extends VBox {
             if (generation != work) return;
             generation = null;
             ddl.replaceText(work.getValue());
+            ddl.setStyleSpans(0, FilterSyntax.highlightDdl(work.getValue()));
             ddl.getUndoManager().forgetHistory();
             ddl.moveTo(0);
         });

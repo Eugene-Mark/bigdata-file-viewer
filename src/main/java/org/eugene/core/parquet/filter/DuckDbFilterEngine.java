@@ -1,5 +1,6 @@
 package org.eugene.core.parquet.filter;
 
+import org.eugene.core.parquet.ParquetCompression;
 import org.duckdb.DuckDBDriver;
 import org.eugene.controller.ExportRows;
 
@@ -137,14 +138,14 @@ public final class DuckDbFilterEngine implements AutoCloseable {
     }
 
     long copyParquet(Path output, List<String> selected, String predicate, long offset, long count,
-                     boolean all, FilterTask task) throws SQLException {
+                     boolean all, ParquetCompression compression, FilterTask task) throws SQLException {
         var fields = new StringJoiner(", ");
         selected.forEach(name -> fields.add(identifier(name)));
         String where = predicate.isEmpty() ? "" : filters.where(connection, predicate);
         String range = all ? "" : " LIMIT " + count + " OFFSET " + offset;
         // RowExporter already stages the file. A second temporary path is outside the allowlist.
         String sql = "COPY (SELECT " + fields + " FROM bdf_input" + where + range + ") TO "
-                + literal(output) + " (FORMAT PARQUET, USE_TMP_FILE false, COMPRESSION ZSTD,"
+                + literal(output) + " (FORMAT PARQUET, USE_TMP_FILE false, COMPRESSION " + compression.name() + ","
                 + " ROW_GROUP_SIZE 16384, RETURN_STATS)";
         try (var stmt = connection.createStatement()) {
             task.attach(stmt);

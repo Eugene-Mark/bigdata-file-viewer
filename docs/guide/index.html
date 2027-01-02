@@ -102,7 +102,7 @@ java -Xmx1g -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar</code></
 </ol>
 <a href="../images/excel.png"><img loading="lazy" src="../images/excel.png" alt="Excel export with all columns selected and a single sheet"></a>
 <details><summary>Parquet output</summary>
-<p>DuckDB writes a new Zstandard-compressed file using the original values, even if the grid displays a number as a date or percentage. Nested fields and binary data remain typed. Physical encodings, row groups and custom file metadata may change. Choose a different destination from the open file.</p>
+<p>Choose Snappy (default), Zstandard (ZSTD), GZIP or Uncompressed. The choice applies to all exported columns, independent of the source compression. DuckDB writes the original values, even if the grid displays a number as a date or percentage. Nested fields and binary data remain typed. Physical encodings, row groups and custom file metadata may change. Choose a different destination from the open file.</p>
 </details>
 <details><summary>CSV and JSON options</summary>
 <p>Text exports use UTF-8. CSV can include a header and a custom delimiter. The app remembers the delimiter after a successful export. Enable <strong>Pretty-print JSON</strong> for indentation. An empty file produces <code>[]</code> in JSON and zero lines in JSON Lines.</p>

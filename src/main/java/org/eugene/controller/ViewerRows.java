@@ -1,5 +1,6 @@
 package org.eugene.controller;
 
+import org.eugene.core.parquet.ParquetCompression;
 import org.apache.hadoop.fs.Path;
 import org.eugene.core.parquet.filter.ParquetExport;
 
@@ -67,13 +68,13 @@ public final class ViewerRows implements ExportRows {
         }
     }
 
-    @Override public void writeParquet(java.nio.file.Path output, long offset, long count, List<String> columns)
-            throws IOException {
+    @Override public void writeParquet(java.nio.file.Path output, long offset, long count, List<String> columns,
+                                       ParquetCompression compression) throws IOException {
         if (pages == null) throw new IOException("Parquet export requires a local Parquet file.");
         var export = new ParquetExport();
         activeExport = export;
         try {
-            export.write(this, output, columns, "", offset, count, size());
+            export.write(this, output, columns, "", offset, count, size(), compression);
         } finally {
             activeExport = null;
         }

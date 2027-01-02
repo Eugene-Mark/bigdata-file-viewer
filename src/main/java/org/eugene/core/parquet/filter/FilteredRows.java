@@ -1,5 +1,6 @@
 package org.eugene.core.parquet.filter;
 
+import org.eugene.core.parquet.ParquetCompression;
 import com.google.gson.JsonParser;
 import org.eugene.controller.ExportRows;
 import org.eugene.controller.ViewerRows;
@@ -34,9 +35,10 @@ public final class FilteredRows implements ExportRows {
     @Override public Path localFile() { return file.localFile(); }
     @Override public void cancel() { task.cancel(); }
 
-    @Override public void writeParquet(Path output, long offset, long count, List<String> columns) throws IOException {
+    @Override public void writeParquet(Path output, long offset, long count, List<String> columns,
+                                       ParquetCompression compression) throws IOException {
         if (!snapshot.page().columns().equals(schema)) throw new IOException("Filter schema differs from file.");
-        new ParquetExport(task).write(file, output, columns, snapshot.expression(), offset, count, size());
+        new ParquetExport(task).write(file, output, columns, snapshot.expression(), offset, count, size(), compression);
     }
 
     @Override public void scanDisplay(long offset, long count, Sink<List<String>> sink) throws IOException {

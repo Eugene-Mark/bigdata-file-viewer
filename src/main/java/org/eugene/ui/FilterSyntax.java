@@ -15,6 +15,12 @@ final class FilterSyntax {
     private static final Set<String> KEYWORDS = Set.of("AND", "OR", "NOT", "IN", "IS", "BETWEEN",
             "LIKE", "ILIKE", "ESCAPE", "TRUE", "FALSE", "NULL", "NULLIF", "DATE", "TIME",
             "TIMESTAMP", "TIMESTAMPTZ", "CAST", "AS", "DISTINCT", "FROM");
+    private static final Set<String> DDL_KEYWORDS = Set.of("CREATE", "TABLE", "WITH", "ZONE");
+    private static final Set<String> DDL_TYPES = Set.of("""
+            BOOLEAN TINYINT SMALLINT INTEGER BIGINT HUGEINT UTINYINT USMALLINT UINTEGER UBIGINT UHUGEINT
+            FLOAT DOUBLE DECIMAL VARCHAR BLOB BIT UUID DATE TIME TIMESTAMP TIMESTAMP_S TIMESTAMP_MS
+            TIMESTAMP_NS TIMESTAMPTZ INTERVAL STRUCT MAP UNION ENUM JSON
+            """.strip().split("\\s+"));
     // Generated from duckdb_keywords() and checked against the bundled driver in tests.
     // Keep native DuckDB initialization off the editor thread.
     static final Set<String> RESERVED = Set.of("""
@@ -49,6 +55,14 @@ final class FilterSyntax {
     }
 
     static StyleSpans<Collection<String>> highlight(String text) {
+        return highlight(text, false);
+    }
+
+    static StyleSpans<Collection<String>> highlightDdl(String text) {
+        return highlight(text, true);
+    }
+
+    private static StyleSpans<Collection<String>> highlight(String text, boolean ddl) {
         var spans = new StyleSpansBuilder<Collection<String>>();
         var matcher = TOKEN.matcher(text);
         int end = 0;
@@ -60,6 +74,9 @@ final class FilterSyntax {
             else if (matcher.group("number") != null) style = "sql-number";
             else if (matcher.group("operator") != null) style = "sql-operator";
             else if (matcher.group("paren") != null) style = "sql-paren";
+            else if (ddl && matcher.group("quoted") != null) style = "sql-identifier";
+            else if (ddl && DDL_TYPES.contains(matcher.group())) style = "sql-type";
+            else if (ddl && DDL_KEYWORDS.contains(matcher.group())) style = "sql-keyword";
             else if (keyword(matcher.group())) style = "sql-keyword";
             else style = "sql-column";
             spans.add(List.of(style), matcher.end() - matcher.start());
