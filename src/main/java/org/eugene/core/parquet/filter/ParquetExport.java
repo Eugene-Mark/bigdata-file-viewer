@@ -28,7 +28,7 @@ public final class ParquetExport {
     public void write(ViewerRows file, Path output, List<String> columns, String predicate,
                       long offset, long count, long total, ParquetCompression compression) throws IOException {
         file.verifyUnchanged();
-        try (var engine = new DuckDbFilterEngine(file.localFile(), output, sort)) {
+        try (var engine = new DuckDbFilterEngine(file.localFile(), output, sort, file.dataset())) {
             task.check();
             if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Export cancelled");
             var schema = file.parquetSchema().getFields().stream().map(field -> field.getName()).toList();

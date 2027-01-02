@@ -32,9 +32,14 @@ final class ExportDialog {
         var columns = renderer.columns();
         var filter = table.exportFilter();
         ExportRows source = filter == null ? fileRows : new FilteredRows(fileRows, filter, columns);
+        var visible = table.visibleColumns();
+        var fields = columns;
+        if (fileRows.dataset() != null && !visible.contains(fileRows.dataset().sourceColumn())) {
+            fields = columns.stream().filter(name -> !name.equals(fileRows.dataset().sourceColumn())).toList();
+        }
         var options = choose(stage, fileRows.supportsTypedExport(),
-                filter != null && !filter.expression().isEmpty(), source.size(), columns,
-                table.displayedPage(), table.visibleColumns(), delimiter);
+                filter != null && !filter.expression().isEmpty(), source.size(), fields,
+                table.displayedPage(), visible, delimiter);
         if (options == null) return;
         var format = options.format();
         var chooser = new FileChooser();

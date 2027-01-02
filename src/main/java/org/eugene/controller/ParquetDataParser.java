@@ -1,5 +1,7 @@
 package org.eugene.controller;
 
+import org.apache.parquet.schema.MessageType;
+import org.eugene.model.ParquetLayout;
 import org.apache.hadoop.fs.Path;
 import org.eugene.core.parquet.ParquetReader;
 import org.eugene.model.TableMeta;
@@ -43,13 +45,22 @@ public class ParquetDataParser extends DataParser {
         publish(path, new ParquetReader.Result(pages.schema(), pages.layout()), List.of());
     }
 
+    void publishDataset(Path path, ParquetDataset dataset) {
+        super.parseData(path);
+        publish(path, dataset.schema(), null, dataset.size(), List.of());
+    }
+
     private void publish(Path path, ParquetReader.Result result, List<List<String>> data) {
-        var schema = result.schema();
+        publish(path, result.schema(), result.layout(), result.layout().rows(), data);
+    }
+
+    private void publish(Path path, MessageType schema, ParquetLayout layout,
+                         long rows, List<List<String>> data) {
         Map<String, String> columnToType = new LinkedHashMap<>();
         schema.getFields().forEach(field -> columnToType.put(field.getName(), ParquetDisplay.columnType(field)));
         TableMeta tableMeta = new TableMeta();
-        tableMeta.setParquetLayout(result.layout());
-        tableMeta.setRow(result.layout().rows());
+        tableMeta.setParquetLayout(layout);
+        tableMeta.setRow(rows);
         tableMeta.setColumn(schema.getFieldCount());
         persistData(ParquetDisplay.schemaJson(schema), columnToType, data, tableMeta, path);
     }

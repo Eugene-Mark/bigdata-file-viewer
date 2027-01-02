@@ -3,6 +3,7 @@ package org.eugene.core.parquet.filter;
 import org.eugene.core.parquet.ParquetCompression;
 import org.duckdb.DuckDBDriver;
 import org.eugene.controller.ExportRows;
+import org.eugene.controller.ParquetDataset;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -15,7 +16,7 @@ import java.util.List;
 import java.util.Properties;
 import java.util.StringJoiner;
 
-/** One local Parquet file per engine. Call from a worker thread; close when the file is closed. */
+/** One local Parquet file or dataset per engine. Call from a worker thread; close when the file is closed. */
 public final class DuckDbFilterEngine implements AutoCloseable {
     public static final int PREVIEW_ROWS = 100;
 
@@ -40,14 +41,25 @@ public final class DuckDbFilterEngine implements AutoCloseable {
     private final String rowId;
     private final ColumnSort sort;
     private final Path workspace;
+    private final ParquetDataset dataset;
 
     public DuckDbFilterEngine(Path file) throws IOException, SQLException {
         this(file, null, null);
     }
 
     DuckDbFilterEngine(Path file, Path output, ColumnSort sort) throws IOException, SQLException {
+        this(file, output, sort, null);
+    }
+
+    public DuckDbFilterEngine(Path file, ParquetDataset dataset) throws IOException, SQLException {
+        this(file, null, null, dataset);
+    }
+
+    DuckDbFilterEngine(Path file, Path output, ColumnSort sort, ParquetDataset dataset) throws IOException, SQLException {
+        this.dataset = dataset;
+        if (dataset != null) dataset.verify();
         Path path = file.toRealPath();
-        if (!Files.isRegularFile(path)) throw new IOException("Expected a local Parquet file: " + path);
+        if (dataset == null && !Files.isRegularFile(path)) throw new IOException("Expected a local Parquet file: " + path);
         this.sort = sort;
         var config = new Properties();
         config.setProperty(DuckDBDriver.JDBC_STREAM_RESULTS, "true");
@@ -81,7 +93,8 @@ public final class DuckDbFilterEngine implements AutoCloseable {
     }
 
     private String configure(Path path, Path output) throws SQLException {
-        String literal = literal(path);
+        String literal = dataset == null ? literal(path) : dataset.parts().stream()
+                .map(part -> literal(part.file())).collect(java.util.stream.Collectors.joining(", "));
         try (var stmt = connection.createStatement()) {
             stmt.execute("SET threads = 2");
             stmt.execute("SET memory_limit = '256MB'");
@@ -101,17 +114,37 @@ public final class DuckDbFilterEngine implements AutoCloseable {
             stmt.execute("SET allowed_paths = [" + paths + "]");
             stmt.execute("SET enable_external_access = false");
             stmt.execute("SET lock_configuration = true");
-            stmt.execute("CREATE VIEW bdf_input AS SELECT * FROM read_parquet("
-                    + literal + ", hive_partitioning = false)");
+            String input = dataset == null ? "SELECT * FROM read_parquet(" + literal + ", hive_partitioning = false)"
+                    : datasetInput("[" + literal + "]", false);
+            stmt.execute("CREATE VIEW bdf_input AS " + input);
             return literal;
         }
+    }
+
+    // Use the exact manifest order. Derive virtual columns only from paths below the selected root.
+    private String datasetInput(String paths, boolean numbered) {
+        String source = identifier(dataset.sourceColumn());
+        String prefix = dataset.root().toString();
+        if (!prefix.endsWith(java.io.File.separator)) prefix += java.io.File.separator;
+        String relative = "substring(" + source + ", " + (prefix.codePointCount(0, prefix.length()) + 1) + ")";
+        if (java.io.File.separatorChar != '/') relative = "replace(" + relative + ", chr(92), '/')";
+        var sql = new StringBuilder("SELECT * EXCLUDE (").append(source).append(')');
+        for (var key : dataset.partitions()) {
+            int start = key.name().codePointCount(0, key.name().length()) + 2;
+            sql.append(", nullif(substring(string_split(").append(relative).append(", '/')[").append(key.depth() + 1)
+                    .append("], ").append(start).append("), '__HIVE_DEFAULT_PARTITION__') AS ").append(identifier(key.name()));
+        }
+        return sql.append(", ").append(relative).append(" AS ").append(source)
+                .append(" FROM read_parquet(").append(paths)
+                .append(", hive_partitioning = false, filename = '")
+                .append(dataset.sourceColumn()).append(numbered ? "', file_row_number = true)" : "')").toString();
     }
 
     private String createNumberedView(String literal) throws SQLException {
         String id = "__bdf_row";
         while (columns.stream().anyMatch(id::equalsIgnoreCase)) id += "_";
         // A name collision disables DuckDB's virtual row numbers. Number the rows before filtering.
-        String numbered = columns.stream().anyMatch("file_row_number"::equalsIgnoreCase)
+        String numbered = dataset != null || columns.stream().anyMatch("file_row_number"::equalsIgnoreCase)
                 ? "SELECT *, row_number() OVER () - 1 AS " + id + " FROM bdf_input"
                 : "SELECT * RENAME (file_row_number AS " + id + ") FROM read_parquet("
                     + literal + ", hive_partitioning = false, file_row_number = true)";
@@ -392,7 +425,7 @@ public final class DuckDbFilterEngine implements AutoCloseable {
         }
     }
 
-    private String pageSource(List<Long> ids) {
+    private String pageSource(List<Long> ids) throws SQLException {
         var values = new StringJoiner(",");
         long min = ids.get(0), max = ids.get(0);
         for (long id : ids) {
@@ -401,9 +434,32 @@ public final class DuckDbFilterEngine implements AutoCloseable {
             max = Math.max(max, id);
         }
         // Restrict the scan to indexed rows, then restore the same total order within the page.
-        return " FROM bdf_numbered AS bdf_input WHERE " + rowId
+        String table = dataset == null ? "bdf_numbered" : pageFiles(ids);
+        return " FROM " + table + " AS bdf_input WHERE " + rowId
                 + " BETWEEN " + min + " AND " + max + " AND " + rowId + " IN (" + values + ")"
                 + (sort == null ? " ORDER BY " + rowId : orderBy());
+    }
+
+    // A page touches at most PREVIEW_ROWS files. Number each from its original global offset.
+    private String pageFiles(List<Long> ids) throws SQLException {
+        var files = new java.util.TreeMap<Long, ParquetDataset.Part>();
+        for (long id : ids) {
+            var part = dataset.part(id);
+            files.put(part.start(), part);
+        }
+        var result = new StringJoiner(" UNION ALL ", "(", ")");
+        boolean nativeIds = columns.stream().noneMatch("file_row_number"::equalsIgnoreCase);
+        String projection = nativeIds ? "* EXCLUDE (file_row_number), file_row_number" : "*, row_number() OVER () - 1";
+        for (var part : files.values()) {
+            try {
+                dataset.verify(part);
+            } catch (IOException error) {
+                throw new SQLException("Cannot read " + part.relative() + ". Reopen the dataset.", error);
+            }
+            result.add("SELECT " + projection + " + " + part.start() + " AS " + rowId
+                    + " FROM (" + datasetInput(literal(part.file()), nativeIds) + ") src");
+        }
+        return result.toString();
     }
 
     private Preview read(String sql, FilterTask task, List<Long> ids) throws SQLException {

@@ -1,5 +1,9 @@
 package org.eugene.ui;
 
+import java.util.function.Supplier;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.stream.Collectors;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.Locale;
@@ -18,6 +22,7 @@ import javafx.stage.DirectoryChooser;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 import org.eugene.controller.Renderer;
+import org.eugene.controller.ParquetDataset;
 import org.eugene.ui.FolderIndex.Entry;
 
 final class FolderExplorer extends VBox {
@@ -45,7 +50,9 @@ final class FolderExplorer extends VBox {
         title.setMinWidth(0);
         title.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(title, Priority.ALWAYS);
+        title.setContextMenu(datasetMenu(() -> folder.path()));
         var controls = new HBox(2, title,
+                ExplorerSupport.action("Open as Dataset", ViewerIcon.DATASET, () -> openDataset(folder.path())),
                 ExplorerSupport.action("Refresh folder", ViewerIcon.REFRESH, () -> open(folder.path())),
                 ExplorerSupport.action("Collapse all", ViewerIcon.COLLAPSE, () -> {
                     if (tree.getRoot() != null) {
@@ -77,6 +84,47 @@ final class FolderExplorer extends VBox {
         noResults.managedProperty().bind(noResults.visibleProperty());
         noResults.getStyleClass().add("field-path");
         getChildren().addAll(controls, search, noResults, tree);
+    }
+
+    private ContextMenu datasetMenu(Supplier<Path> path) {
+        var action = new MenuItem("Open as Dataset", ViewerIcon.DATASET.create());
+        var menu = new ContextMenu(action);
+        menu.setOnShowing(event -> action.setUserData(path.get()));
+        action.setOnAction(event -> openDataset((Path) action.getUserData()));
+        return menu;
+    }
+
+    private void openDataset(Path path) {
+        // Search hides tree nodes. Always scan the whole selected directory.
+        var dataset = FileProgress.run(owner, "Open as Dataset", new Task<ParquetDataset>() {
+            @Override protected ParquetDataset call() throws Exception {
+                var index = FolderIndex.scan(path);
+                if (index.unreadable() > 0) throw new IOException("Cannot access all entries in " + path);
+                var files = new ArrayList<Path>();
+                index.root().collectParquet(files);
+                return new ParquetDataset(index.root().path(), files);
+            }
+        });
+        if (dataset == null) return;
+        if (!dataset.skipped().isEmpty()) {
+            var alert = new Alert(Alert.AlertType.WARNING);
+            alert.initOwner(owner);
+            alert.setTitle("Incomplete dataset");
+            alert.setHeaderText("Open " + dataset.parts().size() + " files and skip "
+                    + dataset.skipped().size() + " unreadable files?");
+            alert.setContentText("Statistics and exports will only include readable files.");
+            var details = new TextArea(dataset.skipped().stream().map(s -> s.path() + " — " + s.reason())
+                    .collect(Collectors.joining("\n")));
+            details.setEditable(false);
+            alert.getDialogPane().setExpandableContent(details);
+            var proceed = new ButtonType("Open Dataset");
+            alert.getButtonTypes().setAll(proceed, ButtonType.CANCEL);
+            if (alert.showAndWait().orElse(ButtonType.CANCEL) != proceed) return;
+        }
+        renderer.openDataset(dataset);
+        active = path;
+        tree.getSelectionModel().clearSelection();
+        tree.refresh();
     }
 
     void choose() {
@@ -183,6 +231,8 @@ final class FolderExplorer extends VBox {
         private final javafx.scene.Node fileIcon = ViewerIcon.FILE.create();
         private final javafx.scene.Node folderIcon = ViewerIcon.FOLDER.create();
 
+        private final ContextMenu menu = datasetMenu(() -> getItem().path());
+
         FileCell() {
             setOnMouseClicked(event -> {
                 if (isEmpty() || event.getButton() != MouseButton.PRIMARY || event.getClickCount() != 1) return;
@@ -196,6 +246,7 @@ final class FolderExplorer extends VBox {
         @Override protected void updateItem(Entry entry, boolean empty) {
             super.updateItem(entry, empty);
             boolean blank = empty || entry == null;
+            setContextMenu(!blank && entry.directory() ? menu : null);
             setText(blank ? null : entry.name());
             setGraphic(blank ? null : (entry.directory() ? folderIcon : fileIcon));
             setTooltip(blank ? null : new Tooltip(entry.path().toString()));

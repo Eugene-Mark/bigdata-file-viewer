@@ -1,5 +1,6 @@
 package org.eugene.ui;
 
+import org.eugene.controller.ViewerRows;
 import javafx.concurrent.Task;
 import javafx.scene.control.*;
 import javafx.scene.image.ImageView;
@@ -54,7 +55,7 @@ final class BinaryPreview {
         }
     }
 
-    static VBox view(String hex, Path source) {
+    static VBox view(String hex, ViewerRows source) {
         byte[] bytes = HexFormat.of().parseHex(hex);
         var text = new TextArea();
         text.setEditable(false);
@@ -129,7 +130,7 @@ final class BinaryPreview {
         return preview;
     }
 
-    private static void save(Button button, byte[] bytes, String extension, Path source) {
+    private static void save(Button button, byte[] bytes, String extension, ViewerRows source) {
         var chooser = new FileChooser();
         chooser.setTitle("Save Original Bytes");
         chooser.setInitialFileName("cell." + extension);
@@ -138,7 +139,8 @@ final class BinaryPreview {
         button.setDisable(true);
         var task = new Task<Void>() {
             @Override protected Void call() throws IOException {
-                write(file.toPath(), source, bytes);
+                if (source.isInput(file.toPath())) throw new IOException("Choose a destination outside the source files.");
+                write(file.toPath(), source.localFile(), bytes);
                 return null;
             }
         };

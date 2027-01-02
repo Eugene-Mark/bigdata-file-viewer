@@ -81,10 +81,16 @@ public class Renderer {
                 && (uri.getScheme() == null || "file".equalsIgnoreCase(uri.getScheme()));
     }
 
+    public void openDataset(ParquetDataset dataset) {
+        Path path = new Path(dataset.root().toUri());
+        new ParquetDataParser().publishDataset(path, dataset);
+        display(path, new ViewerRows(dataset));
+    }
+
     private boolean display(Path path, ViewerRows source) {
         rows = source;
         CommonData data = VirtualDB.getInstance().getCommonData();
-        dashboardRenderer.refreshMetaInfo(data.getSchema(), path.toString(), VirtualDB.getInstance().getTableMeta());
+        dashboardRenderer.refreshMetaInfo(data.getSchema(), path.toString(), VirtualDB.getInstance().getTableMeta(), source);
         tableRenderer.refresh(columns(), rows);
         return true;
     }

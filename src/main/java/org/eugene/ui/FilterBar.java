@@ -13,7 +13,7 @@ import javafx.scene.layout.VBox;
 import org.eugene.core.parquet.filter.FilterSession;
 import org.eugene.core.parquet.filter.ColumnSort;
 
-import java.nio.file.Path;
+import org.eugene.controller.ViewerRows;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -108,14 +108,14 @@ final class FilterBar extends VBox {
         apply.fire();
     }
 
-    void open(Path file, List<String> names) {
+    void open(ViewerRows file, List<String> names) {
         if (session != null) session.close();
         session = null;
         active.set(false);
         exportBlocked.set(false);
         input.reset(names);
         reset.setText("Clear");
-        session = file == null ? null : new FilterSession(file, Platform::runLater, event -> {
+        session = file == null ? null : new FilterSession(file.localFile(), file.dataset(), Platform::runLater, event -> {
             if (event.state() == CLOSED) return;
             active.set(event.state() != CANCELLED);
             exportBlocked.set(active.get() && event.state() != READY);
@@ -142,7 +142,7 @@ final class FilterBar extends VBox {
         String message = switch (event.state()) {
             case PREVIEWING -> sort == null ? "Searching all rows…" : "Sorting by " + order + "…";
             case INDEXING -> "Showing preview  ·  Counting all matches…";
-            case READY -> sort != null ? "Sorted by " + order : String.format(Locale.US, "%,d %s in entire file", event.count(),
+            case READY -> sort != null ? "Sorted by " + order : String.format(Locale.US, "%,d %s in total", event.count(),
                     event.count() == 1 ? "match" : "matches");
             case PAGING -> "Loading rows…";
             case FAILED -> (sort == null ? "Filter failed" : "Sort failed") + "  ·  " + event.error().getMessage();

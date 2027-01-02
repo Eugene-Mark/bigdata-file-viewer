@@ -66,8 +66,7 @@ public final class RowExporter {
         if (options.columns.isEmpty() || !schema.containsAll(options.columns)) {
             throw new IOException("Select at least one valid column.");
         }
-        Path input = source.localFile();
-        if (input != null && Files.exists(target) && Files.isSameFile(input, target)) {
+        if (source.isInput(target)) {
             throw new IOException("Choose a destination different from the source file.");
         }
         if (options.format == Format.PARQUET) {

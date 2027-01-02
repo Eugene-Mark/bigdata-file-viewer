@@ -1,5 +1,6 @@
 package org.eugene.ui;
 
+import org.eugene.controller.ViewerRows;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -18,7 +19,7 @@ final class CellInspector {
     private CellInspector() {}
 
     static void show(Window owner, long row, String column, String type, String text,
-                     ColumnFormat format, java.nio.file.Path localParquet) {
+                     ColumnFormat format, ViewerRows localParquet) {
         var dialog = new ViewerDialog<Void>(owner, "Cell Inspector");
         dialog.setResizable(true);
         var pane = dialog.getDialogPane();

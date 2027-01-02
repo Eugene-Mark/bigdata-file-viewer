@@ -12,6 +12,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.eugene.core.parquet.FooterSource;
+import org.eugene.controller.ParquetDataset;
 import org.eugene.model.ParquetLayout;
 
 import java.util.List;
@@ -22,6 +23,8 @@ import static org.eugene.ui.FooterTree.*;
 final class ParquetInspector extends VBox {
     private final TreeView<Entry> tree = new TreeView<>();
     private final Label summary = new Label();
+    private final ComboBox<String> files = new ComboBox<>();
+    private ParquetDataset dataset;
     private ParquetLayout current;
     private Task<FooterSource.Footer> pending;
 
@@ -39,17 +42,63 @@ final class ParquetInspector extends VBox {
             }
         });
         VBox.setVgrow(tree, Priority.ALWAYS);
-        getChildren().addAll(summary, tree);
+        files.getSelectionModel().selectedIndexProperty().addListener((o, old, selected) -> {
+            int index = selected.intValue();
+            if (dataset == null || index < 0) return;
+            if (index > 0) inspect(dataset.parts().get(index - 1).pages().layout());
+            else overview(dataset);
+        });
+        files.setAccessibleText("Inspect dataset or file");
+        files.setMaxWidth(Double.MAX_VALUE);
+        files.setVisible(false);
+        files.managedProperty().bind(files.visibleProperty());
+        VBox.setMargin(files, new javafx.geometry.Insets(10, 10, 0, 10));
+        getChildren().addAll(files, summary, tree);
         setMinSize(0, 0);
         setVisible(false);
         sceneProperty().addListener((observable, old, scene) -> showIfNeeded());
     }
 
+    void loadDataset(ParquetDataset dataset) {
+        this.dataset = null;
+        files.getItems().setAll("Dataset overview");
+        files.getItems().addAll(dataset.parts().stream().map(part -> part.relative()).toList());
+        files.getSelectionModel().selectFirst();
+        files.setVisible(true);
+        this.dataset = dataset;
+        overview(dataset);
+    }
+
+    private void overview(ParquetDataset dataset) {
+        inspect(null);
+        summary.setText(format("%,d files  ·  %,d rows", dataset.parts().size(), dataset.size()));
+        var root = leaf("", "");
+        root.getChildren().add(leaf("Folder", dataset.root().toString()));
+        root.getChildren().add(leaf("On Disk", sizeOf(dataset.bytes())));
+        root.getChildren().add(leaf("Row Groups", format("%,d", dataset.parts().stream()
+                .mapToLong(p -> p.pages().layout().groupCount()).sum())));
+        for (var key : dataset.partitions()) {
+            root.getChildren().add(leaf("Partition", key.name()));
+        }
+        for (var skipped : dataset.skipped()) {
+            root.getChildren().add(leaf("Skipped", skipped.path() + " — " + skipped.reason()));
+        }
+        root.setExpanded(true);
+        tree.setRoot(root);
+    }
+
     void load(ParquetLayout file) {
+        dataset = null;
+        files.getItems().clear();
+        files.setVisible(false);
+        inspect(file);
+    }
+
+    private void inspect(ParquetLayout file) {
         if (pending != null) pending.cancel();
         current = file;
         tree.setRoot(null);
-        setVisible(file != null);
+        setVisible(file != null || files.isVisible());
         showIfNeeded();
     }
 
@@ -186,7 +235,7 @@ final class ParquetInspector extends VBox {
         Clipboard.getSystemClipboard().setContent(content);
     }
 
-    private static String sizeOf(long bytes) {
+    static String sizeOf(long bytes) {
         if (bytes < 1024) return bytes + " B";
         return bytes < 1048576 ? format("%.1f KiB", bytes / 1024d) : format("%.1f MiB", bytes / 1048576d);
     }

@@ -50,7 +50,7 @@ public final class StatisticsSession implements AutoCloseable {
                 task.check();
                 source.verifyUnchanged();
                 T stats;
-                try (var db = new DuckDbFilterEngine(source.localFile())) {
+                try (var db = new DuckDbFilterEngine(source.localFile(), source.dataset())) {
                     stats = query.run(db, task);
                 }
                 source.verifyUnchanged();

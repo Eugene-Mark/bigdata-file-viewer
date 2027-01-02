@@ -15,6 +15,17 @@ record FolderIndex(Entry root, int unreadable) {
             return path.getFileName() == null ? path.toString() : path.getFileName().toString();
         }
 
+        void collectParquet(List<Path> files) throws IOException {
+            if (directory()) {
+                for (var child : children) child.collectParquet(files);
+            } else if (name().toLowerCase(Locale.ROOT).endsWith(".parquet")) {
+                files.add(path);
+            } else {
+                throw new IOException("This folder contains " + name()
+                        + ". Choose a folder containing only Parquet data files.");
+            }
+        }
+
         Entry matching(String lowerCaseQuery) {
             if (lowerCaseQuery.isEmpty()) return this;
             if (!directory()) return name().toLowerCase(Locale.ROOT).contains(lowerCaseQuery) ? this : null;
