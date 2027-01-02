@@ -101,6 +101,5 @@ public class ColumnFormatTest {
         value.whitespace = true;
         assertEquals("", value.display(""));
         assertEquals("·a→b␍↵", value.display(" a\tb\r\n"));
-        assertEquals("3 characters  ·  8 UTF-8 bytes", CellValue.size("A€😀"));
     }
 }

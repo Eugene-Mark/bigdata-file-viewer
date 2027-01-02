@@ -4,7 +4,6 @@ import com.google.gson.*;
 import com.google.gson.stream.JsonReader;
 import java.io.IOException;
 import java.io.StringReader;
-import java.nio.charset.StandardCharsets;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -67,11 +66,6 @@ record CellValue(String name, String path, JsonElement value) {
             return false;
         }
         return false;
-    }
-
-    static String size(String raw) {
-        return String.format(Locale.US, "%,d characters  ·  %,d UTF-8 bytes",
-                raw.codePointCount(0, raw.length()), raw.getBytes(StandardCharsets.UTF_8).length);
     }
 
     boolean container() {

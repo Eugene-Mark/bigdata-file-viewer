@@ -17,7 +17,8 @@ import static org.eugene.ui.ExplorerSupport.*;
 final class CellInspector {
     private CellInspector() {}
 
-    static void show(Window owner, long row, String column, String type, String text, java.nio.file.Path localParquet) {
+    static void show(Window owner, long row, String column, String type, String text,
+                     ColumnFormat format, java.nio.file.Path localParquet) {
         var dialog = new ViewerDialog<Void>(owner, "Cell Inspector");
         dialog.setResizable(true);
         var pane = dialog.getDialogPane();
@@ -34,8 +35,16 @@ final class CellInspector {
         var value = CellValue.parse(column, type, text);
         boolean binary = localParquet != null && type.equals("BYTES") && text != null
                 && text.length() % 2 == 0 && text.matches("[a-fA-F0-9]*");
-        var body = binary ? BinaryPreview.view(text, localParquet)
-                : value == null ? scalar(text) : nested(value, text);
+        Region body;
+        if (binary) {
+            body = BinaryPreview.view(text, localParquet);
+        } else if (value != null) {
+            body = nested(value, text, format);
+        } else {
+            body = scalar(text, format);
+            header.getChildren().add(action("Copy original value", ViewerIcon.COPY,
+                    () -> copy(text == null ? "NULL" : text)));
+        }
         body.getStyleClass().add("explorer");
         body.setMinSize(0, 0);
         VBox.setVgrow(body, Priority.ALWAYS);
@@ -74,33 +83,18 @@ final class CellInspector {
         });
     }
 
-    private static VBox scalar(String text) {
-        var area = new TextArea(text == null ? "NULL" : text);
+    private static TextArea scalar(String raw, ColumnFormat format) {
+        var area = new TextArea(format.display(raw));
         area.setEditable(false);
         area.setWrapText(true);
         area.setAccessibleText("Cell value");
         area.getStyleClass().add("schema");
-        VBox.setVgrow(area, Priority.ALWAYS);
-        var bar = controls();
-        var visible = new ToggleButton("Show Invisible Characters");
-        if (text == null || text.isEmpty()) {
-            bar.getChildren().add(new Label(text == null ? "Null value" : "Empty string"));
-        } else {
-            visible.selectedProperty().addListener((o, old, on) -> area.setText(on ? ColumnFormat.visible(text) : text));
-            bar.getChildren().add(visible);
-        }
-        var copy = action("Copy original value", ViewerIcon.COPY, () -> copy(text == null ? "NULL" : text));
-        bar.getChildren().addAll(spacer(), copy);
-        var box = new VBox(6, bar, area);
-        if (text != null) {
-            var size = new Label(CellValue.size(text));
-            size.getStyleClass().add("format-hint");
-            box.getChildren().add(size);
-        }
-        return box;
+        if (raw == null) area.getStyleClass().add("null-value");
+        if ("".equals(raw)) area.setPromptText("Empty string");
+        return area;
     }
 
-    private static VBox nested(CellValue value, String raw) {
+    private static VBox nested(CellValue value, String raw, ColumnFormat format) {
         var tree = new TreeView<CellValue>();
         tree.setAccessibleText("Cell values");
         var root = branch(value, "");
@@ -176,9 +170,12 @@ final class CellInspector {
         });
         var collapse = action("Collapse all", ViewerIcon.COLLAPSE, () -> expandAll(tree.getRoot(), false));
         var copyJson = action("Copy JSON", ViewerIcon.COPY, () -> copy(value.json()));
-        var bar = controls(fields, source, original, spacer(), expand, collapse, copyJson);
+        var copyRaw = action("Copy original value", ViewerIcon.COPY, () -> copy(raw));
+        var bar = controls(fields, source, original, spacer(), expand, collapse, copyJson, copyRaw);
         copyJson.visibleProperty().bind(original.selectedProperty().not());
         copyJson.managedProperty().bind(copyJson.visibleProperty());
+        copyRaw.visibleProperty().bind(original.selectedProperty());
+        copyRaw.managedProperty().bind(copyRaw.visibleProperty());
         for (Node node : new Node[]{expand, collapse}) {
             node.visibleProperty().bind(fields.selectedProperty());
             node.managedProperty().bind(node.visibleProperty());
@@ -191,7 +188,7 @@ final class CellInspector {
         var scroll = new VirtualizedScrollPane<>(json);
         fields.getToggleGroup().selectedToggleProperty().addListener((obs, old, selected) -> {
             if (selected == source && json.getLength() == 0) renderJson(json, value.json());
-            body.setCenter(selected == source ? scroll : selected == original ? scalar(raw) : browser);
+            body.setCenter(selected == source ? scroll : selected == original ? scalar(raw, format) : browser);
         });
         return new VBox(bar, body);
     }

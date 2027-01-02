@@ -350,7 +350,7 @@ public class Table {
                     // Use the source index even after hiding or reordering columns.
                     String value = grid.getItems().get(row).get(index);
                     CellInspector.show(grid.getScene().getWindow(), start + row + 1, name,
-                            type.getText(), value, rows.supportsTypedExport() ? rows.localFile() : null);
+                            type.getText(), value, format, rows.supportsTypedExport() ? rows.localFile() : null);
                 });
                 return cell;
             });

@@ -296,7 +296,22 @@
 .cell-inspector .schema-controls .button:focused { -fx-background-color: -selection; }
 .cell-inspector .cell-summary { -fx-text-fill: -accent-hover; }
 .cell-inspector .field-path { -fx-border-width: 0; -fx-padding: 0 6; }
-.cell-inspector .text-area .content { -fx-background-color: -surface; }
+.cell-inspector .text-area.schema {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ink;
+    -fx-background-color: -surface;
+    -fx-padding: 0;
+}
+.cell-inspector .text-area.schema.null-value {
+    -fx-text-fill: -muted;
+    -fx-font-style: italic;
+    -fx-font-weight: normal;
+}
+.cell-inspector .text-area .content {
+    -fx-background-color: -surface;
+    -fx-padding: 12 14;
+}
 
 .filter-bar {
     -fx-background-color: -panel;

@@ -68,8 +68,6 @@ final class BinaryPreview {
         VBox.setVgrow(body, Priority.ALWAYS);
         image.fitWidthProperty().bind(body.widthProperty());
         image.fitHeightProperty().bind(body.heightProperty());
-        var info = new Label(String.format(Locale.US, "%,d bytes", bytes.length));
-        info.getStyleClass().add("format-hint");
         var save = new Button("Save Binary…");
         var copy = ExplorerSupport.action("Copy value", ViewerIcon.COPY, () -> ExplorerSupport.copy(text.getText()));
         var picture = new ToggleButton("Image");
@@ -101,7 +99,7 @@ final class BinaryPreview {
         HBox.setHgrow(spacer, Priority.ALWAYS);
         var bar = new HBox(4, picture, raw, base, utf, spacer, copy, save);
         bar.getStyleClass().add("schema-controls");
-        var preview = new VBox(6, bar, body, info);
+        var preview = new VBox(6, bar, body);
         save.setOnAction(e -> save(save, bytes, "bin", source));
         var task = new Task<Picture>() {
             @Override protected Picture call() throws IOException { return decode(bytes); }
@@ -113,8 +111,8 @@ final class BinaryPreview {
             frame.getPixelWriter().setPixels(0, 0, result.previewWidth(), result.previewHeight(),
                     PixelFormat.getIntArgbInstance(), result.pixels(), 0, result.previewWidth());
             image.setImage(frame);
-            info.setText(result.extension().toUpperCase(Locale.ROOT) + "  ·  " + result.width() + " × "
-                    + result.height() + "  ·  " + info.getText());
+            picture.setTooltip(new Tooltip(result.extension().toUpperCase(Locale.ROOT)
+                    + "  ·  " + result.width() + " × " + result.height()));
             picture.setVisible(true);
             if (raw.isSelected()) picture.setSelected(true);
             save.setText("Save Image…");
