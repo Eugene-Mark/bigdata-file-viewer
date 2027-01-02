@@ -103,6 +103,11 @@
     -fx-background-radius: 4;
 }
 .root:keyboard .button:focused, .button:hover, .menu-item:focused .label { -fx-text-fill: -accent-hover; }
+/* A checkmark indicates selection independently of hover or keyboard focus. */
+.check-menu-item:checked > .left-container > .check,
+.radio-menu-item:checked > .left-container > .radio {
+    -fx-background-color: -ink;
+}
 .split-pane { -fx-padding: 0; -fx-background-color: -surface; }
 .split-pane-divider { -fx-background-color: -line; -fx-padding: 2; }
 .split-pane-divider:hover { -fx-background-color: -accent-hover; }
@@ -291,7 +296,22 @@
 .cell-inspector .schema-controls .button:focused { -fx-background-color: -selection; }
 .cell-inspector .cell-summary { -fx-text-fill: -accent-hover; }
 .cell-inspector .field-path { -fx-border-width: 0; -fx-padding: 0 6; }
-.cell-inspector .text-area .content { -fx-background-color: -surface; }
+.cell-inspector .text-area.schema {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ink;
+    -fx-background-color: -surface;
+    -fx-padding: 0;
+}
+.cell-inspector .text-area.schema.null-value {
+    -fx-text-fill: -muted;
+    -fx-font-style: italic;
+    -fx-font-weight: normal;
+}
+.cell-inspector .text-area .content {
+    -fx-background-color: -surface;
+    -fx-padding: 12 14;
+}
 
 .filter-bar {
     -fx-background-color: -panel;
@@ -432,3 +452,9 @@
     -fx-text-fill: -summary-number;
 }
 .menlo .statistics .summary-value { -fx-font-family: "Menlo"; }
+
+.table-view .table-cell:missing {
+    -fx-font-style: italic;
+    -fx-font-size: 12px;
+    -fx-text-fill: -muted;
+}

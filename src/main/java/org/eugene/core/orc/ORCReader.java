@@ -9,7 +9,6 @@ import org.apache.hadoop.hive.serde2.objectinspector.StructObjectInspector;
 import org.eugene.model.CommonData;
 import org.eugene.model.TableMeta;
 import org.eugene.persistent.VirtualDB;
-import org.eugene.ui.Constants;
 import org.eugene.ui.Notifier;
 
 import java.util.ArrayList;
@@ -32,7 +31,10 @@ public class ORCReader extends org.eugene.core.common.Reader {
             Map<String, String> columnToType = new LinkedHashMap<String, String>();
             int columnNumber = fields.size();
             for(int i = 0; i < fields.size(); ++i) {
-                columnToType.put(((StructField)fields.get(i)).getFieldName(), ((StructField) fields.get(i)).getFieldObjectInspector().getCategory().name());
+                var field = (StructField) fields.get(i);
+                var type = field.getFieldObjectInspector();
+                columnToType.put(field.getFieldName(), type instanceof org.apache.hadoop.hive.serde2.objectinspector.PrimitiveObjectInspector primitive
+                        ? primitive.getPrimitiveCategory().name() : type.getCategory().name());
             }
 
             Object row = null;
@@ -48,7 +50,7 @@ public class ORCReader extends org.eugene.core.common.Reader {
                         record.add(field.toString());
                     }
                     else{
-                        record.add(Constants.NULL);
+                        record.add(null);
                     }
                 }
                 data.add(record);

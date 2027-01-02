@@ -17,7 +17,8 @@ import static org.eugene.ui.ExplorerSupport.*;
 final class CellInspector {
     private CellInspector() {}
 
-    static void show(Window owner, long row, String column, String type, String text, boolean pagedParquet) {
+    static void show(Window owner, long row, String column, String type, String text,
+                     ColumnFormat format, java.nio.file.Path localParquet) {
         var dialog = new ViewerDialog<Void>(owner, "Cell Inspector");
         dialog.setResizable(true);
         var pane = dialog.getDialogPane();
@@ -32,12 +33,23 @@ final class CellInspector {
         header.setAlignment(Pos.CENTER_LEFT);
 
         var value = CellValue.parse(column, type, text);
-        var body = value == null ? scalar(text, pagedParquet && type.equals("BYTES")) : nested(value);
+        boolean binary = localParquet != null && type.equals("BYTES") && text != null
+                && text.length() % 2 == 0 && text.matches("[a-fA-F0-9]*");
+        Region body;
+        if (binary) {
+            body = BinaryPreview.view(text, localParquet);
+        } else if (value != null) {
+            body = nested(value, text, format);
+        } else {
+            body = scalar(text, format);
+            header.getChildren().add(action("Copy original value", ViewerIcon.COPY,
+                    () -> copy(text == null ? "NULL" : text)));
+        }
         body.getStyleClass().add("explorer");
         body.setMinSize(0, 0);
         VBox.setVgrow(body, Priority.ALWAYS);
         var content = new VBox(12, header, body);
-        content.setPrefSize(Math.min(680, owner.getWidth() * .9), value == null ? 300 : 490);
+        content.setPrefSize(Math.min(680, owner.getWidth() * .9), value == null && !binary ? 320 : 490);
         pane.setContent(content);
         pane.getButtonTypes().add(ButtonType.CLOSE);
         pane.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
@@ -61,43 +73,33 @@ final class CellInspector {
         return bar;
     }
 
-    private static void modes(ToggleButton first, ToggleButton second) {
+    private static void modes(ToggleButton first, ToggleButton... others) {
         var group = new ToggleGroup();
-        group.getToggles().addAll(first, second);
+        group.getToggles().add(first);
+        group.getToggles().addAll(others);
         first.setSelected(true);
         group.selectedToggleProperty().addListener((obs, old, current) -> {
             if (current == null) group.selectToggle(old);
         });
     }
 
-    private static VBox scalar(String text, boolean binary) {
-        var area = new TextArea(text == null ? "NULL" : text);
+    private static TextArea scalar(String raw, ColumnFormat format) {
+        var area = new TextArea(format.display(raw));
         area.setEditable(false);
         area.setWrapText(true);
         area.setAccessibleText("Cell value");
         area.getStyleClass().add("schema");
-        VBox.setVgrow(area, Priority.ALWAYS);
-        var bar = controls();
-        if (binary && text != null) {
-            var hex = new ToggleButton("Hex");
-            var base64 = new ToggleButton("Base64");
-            modes(hex, base64);
-            base64.selectedProperty().addListener((obs, old, selected) ->
-                    area.setText(selected ? CellValue.base64(text) : text));
-            bar.getChildren().addAll(hex, base64);
-        } else {
-            bar.getChildren().add(new Label(text == null ? "Null value" : text.isEmpty() ? "Empty string" : "Value"));
-        }
-        var copy = action("Copy value", ViewerIcon.COPY, () -> copy(area.getText()));
-        bar.getChildren().addAll(spacer(), copy);
-        return new VBox(bar, area);
+        if (raw == null) area.getStyleClass().add("null-value");
+        if ("".equals(raw)) area.setPromptText("Empty string");
+        return area;
     }
 
-    private static VBox nested(CellValue value) {
+    private static VBox nested(CellValue value, String raw, ColumnFormat format) {
         var tree = new TreeView<CellValue>();
         tree.setAccessibleText("Cell values");
-        tree.setCellFactory(view -> new ValueCell());
         var root = branch(value, "");
+        int fieldWidth = Math.max(160, 92 + depth(root) * ValueCell.INDENT);
+        tree.setCellFactory(view -> new ValueCell(fieldWidth));
         root.setExpanded(true);
         tree.setRoot(root);
         var empty = new Label("No matching fields or values");
@@ -158,7 +160,8 @@ final class CellInspector {
         var browser = new VBox(search, results, footer);
         var fields = new ToggleButton("Tree");
         var source = new ToggleButton("JSON");
-        modes(fields, source);
+        var original = new ToggleButton("Raw");
+        modes(fields, source, original);
         var expand = action("Expand all", ViewerIcon.EXPAND, () -> {
             if (tree.getRoot() != null) {
                 tree.getRoot().setExpanded(true);
@@ -167,7 +170,12 @@ final class CellInspector {
         });
         var collapse = action("Collapse all", ViewerIcon.COLLAPSE, () -> expandAll(tree.getRoot(), false));
         var copyJson = action("Copy JSON", ViewerIcon.COPY, () -> copy(value.json()));
-        var bar = controls(fields, source, spacer(), expand, collapse, copyJson);
+        var copyRaw = action("Copy original value", ViewerIcon.COPY, () -> copy(raw));
+        var bar = controls(fields, source, original, spacer(), expand, collapse, copyJson, copyRaw);
+        copyJson.visibleProperty().bind(original.selectedProperty().not());
+        copyJson.managedProperty().bind(copyJson.visibleProperty());
+        copyRaw.visibleProperty().bind(original.selectedProperty());
+        copyRaw.managedProperty().bind(copyRaw.visibleProperty());
         for (Node node : new Node[]{expand, collapse}) {
             node.visibleProperty().bind(fields.selectedProperty());
             node.managedProperty().bind(node.visibleProperty());
@@ -178,9 +186,9 @@ final class CellInspector {
         var json = jsonArea("Cell JSON");
         json.setWrapText(true);
         var scroll = new VirtualizedScrollPane<>(json);
-        source.selectedProperty().addListener((obs, old, selected) -> {
-            if (selected && json.getLength() == 0) renderJson(json, value.json());
-            body.setCenter(selected ? scroll : browser);
+        fields.getToggleGroup().selectedToggleProperty().addListener((obs, old, selected) -> {
+            if (selected == source && json.getLength() == 0) renderJson(json, value.json());
+            body.setCenter(selected == source ? scroll : selected == original ? scalar(raw, format) : browser);
         });
         return new VBox(bar, body);
     }
@@ -197,21 +205,44 @@ final class CellInspector {
         return item;
     }
 
-    private static final class ValueCell extends TreeCell<CellValue> {
-        private final Label summary = new Label();
+    private static int depth(TreeItem<CellValue> node) {
+        int levels = 0;
+        for (var child : node.getChildren()) levels = Math.max(levels, 1 + depth(child));
+        return levels;
+    }
 
-        ValueCell() {
+    private static final class ValueCell extends TreeCell<CellValue> {
+        private static final int INDENT = 18;
+        private final int fieldWidth;
+        private final Label name = new Label();
+        private final Label summary = new Label();
+        private final HBox row = new HBox(14, name, summary);
+
+        ValueCell(int fieldWidth) {
+            this.fieldWidth = fieldWidth;
+            setStyle("-fx-indent: " + INDENT + ";");
+            setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            row.setAlignment(Pos.CENTER_LEFT);
+            name.setMinWidth(USE_PREF_SIZE);
             summary.getStyleClass().add("cell-summary");
-            setContentDisplay(ContentDisplay.RIGHT);
-            setGraphicTextGap(14);
         }
 
         @Override protected void updateItem(CellValue value, boolean empty) {
             super.updateItem(value, empty);
-            boolean blank = empty || value == null;
-            setText(blank ? null : value.name());
-            summary.setText(blank ? null : value.summary());
-            setGraphic(blank ? null : summary);
+            if (empty || value == null) {
+                setGraphic(null);
+                setTooltip(null);
+                setAccessibleText(null);
+                return;
+            }
+            // The tree skin already indents the row. Keep the value column stationary.
+            int level = getTreeView().getTreeItemLevel(getTreeItem());
+            name.setPrefWidth(fieldWidth - level * INDENT);
+            name.setText(value.name());
+            summary.setText(value.summary());
+            setGraphic(row);
+            setTooltip(new Tooltip(value.path()));
+            setAccessibleText(value.name() + " " + summary.getText());
         }
     }
 }

@@ -1,5 +1,6 @@
 package org.eugene.ui;
 
+import javafx.beans.InvalidationListener;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Pos;
 import javafx.concurrent.Task;
@@ -17,7 +18,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableCell;
 import javafx.scene.input.MouseButton;
 import javafx.scene.control.TableColumn;
@@ -32,11 +32,15 @@ import javafx.stage.Window;
 import org.eugene.persistent.VirtualDB;
 
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 
 public class Table {
     private final TableView<List<String>> grid = new TableView<>();
+    private final Map<String, ColumnFormat> formats = new HashMap<>();
+    private final Map<String, Integer> indexes = new HashMap<>();
     private final Label range = new Label();
     private final TextField current = new TextField();
     private final Label total = new Label();
@@ -62,6 +66,12 @@ public class Table {
     final StatisticsPane statistics = new StatisticsPane(this::markStatisticsColumn, filter::addCondition);
 
     private void markStatisticsColumn(String name) {
+        // Keep a selection made in this column, including deliberate multi-cell ranges.
+        var selection = grid.getSelectionModel();
+        if (name != null && !selection.isEmpty() && selection.getSelectedCells().stream().noneMatch(
+                pos -> pos.getTableColumn() != null && name.equals(pos.getTableColumn().getUserData()))) {
+            selection.clearSelection();
+        }
         for (var column : grid.getColumns()) {
             column.getStyleClass().remove("statistics-match");
             if (name != null && name.equals(column.getUserData())) {
@@ -79,15 +89,16 @@ public class Table {
         });
         grid.setMinSize(0, 0);
         grid.getSelectionModel().setCellSelectionEnabled(true);
-        GridCopy.install(grid, this::filterActions);
+        GridCopy.install(grid, this::cellActions);
+        var selected = grid.getSelectionModel().getSelectedCells();
+        selected.addListener((InvalidationListener) change -> {
+            if (selected.size() != 1) return;
+            var column = selected.get(0).getTableColumn();
+            if (column != null && column.getUserData() instanceof String name) statistics.select(name);
+        });
         grid.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_CLICKED, event -> {
             if (event.getButton() != MouseButton.PRIMARY || !event.isStillSincePress()) return;
             for (var node = event.getPickResult().getIntersectedNode(); node != null; node = node.getParent()) {
-                if (node instanceof TableCell<?, ?> cell && !cell.isEmpty()
-                        && cell.getTableColumn().getUserData() instanceof String name) {
-                    statistics.select(name);
-                    return;
-                }
                 if (node instanceof javafx.scene.control.skin.TableColumnHeader header
                         && header.getTableColumn() != null && header.getTableColumn().getUserData() instanceof String name) {
                     statistics.select(name);
@@ -95,6 +106,19 @@ public class Table {
                 }
             }
         });
+    }
+
+    private List<MenuItem> cellActions(int row, String name) {
+        var actions = new java.util.ArrayList<MenuItem>();
+        var format = formats.get(name);
+        String raw = grid.getItems().get(row).get(indexes.get(name));
+        if (raw != null && !raw.equals(format.display(raw))) {
+            var copy = new MenuItem("Copy Formatted Value");
+            copy.setOnAction(e -> ExplorerSupport.copy(format.display(raw)));
+            actions.add(copy);
+        }
+        actions.addAll(filterActions(row, name));
+        return actions;
     }
 
     private List<MenuItem> filterActions(int row, String name) {
@@ -250,6 +274,8 @@ public class Table {
     }
 
     private void initTable() {
+        formats.clear();
+        indexes.clear();
         grid.getSelectionModel().clearSelection();
         grid.getColumns().clear();
         grid.setPlaceholder(new Label("No rows"));
@@ -295,7 +321,6 @@ public class Table {
             column.setUserData(name);
             Label title = new Label(name);
             title.getStyleClass().add("field-name");
-            title.setTooltip(new Tooltip(name));
             Label type = new Label(types.getOrDefault(name, "").toUpperCase(Locale.ROOT));
             type.getStyleClass().add("field-type");
             VBox header = new VBox(2, title, type);
@@ -303,13 +328,20 @@ public class Table {
             column.setGraphic(header);
             column.setPrefWidth(Math.max(136, Math.min(280, 28 + name.length() * 9)));
             column.setSortable(false);
+            var field = data.supportsTypedExport() ? data.parquetSchema().getType(index) : null;
+            var format = new ColumnFormat(type.getText(), field);
+            formats.put(name, format);
+            indexes.put(name, index);
+            title.setTooltip(new Tooltip(name + " · Right-click to format"));
+            column.setContextMenu(new ColumnMenu(column, format, () -> {
+                boolean temporal = format.epoch() || format.style != ColumnFormat.Style.ORIGINAL;
+                if (temporal && column.getWidth() < 320) column.setPrefWidth(320);
+                title.setText(name + (format.mode != ColumnFormat.Mode.ORIGINAL || temporal || format.wrap
+                        || format.grouping || format.whitespace ? "  •" : ""));
+                grid.refresh();
+            }));
             column.setCellFactory(ignored -> {
-                var cell = new TableCell<List<String>, String>() {
-                    @Override protected void updateItem(String value, boolean empty) {
-                        super.updateItem(value, empty);
-                        setText(empty ? null : value);
-                    }
-                };
+                var cell = new FormattedCell(format);
                 cell.setOnMouseClicked(event -> {
                     if (event.getButton() != MouseButton.PRIMARY || event.getClickCount() != 2
                             || cell.isEmpty() || !event.isStillSincePress()) return;
@@ -318,13 +350,13 @@ public class Table {
                     // Use the source index even after hiding or reordering columns.
                     String value = grid.getItems().get(row).get(index);
                     CellInspector.show(grid.getScene().getWindow(), start + row + 1, name,
-                            type.getText(), value, rows.supportsTypedExport());
+                            type.getText(), value, format, rows.supportsTypedExport() ? rows.localFile() : null);
                 });
                 return cell;
             });
             column.setCellValueFactory(cell -> {
                 String value = cell.getValue().get(index);
-                return new ReadOnlyStringWrapper(value == null ? Constants.NULL : value);
+                return new ReadOnlyStringWrapper(value);
             });
             grid.getColumns().add(column);
         }
