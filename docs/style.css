@@ -128,3 +128,65 @@ button{padding:10px 14px}
   .proof strong{font-size:22px}
   .proof a{margin-top:4px}
 }
+
+/* Interactive Parquet dataset preview */
+#dataset .tag{margin-bottom:16px;color:#075a42}
+#dataset .note{max-width:750px}
+.workflow,.lab-body{display:grid;gap:30px}
+.workflow{grid-template-columns:repeat(3,1fr);margin:32px 0}
+.workflow h3{font-size:22px}
+.workflow p{font-size:16px}
+.lab{--green:#066449;font-variant-numeric:tabular-nums}
+.lab button:disabled{cursor:default;background:transparent;color:#67766e}
+.lab button,.lab select{font-size:14px;padding:8px 12px}
+.lab-head,.months,.predicate,.lab-summary,.lab-pages{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lab-head,.predicate,.lab-summary,.lab-pages{padding:14px 20px}
+.lab-head{background:var(--paper);border-bottom:var(--line)}
+.lab-head strong,.lab-summary strong,.lab-pages span{margin-right:auto}
+.lab-head strong,.predicate,.lab td,.lab th,.lab th button,#histogram button{font-family:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+.months{gap:2px}
+.lab select{border:1px solid #8aa99d;border-radius:5px;background:white;color:inherit;margin-left:5px}
+.lab label,.lab-pages,.analysis p{font-size:14px}
+.predicate{border-bottom:1px solid #c1d9ce;color:var(--green);font-size:14px}
+.predicate code{font-size:16px;color:var(--ink);flex:1;min-width:135px;overflow-wrap:anywhere}
+.lab-body{grid-template-columns:minmax(0,1.9fr) minmax(285px,1fr);gap:0}
+.lab-summary a{font-size:14px;color:var(--green);font-weight:bold}
+.lab th,.lab td{padding:12px 20px;white-space:nowrap;text-align:right}
+.lab th:first-child,.lab td:first-child,.lab th:nth-child(2),.lab td:nth-child(2){text-align:left}
+.lab th button{padding:0}
+.lab-pages{border-top:1px solid #c1d9ce}
+.analysis{border-left:var(--line);padding:22px;display:flex;flex-direction:column;justify-content:center}
+.analysis h3{font-size:21px}
+#histogram{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;margin:26px 0 14px}
+#histogram button{display:flex;flex-direction:column;justify-content:flex-end;gap:10px;padding:7px 2px;font-size:13px;min-width:0}
+#histogram span{display:block;width:100%;background:#118362;border-radius:3px 3px 0 0}
+#histogram button:is(:hover,:focus-visible,[aria-pressed=true]) span{background:var(--mint)}
+#histogram button:disabled{border-bottom:2px solid #dbeae3;border-radius:0}
+@media(max-width:1100px){
+  .lab th,.lab td{padding:12px}
+  .analysis{padding:16px}
+  .lab-head{gap:6px}
+  header nav{gap:16px}
+}
+@media(max-width:930px){
+  header nav a[href="#explore"]{display:none}
+  .lab-body{grid-template-columns:minmax(0,1fr)}
+  .analysis{border-left:none;border-top:var(--line)}
+  #histogram{margin:12px 0;gap:5px}
+  .workflow{gap:16px}
+  .workflow h3{font-size:19px}
+  .workflow p{font-size:15px}
+  .lab-head strong{width:100%}
+}
+@media(max-width:700px){
+  .workflow{grid-template-columns:1fr}
+  .workflow h3{margin-bottom:4px}
+  .lab-head,.predicate,.lab-summary,.lab-pages{padding:12px;gap:6px}
+  .months{width:100%}
+  .lab button,.lab select{padding:8px;font-size:13px}
+  .predicate span{display:none}
+  .lab th,.lab td{font-size:13px;padding:11px 9px}
+  .lab-summary strong{font-size:15px}
+  .lab-pages span{font-size:13px}
+  #histogram{gap:1px}
+}

@@ -5,28 +5,49 @@
 [![Total downloads](https://img.shields.io/github/downloads/Eugene-Mark/bigdata-file-viewer/total)](https://github.com/Eugene-Mark/bigdata-file-viewer/releases)
 [![GitHub license](https://img.shields.io/github/license/Eugene-Mark/bigdata-file-viewer.svg)](https://github.com/Eugene-Mark/bigdata-file-viewer/blob/master/LICENSE)
 
-Open **Parquet, ORC and Avro** files on macOS, Windows and Linux. Browse records locally, inspect nested values and export the rows you need.
+Open **Parquet, ORC and Avro** files on macOS, Windows and Linux. Browse large local Parquet files one page at a time, inspect nested records and export the rows you need.
 
-**[Download v1.5][1] · [Website][site] · [User guide][guide] · [Interactive demo][demo] · [Report an issue](https://github.com/Eugene-Mark/bigdata-file-viewer/issues)**
+**[Download v1.5][1] · [Website][site] · [Try the v1.6 demo][dataset-demo] · [User guide][guide] · [Report an issue](https://github.com/Eugene-Mark/bigdata-file-viewer/issues)**
 
-**Lazy loading for local Parquet** lets you browse files larger than the Java heap. In the [lazy loading test][browse], we opened a 2.05 GB file with 100 million orders and jumped to page 100,000 with a 1 GiB heap limit.
+## What's new in v1.6
 
-[![Nested orders in the desktop app with Schema Explorer, the data grid and Parquet Inspector](docs/images/layout.png)][guide]
+**Available in the [source build](#build).** The packaged release is still v1.5. You can [try the new workflow in your browser][dataset-demo] without installing anything.
 
-## Features
-
-| Task | What you can do in v1.5 |
+| What you want to do | How to do it |
 | --- | --- |
-| [Open a file][guide] | Drop a local file onto the window or open a file from HDFS or Amazon S3. [Source builds][advanced] also support custom S3 endpoints and path-style access. |
-| [Browse large Parquet files][browse] | Jump between pages without loading every row. Adjust the page size and select or reorder columns. |
-| [Copy data][copy] | Copy a cell, range or row. Include headers when pasting into a spreadsheet. |
-| [Explore a schema][schema] | Search the field tree or select part of the formatted JSON schema. |
-| [Inspect a cell][cell] | Double-click a value to explore arrays, structs and maps. Copy a path or switch between hex and Base64 for local Parquet bytes. |
-| [Inspect a Parquet file][layout] | Explore row groups, column chunks, footer fields and custom metadata. |
-| [Export rows][export] | Save CSV, JSON, JSON Lines, Excel or Parquet. Choose rows and columns independently. |
-| [Customize the workspace][keys] | Switch light and dark themes, toggle panels and use keyboard shortcuts. |
+| Browse a folder | Choose **Open Folder** to search a directory tree and switch between individual Parquet, ORC and Avro files. |
+| Query multiple Parquet files | Right-click a folder and choose **Open as Dataset**. Browse matching files as one table, including Hive partition columns such as `year` and `month`. Enable **Source File** in **Select Columns** to trace a row back to its file. |
+| Filter and sort | Enter a SQL condition with column completion and syntax highlighting, or right-click a cell to include or exclude its value. Click a column header to sort all matching rows, including those on other pages. |
+| Analyze a column | Open **Statistics** for null counts, distinct counts, top values, histograms, percentiles and time distributions. Click a bar or pie slice to narrow the results. Statistics follow the applied filter. |
+| Save the result | Export all matches or the current page in sort order. Choose columns and save as CSV, JSON, JSON Lines, Excel or Parquet. Parquet supports Snappy, Zstandard, GZIP and uncompressed output. |
 
-**Format support** — Local Parquet files support on-demand paging, DuckDB CREATE TABLE generation and export to JSON, JSON Lines, Excel and Parquet. Remote sources, ORC and Avro can load the full dataset and support CSV export.
+### Try it with six Parquet files
+
+1. [Download the sample dataset][orders] and unzip it. Open the **orders** folder in the [source build](#build).
+2. Right-click **orders** in the file tree and choose **Open as Dataset**. The six files contain 4,500 orders across three months.
+3. Paste this condition into **Filter** and click **Apply**. Enter only the condition, without `WHERE`.
+
+```sql
+month = '02' AND quantity >= 5
+```
+
+You should see **900 orders**. Click **orderId** twice to sort descending. The first order is **3000**. Open **Statistics** for **quantity** to see the distribution across all 900 matches.
+
+**Dataset requirements.** Use a local Parquet folder with the same columns, types, column order and partition layout across files. Partition values are strings, so `'02'` keeps its leading zero. A partition name that duplicates a file column prevents the dataset from opening. If you choose to skip unreadable files, the viewer marks the dataset as incomplete.
+
+## More ways to explore your data
+
+| Task | What you can do |
+| --- | --- |
+| [Browse large Parquet files][browse] | Jump to any page without loading the whole file. In our test, we opened a 2.05 GB file with 100 million rows and jumped to page 100,000 with a 1 GiB Java heap limit. |
+| [Explore a schema][schema] | Search fields, inspect formatted JSON or generate DuckDB `CREATE TABLE` SQL for local Parquet. |
+| [Inspect Parquet metadata][layout] | Explore row groups, column chunks and footer metadata. For a dataset, switch from the overview to a specific file. |
+| [Inspect a cell][cell] | Explore nested arrays, structs and maps. For local Parquet binary values, preview images, inspect hex, Base64 or UTF-8 and save the original bytes. |
+| Format columns | Display timestamps in a different time zone, switch to scientific notation, wrap text or reveal invisible characters. |
+| [Copy data][copy] | Copy a cell, range or row. Include headers when pasting into a spreadsheet. |
+| [Open remote files][advanced] | Read from HDFS or Amazon S3. Source builds also support custom S3 endpoints and path-style access. |
+
+**Format support.** DuckDB filtering, global sorting, column statistics and multi-file queries apply to local Parquet. ORC, Avro and remote sources can load the full file into memory. CSV export is available across formats.
 
 ## Installation
 
@@ -39,19 +60,21 @@ Open **Parquet, ORC and Avro** files on macOS, Windows and Linux. Browse records
 | Windows (x64) | [BigdataFileViewer-1.5-windows-x64.msi](https://github.com/Eugene-Mark/bigdata-file-viewer/releases/download/v1.5/BigdataFileViewer-1.5-windows-x64.msi) |
 | Linux | [Build from source](#build) |
 
-## Usage
+## Try the stable release
 
-Try the [nested orders sample](https://eugene-mark.github.io/bigdata-file-viewer/samples/orders-nested.parquet) in v1.5.
+Open the [nested orders sample](https://eugene-mark.github.io/bigdata-file-viewer/samples/orders-nested.parquet) in v1.5.
 
 1. Drop the downloaded file onto the viewer. Look for 24 rows and seven columns.
 2. Double-click the first cell in **items**. Switch to **JSON** in **Cell Inspector** to see the full list of products.
 3. Press Esc. Choose **File → Export…** and select Excel to save the orders as a workbook.
 
+[![The v1.5 desktop viewer with nested orders, Schema Explorer and Parquet Inspector](docs/images/layout.png)][guide]
+
 [Read the full user guide][guide] · [Export options and type mappings][export] · [Troubleshooting][help]
 
 ## Build
 
-Install **JDK 17** and Maven. Maven resolves the JavaFX dependencies for your platform. Run these commands from the repository root to check the JDK, run the tests, build the application and launch it.
+To try the v1.6 features, use the latest `master` branch. Install **JDK 17** and Maven. Maven resolves the JavaFX dependencies for your platform. Run these commands from the repository root to check the JDK, run the tests, build the application and launch it.
 
 ```sh
 mvn -v
@@ -59,17 +82,17 @@ mvn clean verify
 java -jar target/BigdataFileViewer-1.5-jar-with-dependencies.jar
 ```
 
+The preview build still uses `1.5` in the JAR filename.
+
 **Upgrading from Java 8 or 11?** New builds and standalone JARs require Java 17 or later. Set `JAVA_HOME` to your JDK 17 directory and update `PATH` so `java -version` and `mvn -v` both report Java 17. Remove `-Pjava11` and `-Pjava17` from existing build commands.
 
 To test Excel sheet rollover separately, run `mvn -Dtest=ExcelRolloverIT -DargLine=-Xmx1g test`.
 
 ## Parquet compatibility
 
-The Parquet viewer reads the native Parquet schema and preserves column names such as `order-id` and `First Name`. The grid and CSV export interpret legacy [INT96][9] values as Julian day numbers and nanoseconds since midnight. Timestamps use the proleptic Gregorian calendar with up to nine fractional digits and no time zone conversion. Values outside years 0001–9999 or with invalid times of day appear as hexadecimal bytes, as do raw binary values.
+The grid preserves field names such as `order-id` and `First Name`. In a filter, use double quotes for these identifiers and single quotes for text values, for example `"First Name" = 'Sam'`.
 
-## Planned for v1.6
-
-Row filtering is the main focus of v1.6. In v1.5, you can search schema fields and inspect individual cells. Searching across rows is not available yet.
+Direct browsing reads legacy [INT96][9] timestamps with up to nine fractional digits. DuckDB can reduce INT96 and UTC-adjusted nanosecond timestamps to microsecond precision when filtering, sorting, computing statistics or exporting Parquet. Keep the original files if nanosecond precision matters.
 
 ## Contributing
 
@@ -85,7 +108,8 @@ Thanks to [Meindert Deen][5], [sedzisz][6], [barabulkit][7] and [marcomalva][8] 
 
 [1]: https://github.com/Eugene-Mark/bigdata-file-viewer/releases/tag/v1.5
 [site]: https://eugene-mark.github.io/bigdata-file-viewer/
-[demo]: https://eugene-mark.github.io/bigdata-file-viewer/#explore
+[dataset-demo]: https://eugene-mark.github.io/bigdata-file-viewer/#dataset
+[orders]: https://eugene-mark.github.io/bigdata-file-viewer/samples/orders-partitioned.zip
 [guide]: https://eugene-mark.github.io/bigdata-file-viewer/guide/
 [browse]: https://eugene-mark.github.io/bigdata-file-viewer/guide/#browse
 [copy]: https://eugene-mark.github.io/bigdata-file-viewer/guide/#copy
@@ -93,7 +117,6 @@ Thanks to [Meindert Deen][5], [sedzisz][6], [barabulkit][7] and [marcomalva][8] 
 [cell]: https://eugene-mark.github.io/bigdata-file-viewer/guide/#cell
 [layout]: https://eugene-mark.github.io/bigdata-file-viewer/guide/#layout
 [export]: https://eugene-mark.github.io/bigdata-file-viewer/guide/#export
-[keys]: https://eugene-mark.github.io/bigdata-file-viewer/guide/#keys
 [advanced]: https://eugene-mark.github.io/bigdata-file-viewer/guide/#advanced
 [help]: https://eugene-mark.github.io/bigdata-file-viewer/guide/#help
 [5]: https://github.com/mdeenah

@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Free Parquet Viewer with ORC &amp; Avro Support | Bigdata File Viewer</title>
-<meta name="description" content="Open Parquet, ORC and Avro files locally on macOS, Windows and Linux. Browse large local Parquet files with lazy loading.">
+<meta name="description" content="Free desktop viewer for Parquet, ORC and Avro on macOS, Windows and Linux. Preview SQL filters, column statistics and multi-file Parquet datasets in v1.6.">
 <meta name="google-site-verification" content="0lb147LKrNEUZ17xgJ0kF-wgMaWnZSh4U8b54kNUp4Q" />
 <link rel="canonical" href="https://eugene-mark.github.io/bigdata-file-viewer/">
 
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Bigdata File Viewer">
 <meta property="og:title" content="Free Parquet Viewer with ORC &amp; Avro Support | Bigdata File Viewer">
-<meta property="og:description" content="Inspect schemas, explore nested records and export Parquet, ORC and Avro data to CSV on macOS, Windows and Linux.">
+<meta property="og:description" content="See how to filter six Parquet files as one table, analyze a column and export the matching rows. Try the interactive v1.6 preview.">
 <meta property="og:url" content="https://eugene-mark.github.io/bigdata-file-viewer/">
 <meta property="og:image" content="https://eugene-mark.github.io/bigdata-file-viewer/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -51,7 +51,7 @@
 <body>
 <header><nav class="wrap">
 <a class="brand" href="./"><svg width="35" height="36" viewBox="0 0 36 36" fill="#64e7ac" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 18l16 8 16-8v8l-16 8-16-8z"/><path d="M2 10l16-8 16 8v8l-16 8-16-8z"/><path d="M2 10l16 8 16-8M18 18v16" fill="none"/></svg>Bigdata File Viewer</a>
-<a class="wide" href="#screens">Features</a><a class="wide" href="#explore">Demo</a><a href="guide/">User guide</a><a class="wide" href="#download">Download</a>
+<a class="wide" href="#dataset">New in v1.6</a><a class="wide" href="#screens">Features</a><a class="wide" href="#explore">Formats</a><a href="guide/">User guide</a><a class="wide" href="#download">Download</a>
 <a class="repo wide" href="https://github.com/Eugene-Mark/bigdata-file-viewer">GitHub ↗</a>
 </nav></header>
 <main>
@@ -59,14 +59,56 @@
 <div>
 <div class="tag"><span>↓</span> Free &amp; open source</div>
 <h1>Bigdata <br>File Viewer<span>.</span></h1>
-<p>Open <strong>Parquet, ORC and Avro</strong> files on your computer. Lazy loading lets you browse local Parquet files larger than the Java heap, one page at a time.</p>
-<div class="actions"><a class="button" href="#download"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M2 13v5h16v-5"/></svg>Download v1.5</a><a class="button secondary" href="#explore">Try the demo ↓</a></div>
-<p class="preview-link"><a href="#screens">See how we opened 2.05 GB of Parquet on a 1 GiB heap →</a></p>
+<p>Browse <strong>Parquet, ORC and Avro</strong> locally on macOS, Windows and Linux. In the <strong>v1.6 preview</strong>, filter a whole folder of Parquet files with SQL, explore column statistics and export matching rows.</p>
+<div class="actions"><a class="button" href="#dataset">Try the v1.6 demo ↓</a><a class="button secondary" href="#download"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M2 13v5h16v-5"/></svg>Download v1.5</a></div>
+<p class="preview-link"><a href="https://github.com/Eugene-Mark/bigdata-file-viewer#build">Build v1.6 from source →</a></p>
 </div>
 <img src="stack.svg" alt="Three illustrated storage drives labeled .parquet, .orc and .avro">
 </section>
-<section class="tint" id="screens"><div class="wrap">
-<div class="tag">New in v1.5</div>
+<section class="tint" id="dataset" aria-labelledby="dataset-title"><div class="wrap">
+<div class="tag">v1.6 preview · Available from source</div>
+<h2 id="dataset-title">Six Parquet files. One table.</h2>
+<p class="note">Which February orders contain at least five items? Change the month or quantity in the demo to see how the results and statistics change.</p>
+<div class="workflow">
+  <div><h3>Open a dataset</h3><p>Use <strong>Open Folder</strong> to browse individual files. Right-click a folder and choose <strong>Open as Dataset</strong> to query Parquet files with matching schemas across Hive partitions.</p></div>
+  <div><h3>Filter and sort</h3><p>Type a SQL condition or right-click a cell to filter by value. Sort all matches and export them to Parquet, Excel, CSV or JSON.</p></div>
+  <div><h3>Explore column analytics</h3><p>Open <strong>Statistics</strong> to see nulls, top values, percentiles and time distributions. Select a bar or pie slice to narrow the results.</p></div>
+</div>
+<div class="viewer lab" hidden>
+  <div class="lab-head">
+    <strong>orders / 2026</strong>
+    <div class="months" role="group" aria-label="Filter by month">
+      <button data-month="">All months</button><button data-month="01">Jan</button><button data-month="02" aria-pressed="true">Feb</button><button data-month="03">Mar</button>
+    </div>
+    <label>Quantity <select id="minimum" aria-label="Minimum quantity">
+      <option value="1">Any</option><option value="5" selected>5 or more</option><option value="8">8 or more</option>
+    </select></label>
+    <button id="clear-orders">Clear</button>
+  </div>
+  <div class="predicate"><span>Filter</span><code id="condition"></code><button id="copy-condition">Copy SQL</button></div>
+  <div class="lab-body">
+    <div class="matches">
+      <div class="lab-summary"><strong id="matches" aria-live="polite"></strong><a id="save-orders" download="orders-filtered.csv">Export CSV ↓</a></div>
+      <div class="scroll" tabindex="0" role="region" aria-label="Matching orders, five per page">
+        <table aria-label="Matching orders"><thead><tr>
+          <th aria-sort="descending"><button id="sort-order">orderId ↓</button></th><th>status</th><th>quantity</th><th>amount</th>
+        </tr></thead><tbody id="order-rows"></tbody></table>
+      </div>
+      <div class="lab-pages"><span id="order-page"></span><button id="previous">← Prev</button><button id="next">Next →</button></div>
+    </div>
+    <div class="analysis">
+      <h3>Quantity distribution</h3>
+      <p id="mean" aria-live="polite"></p>
+      <div id="histogram" role="group" aria-label="Filter by exact quantity"></div>
+      <p id="bar-hint">Choose a bar to filter by quantity.</p>
+    </div>
+  </div>
+</div>
+<noscript>Enable JavaScript to filter the sample orders in your browser.</noscript>
+<p class="caption">This browser demo uses sample data and preset conditions. To try your own SQL filters, <a href="https://github.com/Eugene-Mark/bigdata-file-viewer#build">build the desktop preview</a> and <a href="samples/orders-partitioned.zip" download>download the six Parquet files ↓</a></p>
+</div></section>
+<section id="screens"><div class="wrap">
+<div class="tag">Large files · v1.5 desktop tour</div>
 <h2>Browse Parquet files larger than the Java heap</h2>
 <p class="note">Lazy loading uses the Parquet footer to find the row groups for your page. Jump to the last page without loading every earlier row into memory.</p>
 <div class="proof">
@@ -91,8 +133,8 @@
 </div>
 <p class="caption">Select a screenshot to enlarge it. <a href="guide/">Try the walkthrough with 24 nested orders →</a></p>
 </div></section>
-<section id="explore"><div class="wrap">
-<h2>Try a sample file</h2>
+<section class="tint" id="explore"><div class="wrap">
+<h2>Explore Parquet, ORC and Avro</h2>
 <p class="note">Switch formats to explore five example rows and download a CSV. Use the desktop app to open your own files.</p>
 <div class="switch" aria-label="Sample format" role="group">
   <h3><button aria-pressed="true">Parquet Viewer<span>Check order totals and shipping status.</span></button></h3>
@@ -103,11 +145,11 @@
 <div class="bar"><strong id="file" aria-live="polite"></strong><a id="csv" download>Export CSV ↓</a></div>
 <div class="grid"><aside><b>Schema</b><div id="schema"></div></aside><div class="scroll" tabindex="0" role="region" aria-label="Sample rows"><table></table></div></div>
 </div>
-<noscript>Enable JavaScript to explore the samples, or see the desktop screenshots below.</noscript>
+<noscript>Enable JavaScript to explore the samples, or see the desktop screenshots above.</noscript>
 </div></section>
-<section class="tint" id="download"><div class="wrap">
+<section id="download"><div class="wrap">
 <h2>Download Bigdata File Viewer</h2>
-<p class="note">Choose your v1.5 download. The unsigned macOS and Windows installers include Java 17 and JavaFX.</p>
+<p class="note">The stable <strong>v1.5</strong> installers include Java 17 and JavaFX and are unsigned. For SQL filters, column analytics and multi-file datasets, <a href="https://github.com/Eugene-Mark/bigdata-file-viewer#build">build the v1.6 preview from source</a>.</p>
 <div class="platforms">
 <div><h3>macOS</h3><p><a href="https://github.com/Eugene-Mark/bigdata-file-viewer/releases/download/v1.5/BigdataFileViewer-1.5-macos-aarch64.dmg">Apple Silicon DMG ↓</a><br><a href="https://github.com/Eugene-Mark/bigdata-file-viewer/releases/download/v1.5/BigdataFileViewer-1.5-macos-x86_64.dmg">Intel DMG ↓</a></p></div>
 <div><h3>Windows</h3><p><a href="https://github.com/Eugene-Mark/bigdata-file-viewer/releases/download/v1.5/BigdataFileViewer-1.5-windows-x64.msi">Windows x64 MSI ↓</a></p></div>
@@ -118,4 +160,5 @@
 </main>
 <footer class="wrap"><a href="guide/">User guide</a><a href="https://github.com/Eugene-Mark/bigdata-file-viewer/blob/master/LICENSE">GPL v2</a><a href="https://github.com/Eugene-Mark/bigdata-file-viewer/issues">Report an issue ↗</a></footer>
 <script src="sample.js"></script>
+<script src="dataset.js"></script>
 </body></html>

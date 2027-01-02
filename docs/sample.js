@@ -16,7 +16,7 @@ function show(index) {
   const [name, fields, rows] = samples[index];
   document.querySelector('#file').textContent = name;
   const schema = document.querySelector('#schema');
-  const table = document.querySelector('table');
+  const table = document.querySelector('#explore table');
   schema.replaceChildren();
   table.replaceChildren();
   const header = table.createTHead().insertRow();
@@ -39,7 +39,7 @@ function show(index) {
   const data = [names,...rows].map(row => row.map(quote).join(',')).join('\r\n');
   csv.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(data);
   csv.download = name.split('.')[0] + '.csv';
-  document.querySelector('.scroll').scrollLeft = 0;
+  document.querySelector('#explore .scroll').scrollLeft = 0;
 }
 buttons.forEach((button,i) => button.onclick = () => show(i));
 show(0);
