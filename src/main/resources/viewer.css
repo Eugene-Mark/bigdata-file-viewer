@@ -116,7 +116,7 @@
 .menlo .schema, .menlo .table-cell { -fx-font-family: "Menlo"; }
 .consolas .schema, .consolas .table-cell { -fx-font-family: "Consolas"; }
 .dejavu .schema, .dejavu .table-cell { -fx-font-family: "DejaVu Sans Mono"; }
-.schema { -fx-font-size: 13px; -fx-text-fill: -data; }
+.schema { -fx-text-fill: -data; }
 .table-view { -fx-padding: 0; -fx-background-color: -surface; }
 .root:file-drop .table-view { -fx-border-color: -fx-accent; -fx-border-width: 2; }
 .table-row-cell { -fx-background-color: -surface; -fx-cell-size: 31; }
@@ -285,7 +285,11 @@
 .viewer-dialog .hyperlink { -fx-text-fill: -accent-hover; }
 
 /* Cell inspector */
-.cell-inspector .cell-name { -fx-font-size: 16px; -fx-font-weight: bold; }
+.cell-inspector .cell-name { -fx-font-size: 16px; -fx-font-weight: 500; }
+.cell-inspector .schema-controls .button, .cell-inspector .schema-controls .toggle-button {
+    -fx-font-size: 14px;
+    -fx-font-weight: normal;
+}
 .cell-inspector .explorer { -fx-border-color: -line; }
 .cell-inspector .schema-controls .button {
     -fx-padding: 5 8;
@@ -296,14 +300,22 @@
 .cell-inspector .schema-controls .button:focused { -fx-background-color: -selection; }
 .cell-inspector .cell-summary { -fx-text-fill: -accent-hover; }
 .cell-inspector .field-path { -fx-border-width: 0; -fx-padding: 0 6; }
-.cell-inspector .text-area.schema {
-    -fx-font-size: 16px;
-    -fx-font-weight: bold;
+.cell-inspector .text-area {
+    -fx-font-size: 14px;
+    -fx-font-weight: normal;
     -fx-text-fill: -ink;
     -fx-background-color: -surface;
     -fx-padding: 0;
 }
-.cell-inspector .text-area.schema.null-value {
+.cell-inspector .text-area.cell-text {
+    -fx-font-family: "System";
+    -fx-font-size: 16px;
+}
+.cell-inspector .text-area.cell-hint {
+    -fx-font-family: "System";
+    -fx-text-fill: -muted;
+}
+.cell-inspector .text-area.null-value {
     -fx-text-fill: -muted;
     -fx-font-style: italic;
     -fx-font-weight: normal;

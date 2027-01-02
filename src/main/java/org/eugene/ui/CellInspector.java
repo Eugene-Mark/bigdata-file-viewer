@@ -41,7 +41,7 @@ final class CellInspector {
         } else if (value != null) {
             body = nested(value, text, format);
         } else {
-            body = scalar(text, format);
+            body = scalar(text, format, "cell-text");
             header.getChildren().add(action("Copy original value", ViewerIcon.COPY,
                     () -> copy(text == null ? "NULL" : text)));
         }
@@ -83,12 +83,12 @@ final class CellInspector {
         });
     }
 
-    private static TextArea scalar(String raw, ColumnFormat format) {
+    private static TextArea scalar(String raw, ColumnFormat format, String style) {
         var area = new TextArea(format.display(raw));
         area.setEditable(false);
         area.setWrapText(true);
         area.setAccessibleText("Cell value");
-        area.getStyleClass().add("schema");
+        area.getStyleClass().add(style);
         if (raw == null) area.getStyleClass().add("null-value");
         if ("".equals(raw)) area.setPromptText("Empty string");
         return area;
@@ -188,7 +188,7 @@ final class CellInspector {
         var scroll = new VirtualizedScrollPane<>(json);
         fields.getToggleGroup().selectedToggleProperty().addListener((obs, old, selected) -> {
             if (selected == source && json.getLength() == 0) renderJson(json, value.json());
-            body.setCenter(selected == source ? scroll : selected == original ? scalar(raw, format) : browser);
+            body.setCenter(selected == source ? scroll : selected == original ? scalar(raw, format, "schema") : browser);
         });
         return new VBox(bar, body);
     }
