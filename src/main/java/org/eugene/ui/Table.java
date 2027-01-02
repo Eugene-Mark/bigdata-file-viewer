@@ -310,7 +310,7 @@ public class Table {
         initTable();
         rows = data;
         resetFilter();
-        if (data.supportsTypedExport()) filter.open(data.localFile(), names);
+        if (data.supportsTypedExport()) filter.open(data, names);
         TableColumn<List<String>, String> numbers = new TableColumn<>("#");
         numbers.setSortable(false);
         numbers.setReorderable(false);
@@ -331,6 +331,7 @@ public class Table {
             int index = i;
             var column = new TableColumn<List<String>, String>();
             column.setUserData(name);
+            if (data.dataset() != null && name.equals(data.dataset().sourceColumn())) column.setVisible(false);
             Label title = new Label(name);
             title.getStyleClass().add("field-name");
             Label type = new Label(types.getOrDefault(name, "").toUpperCase(Locale.ROOT));
@@ -372,7 +373,7 @@ public class Table {
                     // Use the source index even after hiding or reordering columns.
                     String value = grid.getItems().get(row).get(index);
                     CellInspector.show(grid.getScene().getWindow(), start + row + 1, name,
-                            type.getText(), value, format, rows.supportsTypedExport() ? rows.localFile() : null);
+                            type.getText(), value, format, rows.supportsTypedExport() ? rows : null);
                 });
                 return cell;
             });

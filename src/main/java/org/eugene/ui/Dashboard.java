@@ -1,5 +1,6 @@
 package org.eugene.ui;
 
+import org.eugene.controller.ViewerRows;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
@@ -45,7 +46,19 @@ public class Dashboard {
         summary.setText("Ready");
     }
 
-    public void refresh(String json, String path, TableMeta meta) {
+    public void refresh(String json, String path, TableMeta meta, ViewerRows input) {
+        var dataset = input.dataset();
+        schema.load(json, input.supportsTypedExport() ? input : null);
+        if (dataset != null) {
+            inspector.loadDataset(dataset);
+            stage.setTitle(dataset.name() + " — Parquet Dataset — Bigdata File Viewer");
+            String skipped = dataset.skipped().isEmpty() ? "" : "Incomplete · " + dataset.skipped().size() + " skipped    |    ";
+            summary.setText(skipped + String.format(Locale.US,
+                    "Parquet Dataset    |    %,d files    |    %,d rows    |    %,d columns    |    %s",
+                    dataset.parts().size(), dataset.size(), meta.getColumn(), ParquetInspector.sizeOf(dataset.bytes())));
+            summary.setTooltip(new Tooltip(dataset.root().toString()));
+            return;
+        }
         long rows = meta.getRow();
         inspector.load(meta.getParquetLayout());
         Path source = new Path(path);
@@ -55,9 +68,6 @@ public class Dashboard {
         String format = lower.endsWith("orc") ? "ORC" : lower.endsWith("avro") ? "Avro" : "Parquet";
         summary.setText(String.format(Locale.US, "%s    |    %,d rows    |    %,d columns%s",
                 format, rows, meta.getColumn(), localSize(source)));
-        var uri = source.toUri();
-        boolean local = uri.getAuthority() == null && (uri.getScheme() == null || "file".equals(uri.getScheme()));
-        schema.load(json, local && meta.getParquetLayout() != null ? java.nio.file.Path.of(uri.getPath()) : null);
     }
 
     static String localSize(Path source) {

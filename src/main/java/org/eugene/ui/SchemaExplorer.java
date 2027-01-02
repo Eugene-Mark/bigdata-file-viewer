@@ -14,7 +14,7 @@ import org.eugene.core.parquet.filter.DuckDbFilterEngine;
 import org.fxmisc.flowless.VirtualizedScrollPane;
 import org.fxmisc.richtext.StyleClassedTextArea;
 
-import java.nio.file.Path;
+import org.eugene.controller.ViewerRows;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -30,7 +30,7 @@ final class SchemaExplorer extends VBox {
     private final ToggleButton source = new ToggleButton("JSON");
     private final ToggleButton sql = new ToggleButton("SQL");
     private final StyleClassedTextArea ddl = jsonArea("DuckDB CREATE TABLE");
-    private Path file;
+    private ViewerRows file;
     private Task<String> generation;
     private final Predicate<String> highlight;
     private TreeItem<SchemaField> original;
@@ -123,14 +123,14 @@ final class SchemaExplorer extends VBox {
     }
 
     private void generateSql() {
-        Path input = file;
+        ViewerRows input = file;
         ddl.setPlaceholder(new Label("Reading schema…"));
         var work = new Task<String>() {
             @Override protected String call() throws Exception {
-                String name = input.getFileName().toString();
+                String name = input.dataset() == null ? input.localFile().getFileName().toString() : input.dataset().name();
                 int dot = name.lastIndexOf('.');
-                try (var engine = new DuckDbFilterEngine(input)) {
-                    return engine.createTableSql(dot > 0 ? name.substring(0, dot) : name);
+                try (var engine = new DuckDbFilterEngine(input.localFile(), input.dataset())) {
+                    return engine.createTableSql(input.dataset() == null && dot > 0 ? name.substring(0, dot) : name);
                 }
             }
         };
@@ -155,7 +155,7 @@ final class SchemaExplorer extends VBox {
         worker.start();
     }
 
-    private void resetSql(Path input) {
+    private void resetSql(ViewerRows input) {
         if (generation != null) generation.cancel();
         generation = null;
         if (sql.isSelected()) fields.setSelected(true);
@@ -185,7 +185,7 @@ final class SchemaExplorer extends VBox {
         filter("");
     }
 
-    void load(String raw, Path input) {
+    void load(String raw, ViewerRows input) {
         resetSql(input);
         var parsed = JsonParser.parseString(raw);
         formatted = new GsonBuilder().setPrettyPrinting().serializeNulls().disableHtmlEscaping().create().toJson(parsed);

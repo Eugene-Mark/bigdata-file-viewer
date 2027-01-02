@@ -1,5 +1,6 @@
 package org.eugene.core.parquet.filter;
 
+import org.eugene.controller.ParquetDataset;
 import org.eugene.core.parquet.filter.DuckDbFilterEngine.Preview;
 
 import java.nio.file.Path;
@@ -32,6 +33,7 @@ public final class FilterSession implements AutoCloseable {
 
     private final Thread owner = Thread.currentThread();
     private final Path file;
+    private final ParquetDataset dataset;
     private final Executor dispatcher;
     private final Consumer<Snapshot> listener;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
@@ -48,6 +50,12 @@ public final class FilterSession implements AutoCloseable {
     private DuckDbFilterEngine.Result result;
 
     public FilterSession(Path file, Executor dispatcher, Consumer<Snapshot> listener) {
+        this(file, null, dispatcher, listener);
+    }
+
+    public FilterSession(Path file, ParquetDataset dataset, Executor dispatcher,
+                         Consumer<Snapshot> listener) {
+        this.dataset = dataset;
         this.file = Objects.requireNonNull(file);
         this.dispatcher = Objects.requireNonNull(dispatcher);
         this.listener = Objects.requireNonNull(listener);
@@ -68,7 +76,7 @@ public final class FilterSession implements AutoCloseable {
         FilterTask task = replace();
         worker.execute(() -> run(task, expression, sort, () -> {
             release();
-            engine = new DuckDbFilterEngine(file, null, sort);
+            engine = new DuckDbFilterEngine(file, null, sort, dataset);
             if (sort != null) {
                 result = engine.index(expression, task);
                 publish(task, ready(expression, result.page(1, task), 1, sort));

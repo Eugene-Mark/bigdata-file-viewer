@@ -1,5 +1,6 @@
 package org.eugene.controller;
 
+import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.fs.Path;
 import org.apache.parquet.example.data.Group;
 import org.apache.parquet.example.data.simple.convert.GroupRecordConverter;
@@ -31,7 +32,10 @@ public final class ParquetPages {
     }
 
     public ParquetPages(Path path) throws IOException {
-        var conf = new ParquetReader().getConfiguration();
+        this(path, new ParquetReader().getConfiguration());
+    }
+
+    ParquetPages(Path path, Configuration conf) throws IOException {
         var status = path.getFileSystem(conf).getFileStatus(path);
         try (var file = ParquetFileReader.open(HadoopInputFile.fromStatus(status, conf))) {
             var footer = file.getFooter();

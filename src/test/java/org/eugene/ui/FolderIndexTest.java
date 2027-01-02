@@ -47,6 +47,18 @@ public class FolderIndexTest {
         assertEquals(2, root.children().get(1).children().size());
     }
 
+    @Test public void datasetUsesAllParquetChildrenAndRejectsMixedData() throws Exception {
+        add("orders/a.PARQUET");
+        add("orders/nested/b.parquet");
+        add("orders/_SUCCESS");
+        add("other.orc");
+        var tree = FolderIndex.scan(root()).root();
+        var files = new java.util.ArrayList<Path>();
+        tree.children().get(0).collectParquet(files);
+        assertEquals(2, files.size());
+        assertThrows(java.io.IOException.class, () -> tree.collectParquet(new java.util.ArrayList<>()));
+    }
+
     @Test public void emptyFolderAndRescan() throws Exception {
         assertTrue(FolderIndex.scan(root()).root().children().isEmpty());
         add("new.parquet");

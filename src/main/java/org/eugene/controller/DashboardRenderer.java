@@ -12,7 +12,7 @@ public class DashboardRenderer {
         this.dashboard = dashboard;
     }
 
-    public void refreshMetaInfo(String schema, String path, TableMeta meta){
-        dashboard.refresh(schema, path, meta);
+    public void refreshMetaInfo(String schema, String path, TableMeta meta, ViewerRows source){
+        dashboard.refresh(schema, path, meta, source);
     }
 }

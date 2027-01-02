@@ -1,5 +1,6 @@
 package org.eugene.core.parquet.filter;
 
+import org.eugene.controller.ParquetDataset;
 import org.eugene.core.parquet.ParquetCompression;
 import com.google.gson.JsonParser;
 import org.eugene.controller.ExportRows;
@@ -32,6 +33,7 @@ public final class FilteredRows implements ExportRows {
     }
 
     @Override public long size() { return snapshot.count(); }
+    @Override public ParquetDataset dataset() { return file.dataset(); }
     @Override public Path localFile() { return file.localFile(); }
     @Override public void cancel() { task.cancel(); }
 
@@ -71,7 +73,7 @@ public final class FilteredRows implements ExportRows {
     private void scan(long offset, long count, Consumer consumer) throws IOException {
         file.verifyUnchanged();
         if (!snapshot.page().columns().equals(schema)) throw new IOException("Filter schema differs from file.");
-        try (var engine = new DuckDbFilterEngine(localFile(), null, snapshot.sort())) {
+        try (var engine = new DuckDbFilterEngine(localFile(), null, snapshot.sort(), dataset())) {
             task.check();
             var types = engine.columnTypes(schema);
             var displayed = snapshot.page().rows();
